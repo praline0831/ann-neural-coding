@@ -1,0 +1,12 @@
+# regenerable large artifacts (see README.md for download commands)
+data/
+activations/*.npz
+
+# python
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+
+# os
+.DS_Store
+Thumbs.db

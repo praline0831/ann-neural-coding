@@ -1,0 +1,56 @@
+{
+  "model": "cifar10_resnet20 (chenyaofo/pytorch-cifar-models)",
+  "clean_subset_accuracy": 0.9245,
+  "sigma": 0.1,
+  "trials": 20,
+  "relu": {
+    "n_units": 512,
+    "n_active": 447,
+    "sparseness_median": 0.012783944606781006,
+    "sparseness_q1": 0.0031080543994903564,
+    "sparseness_q3": 0.10086119174957275,
+    "fano_median": 0.02259453386068344,
+    "fano_q1": 0.013346698135137558,
+    "fano_q3": 0.04575904458761215
+  },
+  "layer1": {
+    "n_units": 512,
+    "n_active": 512,
+    "sparseness_median": 0.021649211645126343,
+    "sparseness_q1": 0.0069887638092041016,
+    "sparseness_q3": 0.04222613573074341,
+    "fano_median": 0.22999073565006256,
+    "fano_q1": 0.13503703474998474,
+    "fano_q3": 0.3184691071510315
+  },
+  "layer2": {
+    "n_units": 512,
+    "n_active": 512,
+    "sparseness_median": 0.056635141372680664,
+    "sparseness_q1": 0.033858150243759155,
+    "sparseness_q3": 0.0926164984703064,
+    "fano_median": 0.19403943419456482,
+    "fano_q1": 0.14960969984531403,
+    "fano_q3": 0.2693825364112854
+  },
+  "layer3": {
+    "n_units": 512,
+    "n_active": 512,
+    "sparseness_median": 0.4734267592430115,
+    "sparseness_q1": 0.3659791350364685,
+    "sparseness_q3": 0.5691864490509033,
+    "fano_median": 0.2564888596534729,
+    "fano_q1": 0.17609062790870667,
+    "fano_q3": 0.3448795974254608
+  },
+  "pool": {
+    "n_units": 64,
+    "n_active": 64,
+    "sparseness_median": 0.4921649396419525,
+    "sparseness_q1": 0.4413072168827057,
+    "sparseness_q3": 0.5380338430404663,
+    "fano_median": 0.06241815164685249,
+    "fano_q1": 0.04773972928524017,
+    "fano_q3": 0.08099745213985443
+  }
+}

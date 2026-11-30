@@ -1,0 +1,4097 @@
+{
+  "pair": [
+    "cat",
+    "dog"
+  ],
+  "crit": 0.75,
+  "sigma_grid": [
+    0.01,
+    0.02,
+    0.03,
+    0.05,
+    0.1,
+    0.2,
+    0.3,
+    0.4
+  ],
+  "net_acc10": {
+    "0.01": 0.9067,
+    "0.02": 0.86995,
+    "0.03": 0.80185,
+    "0.05": 0.58685,
+    "0.1": 0.19655,
+    "0.2": 0.1197,
+    "0.3": 0.11035,
+    "0.4": 0.1066
+  },
+  "net_pair_pc": {
+    "0.01": 0.91475,
+    "0.02": 0.9,
+    "0.03": 0.86225,
+    "0.05": 0.75375,
+    "0.1": 0.52825,
+    "0.2": 0.49925,
+    "0.3": 0.5065,
+    "0.4": 0.50675
+  },
+  "unit_curve": {
+    "0.01": {
+      "best_correct": 0.8472500000000001,
+      "auc": 0.9163557499999999,
+      "dprime": 1.9773035049438477
+    },
+    "0.02": {
+      "best_correct": 0.81325,
+      "auc": 0.89382825,
+      "dprime": 1.775587558746338
+    },
+    "0.03": {
+      "best_correct": 0.7607499999999999,
+      "auc": 0.8410004999999999,
+      "dprime": 1.4066171646118164
+    },
+    "0.05": {
+      "best_correct": 0.6415000000000001,
+      "auc": 0.6847918749999999,
+      "dprime": 0.6395137310028076
+    },
+    "0.1": {
+      "best_correct": 0.5,
+      "auc": 0.42473900000000003,
+      "dprime": -0.267628014087677
+    },
+    "0.2": {
+      "best_correct": 0.5005,
+      "auc": 0.42333475000000004,
+      "dprime": -0.24966402351856232
+    },
+    "0.3": {
+      "best_correct": 0.5017499999999999,
+      "auc": 0.4601942499999999,
+      "dprime": -0.11429867893457413
+    },
+    "0.4": {
+      "best_correct": 0.50725,
+      "auc": 0.47950137499999995,
+      "dprime": -0.046506498008966446
+    }
+  },
+  "pop_layer3": {
+    "0.01": 0.919933962264151,
+    "0.02": 0.9084150943396226,
+    "0.03": 0.8974150943396226,
+    "0.05": 0.8437075471698113,
+    "0.1": 0.6606981132075471,
+    "0.2": 0.5861886792452831,
+    "0.3": 0.5656132075471698,
+    "0.4": 0.5447641509433963
+  },
+  "pop_pool": {
+    "0.01": 0.9140754716981131,
+    "0.02": 0.8999999999999999,
+    "0.03": 0.890311320754717,
+    "0.05": 0.8274811320754716,
+    "0.1": 0.6008301886792453,
+    "0.2": 0.5772075471698114,
+    "0.3": 0.5546792452830189,
+    "0.4": 0.5396037735849056
+  },
+  "unit_thresholds": {
+    "unit1": {
+      "pair": [
+        "automobile",
+        "horse"
+      ],
+      "unit_sigma": 0.049085291542255806,
+      "net_sigma": 0.12069497720979529
+    },
+    "unit2": {
+      "pair": [
+        "automobile",
+        "frog"
+      ],
+      "unit_sigma": 0.10256380846433107,
+      "net_sigma": 0.06001137890782546
+    },
+    "unit3": {
+      "pair": [
+        "automobile",
+        "truck"
+      ],
+      "unit_sigma": 0.07383691931916382,
+      "net_sigma": 0.08070741135862361
+    },
+    "unit4": {
+      "pair": [
+        "automobile",
+        "deer"
+      ],
+      "unit_sigma": 0.06270726687124917,
+      "net_sigma": 0.08814825492821797
+    },
+    "unit5": {
+      "pair": [
+        "automobile",
+        "deer"
+      ],
+      "unit_sigma": 0.0742379146771952,
+      "net_sigma": 0.08814825492821797
+    },
+    "unit6": {
+      "pair": [
+        "automobile",
+        "deer"
+      ],
+      "unit_sigma": 0.03937332038996138,
+      "net_sigma": 0.08814825492821797
+    },
+    "unit7": {
+      "pair": [
+        "automobile",
+        "deer"
+      ],
+      "unit_sigma": 0.04122935600081162,
+      "net_sigma": 0.08814825492821797
+    },
+    "unit8": {
+      "pair": [
+        "deer",
+        "frog"
+      ],
+      "unit_sigma": 0.03858810162649709,
+      "net_sigma": 0.06283534630534611
+    },
+    "unit9": {
+      "pair": [
+        "deer",
+        "truck"
+      ],
+      "unit_sigma": 0.022582718727574336,
+      "net_sigma": 0.10419675473779684
+    },
+    "unit10": {
+      "pair": [
+        "deer",
+        "truck"
+      ],
+      "unit_sigma": 0.04447945776530497,
+      "net_sigma": 0.10419675473779684
+    },
+    "unit11": {
+      "pair": [
+        "deer",
+        "truck"
+      ],
+      "unit_sigma": 0.05986537884251232,
+      "net_sigma": 0.10419675473779684
+    },
+    "unit12": {
+      "pair": [
+        "deer",
+        "automobile"
+      ],
+      "unit_sigma": 0.08572439828530729,
+      "net_sigma": 0.08814825492821797
+    },
+    "unit13": {
+      "pair": [
+        "deer",
+        "truck"
+      ],
+      "unit_sigma": 0.06912943952749624,
+      "net_sigma": 0.10419675473779684
+    },
+    "unit14": {
+      "pair": [
+        "deer",
+        "truck"
+      ],
+      "unit_sigma": 0.05928714565455048,
+      "net_sigma": 0.10419675473779684
+    },
+    "unit15": {
+      "pair": [
+        "deer",
+        "automobile"
+      ],
+      "unit_sigma": 0.030649937542571018,
+      "net_sigma": 0.08814825492821797
+    },
+    "unit16": {
+      "pair": [
+        "frog",
+        "dog"
+      ],
+      "unit_sigma": 0.06112587310854553,
+      "net_sigma": 0.052383558711928416
+    },
+    "unit17": {
+      "pair": [
+        "frog",
+        "dog"
+      ],
+      "unit_sigma": 0.07033593684903736,
+      "net_sigma": 0.052383558711928416
+    },
+    "unit18": {
+      "pair": [
+        "frog",
+        "deer"
+      ],
+      "unit_sigma": 0.06774413426587433,
+      "net_sigma": 0.06283534630534611
+    },
+    "unit19": {
+      "pair": [
+        "ship",
+        "deer"
+      ],
+      "unit_sigma": 0.062288254108182804,
+      "net_sigma": 0.07555374753329941
+    },
+    "unit20": {
+      "pair": [
+        "automobile",
+        "deer"
+      ],
+      "unit_sigma": 0.02282243787176256,
+      "net_sigma": 0.08814825492821797
+    },
+    "unit21": {
+      "pair": [
+        "automobile",
+        "horse"
+      ],
+      "unit_sigma": 0.03072320602638086,
+      "net_sigma": 0.12069497720979529
+    },
+    "unit22": {
+      "pair": [
+        "automobile",
+        "horse"
+      ],
+      "unit_sigma": 0.049223490897443954,
+      "net_sigma": 0.12069497720979529
+    },
+    "unit23": {
+      "pair": [
+        "automobile",
+        "truck"
+      ],
+      "unit_sigma": 0.06667852600793193,
+      "net_sigma": 0.08070741135862361
+    },
+    "unit24": {
+      "pair": [
+        "automobile",
+        "deer"
+      ],
+      "unit_sigma": 0.09177074309387077,
+      "net_sigma": 0.08814825492821797
+    },
+    "unit25": {
+      "pair": [
+        "automobile",
+        "deer"
+      ],
+      "unit_sigma": 0.0858325626222807,
+      "net_sigma": 0.08814825492821797
+    },
+    "unit26": {
+      "pair": [
+        "automobile",
+        "deer"
+      ],
+      "unit_sigma": 0.08834061769079936,
+      "net_sigma": 0.08814825492821797
+    },
+    "unit27": {
+      "pair": [
+        "automobile",
+        "deer"
+      ],
+      "unit_sigma": 0.04608958656024603,
+      "net_sigma": 0.08814825492821797
+    },
+    "unit28": {
+      "pair": [
+        "automobile",
+        "frog"
+      ],
+      "unit_sigma": 0.06531984263430758,
+      "net_sigma": 0.06001137890782546
+    },
+    "unit29": {
+      "pair": [
+        "automobile",
+        "deer"
+      ],
+      "unit_sigma": 0.06843751831724898,
+      "net_sigma": 0.08814825492821797
+    },
+    "unit30": {
+      "pair": [
+        "truck",
+        "frog"
+      ],
+      "unit_sigma": 0.05034346924025912,
+      "net_sigma": 0.07224403134629072
+    },
+    "unit31": {
+      "pair": [
+        "airplane",
+        "cat"
+      ],
+      "unit_sigma": 0.06471834839951905,
+      "net_sigma": 0.06962767685919803
+    },
+    "unit32": {
+      "pair": [
+        "truck",
+        "automobile"
+      ],
+      "unit_sigma": 0.05900928707571129,
+      "net_sigma": 0.08070741135862361
+    },
+    "unit33": {
+      "pair": [
+        "truck",
+        "automobile"
+      ],
+      "unit_sigma": 0.05499588042878,
+      "net_sigma": 0.08070741135862361
+    },
+    "unit34": {
+      "pair": [
+        "truck",
+        "frog"
+      ],
+      "unit_sigma": 0.07923775593198239,
+      "net_sigma": 0.07224403134629072
+    },
+    "unit35": {
+      "pair": [
+        "truck",
+        "deer"
+      ],
+      "unit_sigma": 0.08234925973225524,
+      "net_sigma": 0.10419675473779684
+    },
+    "unit36": {
+      "pair": [
+        "horse",
+        "frog"
+      ],
+      "unit_sigma": 0.036033649521412775,
+      "net_sigma": 0.06403863174239771
+    },
+    "unit37": {
+      "pair": [
+        "horse",
+        "frog"
+      ],
+      "unit_sigma": 0.03831699655644235,
+      "net_sigma": 0.06403863174239771
+    },
+    "unit38": {
+      "pair": [
+        "horse",
+        "ship"
+      ],
+      "unit_sigma": 0.04938090662294232,
+      "net_sigma": 0.11000404396912644
+    },
+    "unit39": {
+      "pair": [
+        "horse",
+        "ship"
+      ],
+      "unit_sigma": 0.0570369841082785,
+      "net_sigma": 0.11000404396912644
+    },
+    "unit40": {
+      "pair": [
+        "horse",
+        "ship"
+      ],
+      "unit_sigma": 0.06769763222906958,
+      "net_sigma": 0.11000404396912644
+    },
+    "unit41": {
+      "pair": [
+        "deer",
+        "truck"
+      ],
+      "unit_sigma": 0.06595984272606037,
+      "net_sigma": 0.10419675473779684
+    },
+    "unit42": {
+      "pair": [
+        "deer",
+        "truck"
+      ],
+      "unit_sigma": 0.06980326671411091,
+      "net_sigma": 0.10419675473779684
+    },
+    "unit43": {
+      "pair": [
+        "horse",
+        "automobile"
+      ],
+      "unit_sigma": 0.07487190738853354,
+      "net_sigma": 0.12069497720979529
+    },
+    "unit44": {
+      "pair": [
+        "horse",
+        "automobile"
+      ],
+      "unit_sigma": 0.07797588112875731,
+      "net_sigma": 0.12069497720979529
+    },
+    "unit45": {
+      "pair": [
+        "truck",
+        "airplane"
+      ],
+      "unit_sigma": 0.04322580706520444,
+      "net_sigma": 0.11877697816984176
+    },
+    "unit46": {
+      "pair": [
+        "truck",
+        "ship"
+      ],
+      "unit_sigma": 0.04308607211950752,
+      "net_sigma": 0.09527486723509467
+    },
+    "unit48": {
+      "pair": [
+        "truck",
+        "deer"
+      ],
+      "unit_sigma": 0.07662723763821513,
+      "net_sigma": 0.10419675473779684
+    },
+    "unit49": {
+      "pair": [
+        "truck",
+        "horse"
+      ],
+      "unit_sigma": 0.07219158790424145,
+      "net_sigma": 0.11355044290708774
+    },
+    "unit50": {
+      "pair": [
+        "truck",
+        "horse"
+      ],
+      "unit_sigma": 0.07760280959443953,
+      "net_sigma": 0.11355044290708774
+    },
+    "unit51": {
+      "pair": [
+        "truck",
+        "bird"
+      ],
+      "unit_sigma": 0.10957779551292354,
+      "net_sigma": 0.08213921199271791
+    },
+    "unit52": {
+      "pair": [
+        "truck",
+        "bird"
+      ],
+      "unit_sigma": 0.10582363583653615,
+      "net_sigma": 0.08213921199271791
+    },
+    "unit53": {
+      "pair": [
+        "truck",
+        "dog"
+      ],
+      "unit_sigma": 0.0796242772293792,
+      "net_sigma": 0.1201048816435912
+    },
+    "unit54": {
+      "pair": [
+        "dog",
+        "frog"
+      ],
+      "unit_sigma": 0.052048015343905615,
+      "net_sigma": 0.052383558711928416
+    },
+    "unit55": {
+      "pair": [
+        "dog",
+        "horse"
+      ],
+      "unit_sigma": 0.03839482492512651,
+      "net_sigma": 0.091841314098552
+    },
+    "unit56": {
+      "pair": [
+        "cat",
+        "frog"
+      ],
+      "unit_sigma": 0.05731440541563863,
+      "net_sigma": 0.05891364717481082
+    },
+    "unit57": {
+      "pair": [
+        "ship",
+        "horse"
+      ],
+      "unit_sigma": 0.03248849994821742,
+      "net_sigma": 0.11000404396912644
+    },
+    "unit58": {
+      "pair": [
+        "dog",
+        "frog"
+      ],
+      "unit_sigma": 0.07131649434695768,
+      "net_sigma": 0.052383558711928416
+    },
+    "unit59": {
+      "pair": [
+        "dog",
+        "deer"
+      ],
+      "unit_sigma": 0.05408428074966077,
+      "net_sigma": 0.062018214169673916
+    },
+    "unit60": {
+      "pair": [
+        "dog",
+        "frog"
+      ],
+      "unit_sigma": 0.08027410254245684,
+      "net_sigma": 0.052383558711928416
+    },
+    "unit61": {
+      "pair": [
+        "dog",
+        "deer"
+      ],
+      "unit_sigma": 0.05964139737468628,
+      "net_sigma": 0.062018214169673916
+    },
+    "unit62": {
+      "pair": [
+        "ship",
+        "truck"
+      ],
+      "unit_sigma": 0.03310377787179942,
+      "net_sigma": 0.09527486723509467
+    },
+    "unit63": {
+      "pair": [
+        "cat",
+        "truck"
+      ],
+      "unit_sigma": 0.052638269877927094,
+      "net_sigma": 0.10175682968624203
+    },
+    "unit65": {
+      "pair": [
+        "ship",
+        "cat"
+      ],
+      "unit_sigma": 0.04398167931360048,
+      "net_sigma": 0.07592644194844135
+    },
+    "unit66": {
+      "pair": [
+        "ship",
+        "horse"
+      ],
+      "unit_sigma": 0.04103071441744822,
+      "net_sigma": 0.11000404396912644
+    },
+    "unit67": {
+      "pair": [
+        "ship",
+        "automobile"
+      ],
+      "unit_sigma": 0.04741675888153531,
+      "net_sigma": 0.08671388787191593
+    },
+    "unit68": {
+      "pair": [
+        "ship",
+        "automobile"
+      ],
+      "unit_sigma": 0.06377783048099438,
+      "net_sigma": 0.08671388787191593
+    },
+    "unit69": {
+      "pair": [
+        "ship",
+        "automobile"
+      ],
+      "unit_sigma": 0.05765026165997332,
+      "net_sigma": 0.08671388787191593
+    },
+    "unit70": {
+      "pair": [
+        "ship",
+        "frog"
+      ],
+      "unit_sigma": 0.06327324351906584,
+      "net_sigma": 0.05957292903885315
+    },
+    "unit71": {
+      "pair": [
+        "bird",
+        "automobile"
+      ],
+      "unit_sigma": 0.06792001646287216,
+      "net_sigma": 0.07460818709425845
+    },
+    "unit72": {
+      "pair": [
+        "bird",
+        "horse"
+      ],
+      "unit_sigma": 0.050605501397683016,
+      "net_sigma": 0.0649040598381408
+    },
+    "unit73": {
+      "pair": [
+        "bird",
+        "ship"
+      ],
+      "unit_sigma": 0.05974683959563623,
+      "net_sigma": 0.0699634211362134
+    },
+    "unit74": {
+      "pair": [
+        "cat",
+        "truck"
+      ],
+      "unit_sigma": 0.051058383929155286,
+      "net_sigma": 0.10175682968624203
+    },
+    "unit75": {
+      "pair": [
+        "bird",
+        "truck"
+      ],
+      "unit_sigma": 0.05424819568218187,
+      "net_sigma": 0.08213921199271791
+    },
+    "unit76": {
+      "pair": [
+        "airplane",
+        "ship"
+      ],
+      "unit_sigma": 0.024337755613548867,
+      "net_sigma": 0.09400072582251356
+    },
+    "unit77": {
+      "pair": [
+        "airplane",
+        "deer"
+      ],
+      "unit_sigma": 0.06605040644238043,
+      "net_sigma": 0.06777469239900592
+    },
+    "unit78": {
+      "pair": [
+        "ship",
+        "frog"
+      ],
+      "unit_sigma": 0.0720293053738031,
+      "net_sigma": 0.05957292903885315
+    },
+    "unit79": {
+      "pair": [
+        "ship",
+        "horse"
+      ],
+      "unit_sigma": 0.05521549775929766,
+      "net_sigma": 0.11000404396912644
+    },
+    "unit80": {
+      "pair": [
+        "ship",
+        "horse"
+      ],
+      "unit_sigma": 0.06437699067543647,
+      "net_sigma": 0.11000404396912644
+    },
+    "unit81": {
+      "pair": [
+        "ship",
+        "horse"
+      ],
+      "unit_sigma": 0.0683784157763196,
+      "net_sigma": 0.11000404396912644
+    },
+    "unit82": {
+      "pair": [
+        "ship",
+        "horse"
+      ],
+      "unit_sigma": 0.06599998649641413,
+      "net_sigma": 0.11000404396912644
+    },
+    "unit83": {
+      "pair": [
+        "ship",
+        "automobile"
+      ],
+      "unit_sigma": 0.05807128587113851,
+      "net_sigma": 0.08671388787191593
+    },
+    "unit84": {
+      "pair": [
+        "ship",
+        "dog"
+      ],
+      "unit_sigma": 0.07547990206890932,
+      "net_sigma": 0.11329814367342161
+    },
+    "unit85": {
+      "pair": [
+        "frog",
+        "truck"
+      ],
+      "unit_sigma": 0.04753668790654293,
+      "net_sigma": 0.07224403134629072
+    },
+    "unit86": {
+      "pair": [
+        "frog",
+        "ship"
+      ],
+      "unit_sigma": 0.07057974892999674,
+      "net_sigma": 0.05957292903885315
+    },
+    "unit87": {
+      "pair": [
+        "frog",
+        "truck"
+      ],
+      "unit_sigma": 0.06288671006366034,
+      "net_sigma": 0.07224403134629072
+    },
+    "unit88": {
+      "pair": [
+        "frog",
+        "ship"
+      ],
+      "unit_sigma": 0.0762692972540103,
+      "net_sigma": 0.05957292903885315
+    },
+    "unit89": {
+      "pair": [
+        "bird",
+        "automobile"
+      ],
+      "unit_sigma": 0.03554196551158935,
+      "net_sigma": 0.07460818709425845
+    },
+    "unit90": {
+      "pair": [
+        "bird",
+        "automobile"
+      ],
+      "unit_sigma": 0.06689236322464924,
+      "net_sigma": 0.07460818709425845
+    },
+    "unit91": {
+      "pair": [
+        "bird",
+        "truck"
+      ],
+      "unit_sigma": 0.04733697433740903,
+      "net_sigma": 0.08213921199271791
+    },
+    "unit92": {
+      "pair": [
+        "dog",
+        "ship"
+      ],
+      "unit_sigma": 0.05369217399590674,
+      "net_sigma": 0.11329814367342161
+    },
+    "unit94": {
+      "pair": [
+        "bird",
+        "ship"
+      ],
+      "unit_sigma": 0.05796696079572774,
+      "net_sigma": 0.0699634211362134
+    },
+    "unit95": {
+      "pair": [
+        "bird",
+        "ship"
+      ],
+      "unit_sigma": 0.07895670609346918,
+      "net_sigma": 0.0699634211362134
+    },
+    "unit96": {
+      "pair": [
+        "dog",
+        "automobile"
+      ],
+      "unit_sigma": 0.0164338062917158,
+      "net_sigma": 0.12855708645832145
+    },
+    "unit97": {
+      "pair": [
+        "dog",
+        "automobile"
+      ],
+      "unit_sigma": 0.019234041966326516,
+      "net_sigma": 0.12855708645832145
+    },
+    "unit98": {
+      "pair": [
+        "bird",
+        "ship"
+      ],
+      "unit_sigma": 0.03476290698154176,
+      "net_sigma": 0.0699634211362134
+    },
+    "unit100": {
+      "pair": [
+        "deer",
+        "frog"
+      ],
+      "unit_sigma": 0.038803725470681595,
+      "net_sigma": 0.06283534630534611
+    },
+    "unit101": {
+      "pair": [
+        "airplane",
+        "truck"
+      ],
+      "unit_sigma": 0.03924310666383154,
+      "net_sigma": 0.11877697816984176
+    },
+    "unit102": {
+      "pair": [
+        "airplane",
+        "frog"
+      ],
+      "unit_sigma": 0.10050354410908144,
+      "net_sigma": 0.060799257231526224
+    },
+    "unit103": {
+      "pair": [
+        "airplane",
+        "truck"
+      ],
+      "unit_sigma": 0.054748877369932704,
+      "net_sigma": 0.11877697816984176
+    },
+    "unit104": {
+      "pair": [
+        "horse",
+        "ship"
+      ],
+      "unit_sigma": 0.011148601482864435,
+      "net_sigma": 0.11000404396912644
+    },
+    "unit105": {
+      "pair": [
+        "cat",
+        "deer"
+      ],
+      "unit_sigma": 0.03373066521624206,
+      "net_sigma": 0.07202704609924675
+    },
+    "unit106": {
+      "pair": [
+        "cat",
+        "ship"
+      ],
+      "unit_sigma": 0.0332269902974487,
+      "net_sigma": 0.07592644194844135
+    },
+    "unit107": {
+      "pair": [
+        "cat",
+        "ship"
+      ],
+      "unit_sigma": 0.03997413948499473,
+      "net_sigma": 0.07592644194844135
+    },
+    "unit108": {
+      "pair": [
+        "truck",
+        "ship"
+      ],
+      "unit_sigma": 0.04030444811615408,
+      "net_sigma": 0.09527486723509467
+    },
+    "unit109": {
+      "pair": [
+        "truck",
+        "ship"
+      ],
+      "unit_sigma": 0.04538817876917714,
+      "net_sigma": 0.09527486723509467
+    },
+    "unit110": {
+      "pair": [
+        "truck",
+        "bird"
+      ],
+      "unit_sigma": 0.059242559723755375,
+      "net_sigma": 0.08213921199271791
+    },
+    "unit111": {
+      "pair": [
+        "truck",
+        "bird"
+      ],
+      "unit_sigma": 0.02368803063086602,
+      "net_sigma": 0.08213921199271791
+    },
+    "unit112": {
+      "pair": [
+        "truck",
+        "horse"
+      ],
+      "unit_sigma": 0.06055104553327442,
+      "net_sigma": 0.11355044290708774
+    },
+    "unit113": {
+      "pair": [
+        "truck",
+        "horse"
+      ],
+      "unit_sigma": 0.07749651771418499,
+      "net_sigma": 0.11355044290708774
+    },
+    "unit114": {
+      "pair": [
+        "truck",
+        "horse"
+      ],
+      "unit_sigma": 0.08315267534403314,
+      "net_sigma": 0.11355044290708774
+    },
+    "unit115": {
+      "pair": [
+        "truck",
+        "deer"
+      ],
+      "unit_sigma": 0.08730424514597952,
+      "net_sigma": 0.10419675473779684
+    },
+    "unit116": {
+      "pair": [
+        "truck",
+        "deer"
+      ],
+      "unit_sigma": 0.0851148353267787,
+      "net_sigma": 0.10419675473779684
+    },
+    "unit117": {
+      "pair": [
+        "truck",
+        "ship"
+      ],
+      "unit_sigma": 0.06802388286187334,
+      "net_sigma": 0.09527486723509467
+    },
+    "unit118": {
+      "pair": [
+        "horse",
+        "ship"
+      ],
+      "unit_sigma": 0.02733589837644079,
+      "net_sigma": 0.11000404396912644
+    },
+    "unit119": {
+      "pair": [
+        "horse",
+        "ship"
+      ],
+      "unit_sigma": 0.02402501250389994,
+      "net_sigma": 0.11000404396912644
+    },
+    "unit120": {
+      "pair": [
+        "cat",
+        "ship"
+      ],
+      "unit_sigma": 0.03717511321172297,
+      "net_sigma": 0.07592644194844135
+    },
+    "unit121": {
+      "pair": [
+        "cat",
+        "automobile"
+      ],
+      "unit_sigma": 0.05956667434340629,
+      "net_sigma": 0.08421523246377349
+    },
+    "unit122": {
+      "pair": [
+        "bird",
+        "automobile"
+      ],
+      "unit_sigma": 0.05067801732057376,
+      "net_sigma": 0.07460818709425845
+    },
+    "unit123": {
+      "pair": [
+        "cat",
+        "airplane"
+      ],
+      "unit_sigma": 0.028448651495983645,
+      "net_sigma": 0.06962767685919803
+    },
+    "unit124": {
+      "pair": [
+        "bird",
+        "automobile"
+      ],
+      "unit_sigma": 0.05093610552781964,
+      "net_sigma": 0.07460818709425845
+    },
+    "unit125": {
+      "pair": [
+        "bird",
+        "automobile"
+      ],
+      "unit_sigma": 0.04797807650752119,
+      "net_sigma": 0.07460818709425845
+    },
+    "unit129": {
+      "pair": [
+        "deer",
+        "automobile"
+      ],
+      "unit_sigma": 0.050085859175846306,
+      "net_sigma": 0.08814825492821797
+    },
+    "unit130": {
+      "pair": [
+        "deer",
+        "automobile"
+      ],
+      "unit_sigma": 0.03739956101018079,
+      "net_sigma": 0.08814825492821797
+    },
+    "unit131": {
+      "pair": [
+        "deer",
+        "automobile"
+      ],
+      "unit_sigma": 0.04196157798251218,
+      "net_sigma": 0.08814825492821797
+    },
+    "unit132": {
+      "pair": [
+        "deer",
+        "automobile"
+      ],
+      "unit_sigma": 0.1145350749649092,
+      "net_sigma": 0.08814825492821797
+    },
+    "unit133": {
+      "pair": [
+        "deer",
+        "automobile"
+      ],
+      "unit_sigma": 0.11765165181632405,
+      "net_sigma": 0.08814825492821797
+    },
+    "unit134": {
+      "pair": [
+        "deer",
+        "horse"
+      ],
+      "unit_sigma": 0.05453449002269459,
+      "net_sigma": 0.06066426851662547
+    },
+    "unit135": {
+      "pair": [
+        "frog",
+        "truck"
+      ],
+      "unit_sigma": 0.056012851783628276,
+      "net_sigma": 0.07224403134629072
+    },
+    "unit136": {
+      "pair": [
+        "frog",
+        "truck"
+      ],
+      "unit_sigma": 0.04700316419948523,
+      "net_sigma": 0.07224403134629072
+    },
+    "unit137": {
+      "pair": [
+        "frog",
+        "automobile"
+      ],
+      "unit_sigma": 0.06248546961709459,
+      "net_sigma": 0.06001137890782546
+    },
+    "unit138": {
+      "pair": [
+        "frog",
+        "automobile"
+      ],
+      "unit_sigma": 0.04431799114529334,
+      "net_sigma": 0.06001137890782546
+    },
+    "unit139": {
+      "pair": [
+        "automobile",
+        "frog"
+      ],
+      "unit_sigma": 0.05172426137103771,
+      "net_sigma": 0.06001137890782546
+    },
+    "unit140": {
+      "pair": [
+        "automobile",
+        "frog"
+      ],
+      "unit_sigma": 0.04825228148042407,
+      "net_sigma": 0.06001137890782546
+    },
+    "unit141": {
+      "pair": [
+        "automobile",
+        "truck"
+      ],
+      "unit_sigma": 0.06579117708777138,
+      "net_sigma": 0.08070741135862361
+    },
+    "unit142": {
+      "pair": [
+        "automobile",
+        "horse"
+      ],
+      "unit_sigma": 0.06411401074860403,
+      "net_sigma": 0.12069497720979529
+    },
+    "unit143": {
+      "pair": [
+        "automobile",
+        "ship"
+      ],
+      "unit_sigma": 0.047868256662501635,
+      "net_sigma": 0.08671388787191593
+    },
+    "unit144": {
+      "pair": [
+        "automobile",
+        "ship"
+      ],
+      "unit_sigma": 0.04203414421756377,
+      "net_sigma": 0.08671388787191593
+    },
+    "unit145": {
+      "pair": [
+        "automobile",
+        "ship"
+      ],
+      "unit_sigma": 0.022216891037937128,
+      "net_sigma": 0.08671388787191593
+    },
+    "unit147": {
+      "pair": [
+        "truck",
+        "deer"
+      ],
+      "unit_sigma": 0.08426491689387387,
+      "net_sigma": 0.10419675473779684
+    },
+    "unit148": {
+      "pair": [
+        "truck",
+        "deer"
+      ],
+      "unit_sigma": 0.07416903424353066,
+      "net_sigma": 0.10419675473779684
+    },
+    "unit149": {
+      "pair": [
+        "truck",
+        "deer"
+      ],
+      "unit_sigma": 0.09965517371310274,
+      "net_sigma": 0.10419675473779684
+    },
+    "unit150": {
+      "pair": [
+        "truck",
+        "deer"
+      ],
+      "unit_sigma": 0.09855886803329544,
+      "net_sigma": 0.10419675473779684
+    },
+    "unit151": {
+      "pair": [
+        "truck",
+        "cat"
+      ],
+      "unit_sigma": 0.07951689527653172,
+      "net_sigma": 0.10175682968624203
+    },
+    "unit152": {
+      "pair": [
+        "truck",
+        "bird"
+      ],
+      "unit_sigma": 0.07331179648094754,
+      "net_sigma": 0.08213921199271791
+    },
+    "unit153": {
+      "pair": [
+        "truck",
+        "bird"
+      ],
+      "unit_sigma": 0.07203041598293825,
+      "net_sigma": 0.08213921199271791
+    },
+    "unit154": {
+      "pair": [
+        "cat",
+        "ship"
+      ],
+      "unit_sigma": 0.03162795595798476,
+      "net_sigma": 0.07592644194844135
+    },
+    "unit155": {
+      "pair": [
+        "cat",
+        "ship"
+      ],
+      "unit_sigma": 0.035825764619888324,
+      "net_sigma": 0.07592644194844135
+    },
+    "unit156": {
+      "pair": [
+        "cat",
+        "ship"
+      ],
+      "unit_sigma": 0.05151558779423201,
+      "net_sigma": 0.07592644194844135
+    },
+    "unit157": {
+      "pair": [
+        "cat",
+        "ship"
+      ],
+      "unit_sigma": 0.04838080440714347,
+      "net_sigma": 0.07592644194844135
+    },
+    "unit158": {
+      "pair": [
+        "cat",
+        "ship"
+      ],
+      "unit_sigma": 0.03732859253319459,
+      "net_sigma": 0.07592644194844135
+    },
+    "unit159": {
+      "pair": [
+        "cat",
+        "ship"
+      ],
+      "unit_sigma": 0.03883521162207465,
+      "net_sigma": 0.07592644194844135
+    },
+    "unit160": {
+      "pair": [
+        "cat",
+        "ship"
+      ],
+      "unit_sigma": 0.03465460090113865,
+      "net_sigma": 0.07592644194844135
+    },
+    "unit161": {
+      "pair": [
+        "dog",
+        "airplane"
+      ],
+      "unit_sigma": 0.03768957183731287,
+      "net_sigma": 0.12281151875030269
+    },
+    "unit162": {
+      "pair": [
+        "dog",
+        "airplane"
+      ],
+      "unit_sigma": 0.04130727566179526,
+      "net_sigma": 0.12281151875030269
+    },
+    "unit163": {
+      "pair": [
+        "dog",
+        "airplane"
+      ],
+      "unit_sigma": 0.038729833462074176,
+      "net_sigma": 0.12281151875030269
+    },
+    "unit164": {
+      "pair": [
+        "dog",
+        "frog"
+      ],
+      "unit_sigma": 0.055250820582414525,
+      "net_sigma": 0.052383558711928416
+    },
+    "unit165": {
+      "pair": [
+        "deer",
+        "ship"
+      ],
+      "unit_sigma": 0.05372533731182931,
+      "net_sigma": 0.07555374753329941
+    },
+    "unit166": {
+      "pair": [
+        "dog",
+        "airplane"
+      ],
+      "unit_sigma": 0.04498526291423096,
+      "net_sigma": 0.12281151875030269
+    },
+    "unit167": {
+      "pair": [
+        "dog",
+        "automobile"
+      ],
+      "unit_sigma": 0.055080595254899216,
+      "net_sigma": 0.12855708645832145
+    },
+    "unit168": {
+      "pair": [
+        "dog",
+        "airplane"
+      ],
+      "unit_sigma": 0.050480800952887706,
+      "net_sigma": 0.12281151875030269
+    },
+    "unit169": {
+      "pair": [
+        "dog",
+        "airplane"
+      ],
+      "unit_sigma": 0.03422406042378586,
+      "net_sigma": 0.12281151875030269
+    },
+    "unit170": {
+      "pair": [
+        "dog",
+        "airplane"
+      ],
+      "unit_sigma": 0.04619158945448684,
+      "net_sigma": 0.12281151875030269
+    },
+    "unit171": {
+      "pair": [
+        "dog",
+        "airplane"
+      ],
+      "unit_sigma": 0.05256423154519711,
+      "net_sigma": 0.12281151875030269
+    },
+    "unit172": {
+      "pair": [
+        "dog",
+        "airplane"
+      ],
+      "unit_sigma": 0.05326010206310965,
+      "net_sigma": 0.12281151875030269
+    },
+    "unit173": {
+      "pair": [
+        "dog",
+        "airplane"
+      ],
+      "unit_sigma": 0.05050481189243039,
+      "net_sigma": 0.12281151875030269
+    },
+    "unit174": {
+      "pair": [
+        "dog",
+        "airplane"
+      ],
+      "unit_sigma": 0.030081625571747192,
+      "net_sigma": 0.12281151875030269
+    },
+    "unit175": {
+      "pair": [
+        "automobile",
+        "deer"
+      ],
+      "unit_sigma": 0.011343125221954707,
+      "net_sigma": 0.08814825492821797
+    },
+    "unit176": {
+      "pair": [
+        "automobile",
+        "frog"
+      ],
+      "unit_sigma": 0.02930637777643485,
+      "net_sigma": 0.06001137890782546
+    },
+    "unit177": {
+      "pair": [
+        "automobile",
+        "deer"
+      ],
+      "unit_sigma": 0.07082132001957682,
+      "net_sigma": 0.08814825492821797
+    },
+    "unit178": {
+      "pair": [
+        "airplane",
+        "deer"
+      ],
+      "unit_sigma": 0.06871710955019697,
+      "net_sigma": 0.06777469239900592
+    },
+    "unit179": {
+      "pair": [
+        "automobile",
+        "deer"
+      ],
+      "unit_sigma": 0.06495285243164806,
+      "net_sigma": 0.08814825492821797
+    },
+    "unit180": {
+      "pair": [
+        "automobile",
+        "deer"
+      ],
+      "unit_sigma": 0.060950682710223754,
+      "net_sigma": 0.08814825492821797
+    },
+    "unit181": {
+      "pair": [
+        "frog",
+        "airplane"
+      ],
+      "unit_sigma": 0.06437844705732051,
+      "net_sigma": 0.060799257231526224
+    },
+    "unit182": {
+      "pair": [
+        "frog",
+        "airplane"
+      ],
+      "unit_sigma": 0.06556752717962634,
+      "net_sigma": 0.060799257231526224
+    },
+    "unit183": {
+      "pair": [
+        "frog",
+        "airplane"
+      ],
+      "unit_sigma": 0.06631285185558448,
+      "net_sigma": 0.060799257231526224
+    },
+    "unit184": {
+      "pair": [
+        "cat",
+        "airplane"
+      ],
+      "unit_sigma": 0.05747734177386339,
+      "net_sigma": 0.06962767685919803
+    },
+    "unit185": {
+      "pair": [
+        "cat",
+        "airplane"
+      ],
+      "unit_sigma": 0.023049522684370993,
+      "net_sigma": 0.06962767685919803
+    },
+    "unit186": {
+      "pair": [
+        "cat",
+        "airplane"
+      ],
+      "unit_sigma": 0.04277997037923826,
+      "net_sigma": 0.06962767685919803
+    },
+    "unit187": {
+      "pair": [
+        "cat",
+        "horse"
+      ],
+      "unit_sigma": 0.061674136651005636,
+      "net_sigma": 0.07695244841141081
+    },
+    "unit188": {
+      "pair": [
+        "frog",
+        "truck"
+      ],
+      "unit_sigma": 0.05919584222256631,
+      "net_sigma": 0.07224403134629072
+    },
+    "unit189": {
+      "pair": [
+        "frog",
+        "horse"
+      ],
+      "unit_sigma": 0.07367756147847365,
+      "net_sigma": 0.06403863174239771
+    },
+    "unit190": {
+      "pair": [
+        "frog",
+        "airplane"
+      ],
+      "unit_sigma": 0.03804027162000755,
+      "net_sigma": 0.060799257231526224
+    },
+    "unit191": {
+      "pair": [
+        "cat",
+        "airplane"
+      ],
+      "unit_sigma": 0.03516296373552507,
+      "net_sigma": 0.06962767685919803
+    },
+    "unit192": {
+      "pair": [
+        "cat",
+        "ship"
+      ],
+      "unit_sigma": 0.03047160025434337,
+      "net_sigma": 0.07592644194844135
+    },
+    "unit193": {
+      "pair": [
+        "cat",
+        "horse"
+      ],
+      "unit_sigma": 0.0374330929703468,
+      "net_sigma": 0.07695244841141081
+    },
+    "unit194": {
+      "pair": [
+        "cat",
+        "airplane"
+      ],
+      "unit_sigma": 0.025742440632741566,
+      "net_sigma": 0.06962767685919803
+    },
+    "unit196": {
+      "pair": [
+        "cat",
+        "ship"
+      ],
+      "unit_sigma": 0.03810088755997819,
+      "net_sigma": 0.07592644194844135
+    },
+    "unit197": {
+      "pair": [
+        "automobile",
+        "deer"
+      ],
+      "unit_sigma": 0.04970502856284015,
+      "net_sigma": 0.08814825492821797
+    },
+    "unit198": {
+      "pair": [
+        "automobile",
+        "deer"
+      ],
+      "unit_sigma": 0.05318274715598079,
+      "net_sigma": 0.08814825492821797
+    },
+    "unit199": {
+      "pair": [
+        "automobile",
+        "dog"
+      ],
+      "unit_sigma": 0.07448219037570925,
+      "net_sigma": 0.12855708645832145
+    },
+    "unit200": {
+      "pair": [
+        "automobile",
+        "truck"
+      ],
+      "unit_sigma": 0.07366027315783381,
+      "net_sigma": 0.08070741135862361
+    },
+    "unit201": {
+      "pair": [
+        "automobile",
+        "deer"
+      ],
+      "unit_sigma": 0.0784767846523543,
+      "net_sigma": 0.08814825492821797
+    },
+    "unit202": {
+      "pair": [
+        "automobile",
+        "deer"
+      ],
+      "unit_sigma": 0.09855713736613556,
+      "net_sigma": 0.08814825492821797
+    },
+    "unit203": {
+      "pair": [
+        "automobile",
+        "deer"
+      ],
+      "unit_sigma": 0.09942308362880009,
+      "net_sigma": 0.08814825492821797
+    },
+    "unit204": {
+      "pair": [
+        "automobile",
+        "ship"
+      ],
+      "unit_sigma": 0.0742320925217948,
+      "net_sigma": 0.08671388787191593
+    },
+    "unit205": {
+      "pair": [
+        "automobile",
+        "deer"
+      ],
+      "unit_sigma": 0.0943450455171441,
+      "net_sigma": 0.08814825492821797
+    },
+    "unit206": {
+      "pair": [
+        "automobile",
+        "ship"
+      ],
+      "unit_sigma": 0.06560106059875842,
+      "net_sigma": 0.08671388787191593
+    },
+    "unit207": {
+      "pair": [
+        "automobile",
+        "truck"
+      ],
+      "unit_sigma": 0.06960092685393421,
+      "net_sigma": 0.08070741135862361
+    },
+    "unit208": {
+      "pair": [
+        "automobile",
+        "deer"
+      ],
+      "unit_sigma": 0.03529092348510002,
+      "net_sigma": 0.08814825492821797
+    },
+    "unit209": {
+      "pair": [
+        "automobile",
+        "dog"
+      ],
+      "unit_sigma": 0.04956896558283854,
+      "net_sigma": 0.12855708645832145
+    },
+    "unit210": {
+      "pair": [
+        "automobile",
+        "dog"
+      ],
+      "unit_sigma": 0.05337548582227223,
+      "net_sigma": 0.12855708645832145
+    },
+    "unit211": {
+      "pair": [
+        "cat",
+        "ship"
+      ],
+      "unit_sigma": 0.023949297422968075,
+      "net_sigma": 0.07592644194844135
+    },
+    "unit212": {
+      "pair": [
+        "cat",
+        "ship"
+      ],
+      "unit_sigma": 0.05320199455442499,
+      "net_sigma": 0.07592644194844135
+    },
+    "unit213": {
+      "pair": [
+        "cat",
+        "deer"
+      ],
+      "unit_sigma": 0.023029214728895898,
+      "net_sigma": 0.07202704609924675
+    },
+    "unit214": {
+      "pair": [
+        "cat",
+        "horse"
+      ],
+      "unit_sigma": 0.060777498210078267,
+      "net_sigma": 0.07695244841141081
+    },
+    "unit215": {
+      "pair": [
+        "cat",
+        "ship"
+      ],
+      "unit_sigma": 0.0373421475178942,
+      "net_sigma": 0.07592644194844135
+    },
+    "unit216": {
+      "pair": [
+        "automobile",
+        "horse"
+      ],
+      "unit_sigma": 0.026718339650708713,
+      "net_sigma": 0.12069497720979529
+    },
+    "unit217": {
+      "pair": [
+        "automobile",
+        "horse"
+      ],
+      "unit_sigma": 0.03702292607440489,
+      "net_sigma": 0.12069497720979529
+    },
+    "unit218": {
+      "pair": [
+        "ship",
+        "horse"
+      ],
+      "unit_sigma": 0.060731608305517736,
+      "net_sigma": 0.11000404396912644
+    },
+    "unit219": {
+      "pair": [
+        "ship",
+        "frog"
+      ],
+      "unit_sigma": 0.0840680567043016,
+      "net_sigma": 0.05957292903885315
+    },
+    "unit220": {
+      "pair": [
+        "automobile",
+        "deer"
+      ],
+      "unit_sigma": 0.024660988433881807,
+      "net_sigma": 0.08814825492821797
+    },
+    "unit221": {
+      "pair": [
+        "automobile",
+        "deer"
+      ],
+      "unit_sigma": 0.03824140670403668,
+      "net_sigma": 0.08814825492821797
+    },
+    "unit222": {
+      "pair": [
+        "horse",
+        "airplane"
+      ],
+      "unit_sigma": 0.03524393060773086,
+      "net_sigma": 0.12453622741751084
+    },
+    "unit223": {
+      "pair": [
+        "horse",
+        "ship"
+      ],
+      "unit_sigma": 0.047986613815543575,
+      "net_sigma": 0.11000404396912644
+    },
+    "unit224": {
+      "pair": [
+        "horse",
+        "ship"
+      ],
+      "unit_sigma": 0.07385109060823727,
+      "net_sigma": 0.11000404396912644
+    },
+    "unit225": {
+      "pair": [
+        "horse",
+        "ship"
+      ],
+      "unit_sigma": 0.07061612188473307,
+      "net_sigma": 0.11000404396912644
+    },
+    "unit226": {
+      "pair": [
+        "horse",
+        "ship"
+      ],
+      "unit_sigma": 0.05027877448157937,
+      "net_sigma": 0.11000404396912644
+    },
+    "unit227": {
+      "pair": [
+        "horse",
+        "airplane"
+      ],
+      "unit_sigma": 0.03668733933511059,
+      "net_sigma": 0.12453622741751084
+    },
+    "unit228": {
+      "pair": [
+        "horse",
+        "ship"
+      ],
+      "unit_sigma": 0.06603187730617685,
+      "net_sigma": 0.11000404396912644
+    },
+    "unit229": {
+      "pair": [
+        "horse",
+        "airplane"
+      ],
+      "unit_sigma": 0.0445808186594158,
+      "net_sigma": 0.12453622741751084
+    },
+    "unit230": {
+      "pair": [
+        "horse",
+        "ship"
+      ],
+      "unit_sigma": 0.04221304138286215,
+      "net_sigma": 0.11000404396912644
+    },
+    "unit231": {
+      "pair": [
+        "horse",
+        "ship"
+      ],
+      "unit_sigma": 0.04261612590863099,
+      "net_sigma": 0.11000404396912644
+    },
+    "unit232": {
+      "pair": [
+        "ship",
+        "cat"
+      ],
+      "unit_sigma": 0.020654062763254804,
+      "net_sigma": 0.07592644194844135
+    },
+    "unit233": {
+      "pair": [
+        "ship",
+        "cat"
+      ],
+      "unit_sigma": 0.03798801982491833,
+      "net_sigma": 0.07592644194844135
+    },
+    "unit234": {
+      "pair": [
+        "ship",
+        "dog"
+      ],
+      "unit_sigma": 0.06262806199623776,
+      "net_sigma": 0.11329814367342161
+    },
+    "unit235": {
+      "pair": [
+        "ship",
+        "airplane"
+      ],
+      "unit_sigma": 0.05898180869670001,
+      "net_sigma": 0.09400072582251356
+    },
+    "unit236": {
+      "pair": [
+        "ship",
+        "bird"
+      ],
+      "unit_sigma": 0.07249000414210123,
+      "net_sigma": 0.0699634211362134
+    },
+    "unit237": {
+      "pair": [
+        "ship",
+        "bird"
+      ],
+      "unit_sigma": 0.07826845303136526,
+      "net_sigma": 0.0699634211362134
+    },
+    "unit238": {
+      "pair": [
+        "ship",
+        "bird"
+      ],
+      "unit_sigma": 0.07738084913187707,
+      "net_sigma": 0.0699634211362134
+    },
+    "unit239": {
+      "pair": [
+        "ship",
+        "bird"
+      ],
+      "unit_sigma": 0.0749656879609081,
+      "net_sigma": 0.0699634211362134
+    },
+    "unit240": {
+      "pair": [
+        "ship",
+        "dog"
+      ],
+      "unit_sigma": 0.04637321441771262,
+      "net_sigma": 0.11329814367342161
+    },
+    "unit241": {
+      "pair": [
+        "ship",
+        "deer"
+      ],
+      "unit_sigma": 0.03714881794710826,
+      "net_sigma": 0.07555374753329941
+    },
+    "unit242": {
+      "pair": [
+        "ship",
+        "airplane"
+      ],
+      "unit_sigma": 0.04308939222655387,
+      "net_sigma": 0.09400072582251356
+    },
+    "unit243": {
+      "pair": [
+        "cat",
+        "ship"
+      ],
+      "unit_sigma": 0.015454733540465984,
+      "net_sigma": 0.07592644194844135
+    },
+    "unit244": {
+      "pair": [
+        "cat",
+        "airplane"
+      ],
+      "unit_sigma": 0.06044507425993403,
+      "net_sigma": 0.06962767685919803
+    },
+    "unit245": {
+      "pair": [
+        "frog",
+        "automobile"
+      ],
+      "unit_sigma": 0.039107310321098446,
+      "net_sigma": 0.06001137890782546
+    },
+    "unit246": {
+      "pair": [
+        "frog",
+        "automobile"
+      ],
+      "unit_sigma": 0.05399274379518312,
+      "net_sigma": 0.06001137890782546
+    },
+    "unit247": {
+      "pair": [
+        "cat",
+        "airplane"
+      ],
+      "unit_sigma": 0.05820466452684706,
+      "net_sigma": 0.06962767685919803
+    },
+    "unit248": {
+      "pair": [
+        "cat",
+        "airplane"
+      ],
+      "unit_sigma": 0.05068516116143896,
+      "net_sigma": 0.06962767685919803
+    },
+    "unit249": {
+      "pair": [
+        "frog",
+        "horse"
+      ],
+      "unit_sigma": 0.044643672963574424,
+      "net_sigma": 0.06403863174239771
+    },
+    "unit250": {
+      "pair": [
+        "cat",
+        "horse"
+      ],
+      "unit_sigma": 0.06276248048955373,
+      "net_sigma": 0.07695244841141081
+    },
+    "unit251": {
+      "pair": [
+        "cat",
+        "airplane"
+      ],
+      "unit_sigma": 0.04884125142556128,
+      "net_sigma": 0.06962767685919803
+    },
+    "unit252": {
+      "pair": [
+        "cat",
+        "airplane"
+      ],
+      "unit_sigma": 0.03841952122034589,
+      "net_sigma": 0.06962767685919803
+    },
+    "unit253": {
+      "pair": [
+        "frog",
+        "horse"
+      ],
+      "unit_sigma": 0.04967500192811176,
+      "net_sigma": 0.06403863174239771
+    },
+    "unit254": {
+      "pair": [
+        "horse",
+        "deer"
+      ],
+      "unit_sigma": 0.04537095397102644,
+      "net_sigma": 0.06066426851662547
+    },
+    "unit255": {
+      "pair": [
+        "horse",
+        "automobile"
+      ],
+      "unit_sigma": 0.06232969817584811,
+      "net_sigma": 0.12069497720979529
+    },
+    "unit256": {
+      "pair": [
+        "horse",
+        "automobile"
+      ],
+      "unit_sigma": 0.0414321382874594,
+      "net_sigma": 0.12069497720979529
+    },
+    "unit257": {
+      "pair": [
+        "horse",
+        "bird"
+      ],
+      "unit_sigma": 0.04336539470488894,
+      "net_sigma": 0.0649040598381408
+    },
+    "unit258": {
+      "pair": [
+        "dog",
+        "airplane"
+      ],
+      "unit_sigma": 0.058158602823858076,
+      "net_sigma": 0.12281151875030269
+    },
+    "unit259": {
+      "pair": [
+        "dog",
+        "airplane"
+      ],
+      "unit_sigma": 0.05790070397973218,
+      "net_sigma": 0.12281151875030269
+    },
+    "unit260": {
+      "pair": [
+        "dog",
+        "frog"
+      ],
+      "unit_sigma": 0.03823219261317644,
+      "net_sigma": 0.052383558711928416
+    },
+    "unit261": {
+      "pair": [
+        "dog",
+        "airplane"
+      ],
+      "unit_sigma": 0.05121139953961107,
+      "net_sigma": 0.12281151875030269
+    },
+    "unit262": {
+      "pair": [
+        "dog",
+        "airplane"
+      ],
+      "unit_sigma": 0.04343671292330482,
+      "net_sigma": 0.12281151875030269
+    },
+    "unit263": {
+      "pair": [
+        "dog",
+        "automobile"
+      ],
+      "unit_sigma": 0.025948257923844597,
+      "net_sigma": 0.12855708645832145
+    },
+    "unit264": {
+      "pair": [
+        "dog",
+        "airplane"
+      ],
+      "unit_sigma": 0.031861082957471226,
+      "net_sigma": 0.12281151875030269
+    },
+    "unit265": {
+      "pair": [
+        "truck",
+        "dog"
+      ],
+      "unit_sigma": 0.0650124477651464,
+      "net_sigma": 0.1201048816435912
+    },
+    "unit266": {
+      "pair": [
+        "truck",
+        "bird"
+      ],
+      "unit_sigma": 0.08176108043180585,
+      "net_sigma": 0.08213921199271791
+    },
+    "unit267": {
+      "pair": [
+        "truck",
+        "bird"
+      ],
+      "unit_sigma": 0.09107528937253451,
+      "net_sigma": 0.08213921199271791
+    },
+    "unit268": {
+      "pair": [
+        "truck",
+        "bird"
+      ],
+      "unit_sigma": 0.0899503755698573,
+      "net_sigma": 0.08213921199271791
+    },
+    "unit269": {
+      "pair": [
+        "truck",
+        "bird"
+      ],
+      "unit_sigma": 0.07837810245069457,
+      "net_sigma": 0.08213921199271791
+    },
+    "unit270": {
+      "pair": [
+        "deer",
+        "ship"
+      ],
+      "unit_sigma": 0.02421541466520378,
+      "net_sigma": 0.07555374753329941
+    },
+    "unit271": {
+      "pair": [
+        "deer",
+        "ship"
+      ],
+      "unit_sigma": 0.033251868761229354,
+      "net_sigma": 0.07555374753329941
+    },
+    "unit272": {
+      "pair": [
+        "deer",
+        "frog"
+      ],
+      "unit_sigma": 0.06114568427837341,
+      "net_sigma": 0.06283534630534611
+    },
+    "unit273": {
+      "pair": [
+        "deer",
+        "airplane"
+      ],
+      "unit_sigma": 0.045202441917493175,
+      "net_sigma": 0.06777469239900592
+    },
+    "unit274": {
+      "pair": [
+        "deer",
+        "ship"
+      ],
+      "unit_sigma": 0.04799183180716815,
+      "net_sigma": 0.07555374753329941
+    },
+    "unit275": {
+      "pair": [
+        "deer",
+        "airplane"
+      ],
+      "unit_sigma": 0.03090269854404016,
+      "net_sigma": 0.06777469239900592
+    },
+    "unit276": {
+      "pair": [
+        "deer",
+        "ship"
+      ],
+      "unit_sigma": 0.047421303507458344,
+      "net_sigma": 0.07555374753329941
+    },
+    "unit278": {
+      "pair": [
+        "cat",
+        "truck"
+      ],
+      "unit_sigma": 0.049295529862034074,
+      "net_sigma": 0.10175682968624203
+    },
+    "unit279": {
+      "pair": [
+        "cat",
+        "automobile"
+      ],
+      "unit_sigma": 0.03255495164856495,
+      "net_sigma": 0.08421523246377349
+    },
+    "unit280": {
+      "pair": [
+        "cat",
+        "bird"
+      ],
+      "unit_sigma": 0.012547334807716245,
+      "net_sigma": 0.06809761965329288
+    },
+    "unit281": {
+      "pair": [
+        "cat",
+        "bird"
+      ],
+      "unit_sigma": 0.014073910618668837,
+      "net_sigma": 0.06809761965329288
+    },
+    "unit282": {
+      "pair": [
+        "airplane",
+        "bird"
+      ],
+      "unit_sigma": 0.05067384846449008,
+      "net_sigma": 0.05747534908192534
+    },
+    "unit283": {
+      "pair": [
+        "airplane",
+        "deer"
+      ],
+      "unit_sigma": 0.06307414471151719,
+      "net_sigma": 0.06777469239900592
+    },
+    "unit284": {
+      "pair": [
+        "airplane",
+        "horse"
+      ],
+      "unit_sigma": 0.0856806863836898,
+      "net_sigma": 0.12453622741751084
+    },
+    "unit285": {
+      "pair": [
+        "airplane",
+        "deer"
+      ],
+      "unit_sigma": 0.020524371324709082,
+      "net_sigma": 0.06777469239900592
+    },
+    "unit288": {
+      "pair": [
+        "airplane",
+        "deer"
+      ],
+      "unit_sigma": 0.03628864806887708,
+      "net_sigma": 0.06777469239900592
+    },
+    "unit289": {
+      "pair": [
+        "truck",
+        "dog"
+      ],
+      "unit_sigma": 0.07024662722754531,
+      "net_sigma": 0.1201048816435912
+    },
+    "unit290": {
+      "pair": [
+        "truck",
+        "bird"
+      ],
+      "unit_sigma": 0.0762072415169885,
+      "net_sigma": 0.08213921199271791
+    },
+    "unit291": {
+      "pair": [
+        "ship",
+        "deer"
+      ],
+      "unit_sigma": 0.07207836499504366,
+      "net_sigma": 0.07555374753329941
+    },
+    "unit292": {
+      "pair": [
+        "truck",
+        "frog"
+      ],
+      "unit_sigma": 0.0876682638207322,
+      "net_sigma": 0.07224403134629072
+    },
+    "unit293": {
+      "pair": [
+        "truck",
+        "frog"
+      ],
+      "unit_sigma": 0.10059115131145302,
+      "net_sigma": 0.07224403134629072
+    },
+    "unit294": {
+      "pair": [
+        "truck",
+        "frog"
+      ],
+      "unit_sigma": 0.09946494492037106,
+      "net_sigma": 0.07224403134629072
+    },
+    "unit295": {
+      "pair": [
+        "truck",
+        "dog"
+      ],
+      "unit_sigma": 0.08257224375525223,
+      "net_sigma": 0.1201048816435912
+    },
+    "unit296": {
+      "pair": [
+        "truck",
+        "bird"
+      ],
+      "unit_sigma": 0.09510125151229336,
+      "net_sigma": 0.08213921199271791
+    },
+    "unit297": {
+      "pair": [
+        "truck",
+        "bird"
+      ],
+      "unit_sigma": 0.08974446693607736,
+      "net_sigma": 0.08213921199271791
+    },
+    "unit298": {
+      "pair": [
+        "truck",
+        "frog"
+      ],
+      "unit_sigma": 0.07246567891299763,
+      "net_sigma": 0.07224403134629072
+    },
+    "unit299": {
+      "pair": [
+        "dog",
+        "airplane"
+      ],
+      "unit_sigma": 0.03237148017715354,
+      "net_sigma": 0.12281151875030269
+    },
+    "unit300": {
+      "pair": [
+        "bird",
+        "frog"
+      ],
+      "unit_sigma": 0.06601755707774529,
+      "net_sigma": 0.07620135892255864
+    },
+    "unit301": {
+      "pair": [
+        "bird",
+        "frog"
+      ],
+      "unit_sigma": 0.07343795046600925,
+      "net_sigma": 0.07620135892255864
+    },
+    "unit302": {
+      "pair": [
+        "bird",
+        "automobile"
+      ],
+      "unit_sigma": 0.05054446430258502,
+      "net_sigma": 0.07460818709425845
+    },
+    "unit303": {
+      "pair": [
+        "bird",
+        "automobile"
+      ],
+      "unit_sigma": 0.06757363521742565,
+      "net_sigma": 0.07460818709425845
+    },
+    "unit304": {
+      "pair": [
+        "dog",
+        "automobile"
+      ],
+      "unit_sigma": 0.04727295201959851,
+      "net_sigma": 0.12855708645832145
+    },
+    "unit305": {
+      "pair": [
+        "deer",
+        "airplane"
+      ],
+      "unit_sigma": 0.012587571735048583,
+      "net_sigma": 0.06777469239900592
+    },
+    "unit306": {
+      "pair": [
+        "deer",
+        "ship"
+      ],
+      "unit_sigma": 0.045116740022697124,
+      "net_sigma": 0.07555374753329941
+    },
+    "unit307": {
+      "pair": [
+        "deer",
+        "automobile"
+      ],
+      "unit_sigma": 0.06456212925082662,
+      "net_sigma": 0.08814825492821797
+    },
+    "unit308": {
+      "pair": [
+        "deer",
+        "automobile"
+      ],
+      "unit_sigma": 0.07339848310281916,
+      "net_sigma": 0.08814825492821797
+    },
+    "unit309": {
+      "pair": [
+        "bird",
+        "ship"
+      ],
+      "unit_sigma": 0.0618589367770913,
+      "net_sigma": 0.0699634211362134
+    },
+    "unit310": {
+      "pair": [
+        "bird",
+        "automobile"
+      ],
+      "unit_sigma": 0.03223531476735577,
+      "net_sigma": 0.07460818709425845
+    },
+    "unit311": {
+      "pair": [
+        "bird",
+        "automobile"
+      ],
+      "unit_sigma": 0.05704593844919998,
+      "net_sigma": 0.07460818709425845
+    },
+    "unit312": {
+      "pair": [
+        "frog",
+        "ship"
+      ],
+      "unit_sigma": 0.06126365934112846,
+      "net_sigma": 0.05957292903885315
+    },
+    "unit313": {
+      "pair": [
+        "frog",
+        "ship"
+      ],
+      "unit_sigma": 0.05719281484495187,
+      "net_sigma": 0.05957292903885315
+    },
+    "unit314": {
+      "pair": [
+        "frog",
+        "ship"
+      ],
+      "unit_sigma": 0.06643908049396413,
+      "net_sigma": 0.05957292903885315
+    },
+    "unit315": {
+      "pair": [
+        "bird",
+        "ship"
+      ],
+      "unit_sigma": 0.027021163926311514,
+      "net_sigma": 0.0699634211362134
+    },
+    "unit316": {
+      "pair": [
+        "bird",
+        "truck"
+      ],
+      "unit_sigma": 0.04191132059763656,
+      "net_sigma": 0.08213921199271791
+    },
+    "unit317": {
+      "pair": [
+        "bird",
+        "deer"
+      ],
+      "unit_sigma": 0.05560451007108808,
+      "net_sigma": 0.07238360866382379
+    },
+    "unit318": {
+      "pair": [
+        "frog",
+        "truck"
+      ],
+      "unit_sigma": 0.04550961163706919,
+      "net_sigma": 0.07224403134629072
+    },
+    "unit319": {
+      "pair": [
+        "bird",
+        "ship"
+      ],
+      "unit_sigma": 0.04820850514947494,
+      "net_sigma": 0.0699634211362134
+    },
+    "unit320": {
+      "pair": [
+        "frog",
+        "deer"
+      ],
+      "unit_sigma": 0.05441978259152229,
+      "net_sigma": 0.06283534630534611
+    },
+    "unit322": {
+      "pair": [
+        "frog",
+        "truck"
+      ],
+      "unit_sigma": 0.04166650430815995,
+      "net_sigma": 0.07224403134629072
+    },
+    "unit323": {
+      "pair": [
+        "deer",
+        "frog"
+      ],
+      "unit_sigma": 0.026577163150743502,
+      "net_sigma": 0.06283534630534611
+    },
+    "unit324": {
+      "pair": [
+        "horse",
+        "ship"
+      ],
+      "unit_sigma": 0.026705657234862144,
+      "net_sigma": 0.11000404396912644
+    },
+    "unit325": {
+      "pair": [
+        "deer",
+        "frog"
+      ],
+      "unit_sigma": 0.04271560076515921,
+      "net_sigma": 0.06283534630534611
+    },
+    "unit326": {
+      "pair": [
+        "deer",
+        "frog"
+      ],
+      "unit_sigma": 0.0702834035316066,
+      "net_sigma": 0.06283534630534611
+    },
+    "unit327": {
+      "pair": [
+        "deer",
+        "automobile"
+      ],
+      "unit_sigma": 0.0636841132367438,
+      "net_sigma": 0.08814825492821797
+    },
+    "unit328": {
+      "pair": [
+        "deer",
+        "automobile"
+      ],
+      "unit_sigma": 0.04787284743307566,
+      "net_sigma": 0.08814825492821797
+    },
+    "unit329": {
+      "pair": [
+        "deer",
+        "truck"
+      ],
+      "unit_sigma": 0.09438743126816938,
+      "net_sigma": 0.10419675473779684
+    },
+    "unit330": {
+      "pair": [
+        "deer",
+        "truck"
+      ],
+      "unit_sigma": 0.09885681439282348,
+      "net_sigma": 0.10419675473779684
+    },
+    "unit331": {
+      "pair": [
+        "deer",
+        "truck"
+      ],
+      "unit_sigma": 0.10173701850798704,
+      "net_sigma": 0.10419675473779684
+    },
+    "unit332": {
+      "pair": [
+        "frog",
+        "truck"
+      ],
+      "unit_sigma": 0.05542444706876463,
+      "net_sigma": 0.07224403134629072
+    },
+    "unit333": {
+      "pair": [
+        "frog",
+        "truck"
+      ],
+      "unit_sigma": 0.051309434750196906,
+      "net_sigma": 0.07224403134629072
+    },
+    "unit334": {
+      "pair": [
+        "ship",
+        "horse"
+      ],
+      "unit_sigma": 0.043002729079686434,
+      "net_sigma": 0.11000404396912644
+    },
+    "unit335": {
+      "pair": [
+        "ship",
+        "dog"
+      ],
+      "unit_sigma": 0.06346095989867297,
+      "net_sigma": 0.11329814367342161
+    },
+    "unit336": {
+      "pair": [
+        "ship",
+        "dog"
+      ],
+      "unit_sigma": 0.06233204118058064,
+      "net_sigma": 0.11329814367342161
+    },
+    "unit337": {
+      "pair": [
+        "ship",
+        "frog"
+      ],
+      "unit_sigma": 0.08623236601593191,
+      "net_sigma": 0.05957292903885315
+    },
+    "unit338": {
+      "pair": [
+        "ship",
+        "frog"
+      ],
+      "unit_sigma": 0.07366519861322901,
+      "net_sigma": 0.05957292903885315
+    },
+    "unit339": {
+      "pair": [
+        "ship",
+        "frog"
+      ],
+      "unit_sigma": 0.04913583883907043,
+      "net_sigma": 0.05957292903885315
+    },
+    "unit340": {
+      "pair": [
+        "cat",
+        "ship"
+      ],
+      "unit_sigma": 0.015290633941933605,
+      "net_sigma": 0.07592644194844135
+    },
+    "unit341": {
+      "pair": [
+        "cat",
+        "ship"
+      ],
+      "unit_sigma": 0.035180827075976605,
+      "net_sigma": 0.07592644194844135
+    },
+    "unit342": {
+      "pair": [
+        "cat",
+        "ship"
+      ],
+      "unit_sigma": 0.05033695745013992,
+      "net_sigma": 0.07592644194844135
+    },
+    "unit343": {
+      "pair": [
+        "bird",
+        "automobile"
+      ],
+      "unit_sigma": 0.0727239664618137,
+      "net_sigma": 0.07460818709425845
+    },
+    "unit344": {
+      "pair": [
+        "bird",
+        "airplane"
+      ],
+      "unit_sigma": 0.05474302741764364,
+      "net_sigma": 0.05747534908192534
+    },
+    "unit345": {
+      "pair": [
+        "bird",
+        "ship"
+      ],
+      "unit_sigma": 0.047661936538037394,
+      "net_sigma": 0.0699634211362134
+    },
+    "unit346": {
+      "pair": [
+        "dog",
+        "ship"
+      ],
+      "unit_sigma": 0.05949703501054507,
+      "net_sigma": 0.11329814367342161
+    },
+    "unit347": {
+      "pair": [
+        "dog",
+        "airplane"
+      ],
+      "unit_sigma": 0.050147277410754636,
+      "net_sigma": 0.12281151875030269
+    },
+    "unit348": {
+      "pair": [
+        "dog",
+        "ship"
+      ],
+      "unit_sigma": 0.06358001964758245,
+      "net_sigma": 0.11329814367342161
+    },
+    "unit349": {
+      "pair": [
+        "dog",
+        "airplane"
+      ],
+      "unit_sigma": 0.0567421444980849,
+      "net_sigma": 0.12281151875030269
+    },
+    "unit350": {
+      "pair": [
+        "dog",
+        "ship"
+      ],
+      "unit_sigma": 0.05618112518812967,
+      "net_sigma": 0.11329814367342161
+    },
+    "unit351": {
+      "pair": [
+        "cat",
+        "ship"
+      ],
+      "unit_sigma": 0.054204609804293674,
+      "net_sigma": 0.07592644194844135
+    },
+    "unit352": {
+      "pair": [
+        "dog",
+        "ship"
+      ],
+      "unit_sigma": 0.04116972563669796,
+      "net_sigma": 0.11329814367342161
+    },
+    "unit353": {
+      "pair": [
+        "dog",
+        "truck"
+      ],
+      "unit_sigma": 0.046291520184072434,
+      "net_sigma": 0.1201048816435912
+    },
+    "unit354": {
+      "pair": [
+        "cat",
+        "ship"
+      ],
+      "unit_sigma": 0.048482229136161493,
+      "net_sigma": 0.07592644194844135
+    },
+    "unit355": {
+      "pair": [
+        "cat",
+        "ship"
+      ],
+      "unit_sigma": 0.04625180326215119,
+      "net_sigma": 0.07592644194844135
+    },
+    "unit356": {
+      "pair": [
+        "cat",
+        "airplane"
+      ],
+      "unit_sigma": 0.011900417149777758,
+      "net_sigma": 0.06962767685919803
+    },
+    "unit357": {
+      "pair": [
+        "frog",
+        "airplane"
+      ],
+      "unit_sigma": 0.08033238703898281,
+      "net_sigma": 0.060799257231526224
+    },
+    "unit358": {
+      "pair": [
+        "frog",
+        "airplane"
+      ],
+      "unit_sigma": 0.053187562940808224,
+      "net_sigma": 0.060799257231526224
+    },
+    "unit359": {
+      "pair": [
+        "frog",
+        "automobile"
+      ],
+      "unit_sigma": 0.06338729153911446,
+      "net_sigma": 0.06001137890782546
+    },
+    "unit360": {
+      "pair": [
+        "frog",
+        "automobile"
+      ],
+      "unit_sigma": 0.03802673417652581,
+      "net_sigma": 0.06001137890782546
+    },
+    "unit361": {
+      "pair": [
+        "frog",
+        "automobile"
+      ],
+      "unit_sigma": 0.06196256714510596,
+      "net_sigma": 0.06001137890782546
+    },
+    "unit362": {
+      "pair": [
+        "frog",
+        "airplane"
+      ],
+      "unit_sigma": 0.05190731684258201,
+      "net_sigma": 0.060799257231526224
+    },
+    "unit363": {
+      "pair": [
+        "frog",
+        "airplane"
+      ],
+      "unit_sigma": 0.057135868321856825,
+      "net_sigma": 0.060799257231526224
+    },
+    "unit364": {
+      "pair": [
+        "horse",
+        "frog"
+      ],
+      "unit_sigma": 0.024780313934396548,
+      "net_sigma": 0.06403863174239771
+    },
+    "unit366": {
+      "pair": [
+        "airplane",
+        "frog"
+      ],
+      "unit_sigma": 0.05140905292478807,
+      "net_sigma": 0.060799257231526224
+    },
+    "unit367": {
+      "pair": [
+        "airplane",
+        "deer"
+      ],
+      "unit_sigma": 0.07643179926026462,
+      "net_sigma": 0.06777469239900592
+    },
+    "unit368": {
+      "pair": [
+        "airplane",
+        "dog"
+      ],
+      "unit_sigma": 0.05220243667377743,
+      "net_sigma": 0.12281151875030269
+    },
+    "unit369": {
+      "pair": [
+        "airplane",
+        "frog"
+      ],
+      "unit_sigma": 0.06156930916678295,
+      "net_sigma": 0.060799257231526224
+    },
+    "unit370": {
+      "pair": [
+        "airplane",
+        "dog"
+      ],
+      "unit_sigma": 0.10065143084267816,
+      "net_sigma": 0.12281151875030269
+    },
+    "unit371": {
+      "pair": [
+        "airplane",
+        "cat"
+      ],
+      "unit_sigma": 0.06928371694903475,
+      "net_sigma": 0.06962767685919803
+    },
+    "unit372": {
+      "pair": [
+        "airplane",
+        "automobile"
+      ],
+      "unit_sigma": 0.036821207455449007,
+      "net_sigma": 0.11847517874177453
+    },
+    "unit373": {
+      "pair": [
+        "airplane",
+        "automobile"
+      ],
+      "unit_sigma": 0.03455408591810336,
+      "net_sigma": 0.11847517874177453
+    },
+    "unit374": {
+      "pair": [
+        "truck",
+        "frog"
+      ],
+      "unit_sigma": 0.04607979868353162,
+      "net_sigma": 0.07224403134629072
+    },
+    "unit375": {
+      "pair": [
+        "truck",
+        "frog"
+      ],
+      "unit_sigma": 0.044810124952255434,
+      "net_sigma": 0.07224403134629072
+    },
+    "unit377": {
+      "pair": [
+        "airplane",
+        "automobile"
+      ],
+      "unit_sigma": 0.06407167539020987,
+      "net_sigma": 0.11847517874177453
+    },
+    "unit378": {
+      "pair": [
+        "airplane",
+        "horse"
+      ],
+      "unit_sigma": 0.06444480787346749,
+      "net_sigma": 0.12453622741751084
+    },
+    "unit379": {
+      "pair": [
+        "airplane",
+        "frog"
+      ],
+      "unit_sigma": 0.1108235882259159,
+      "net_sigma": 0.060799257231526224
+    },
+    "unit380": {
+      "pair": [
+        "airplane",
+        "automobile"
+      ],
+      "unit_sigma": 0.07784620582787999,
+      "net_sigma": 0.11847517874177453
+    },
+    "unit381": {
+      "pair": [
+        "airplane",
+        "automobile"
+      ],
+      "unit_sigma": 0.09168658756219167,
+      "net_sigma": 0.11847517874177453
+    },
+    "unit382": {
+      "pair": [
+        "airplane",
+        "automobile"
+      ],
+      "unit_sigma": 0.07685489520955874,
+      "net_sigma": 0.11847517874177453
+    },
+    "unit383": {
+      "pair": [
+        "airplane",
+        "automobile"
+      ],
+      "unit_sigma": 0.07778250648649014,
+      "net_sigma": 0.11847517874177453
+    },
+    "unit384": {
+      "pair": [
+        "airplane",
+        "automobile"
+      ],
+      "unit_sigma": 0.06773814318507596,
+      "net_sigma": 0.11847517874177453
+    },
+    "unit385": {
+      "pair": [
+        "airplane",
+        "automobile"
+      ],
+      "unit_sigma": 0.04033598707374674,
+      "net_sigma": 0.11847517874177453
+    },
+    "unit386": {
+      "pair": [
+        "airplane",
+        "truck"
+      ],
+      "unit_sigma": 0.05279859442477604,
+      "net_sigma": 0.11877697816984176
+    },
+    "unit389": {
+      "pair": [
+        "bird",
+        "frog"
+      ],
+      "unit_sigma": 0.08852879870317776,
+      "net_sigma": 0.07620135892255864
+    },
+    "unit390": {
+      "pair": [
+        "bird",
+        "automobile"
+      ],
+      "unit_sigma": 0.038573133928544445,
+      "net_sigma": 0.07460818709425845
+    },
+    "unit391": {
+      "pair": [
+        "bird",
+        "ship"
+      ],
+      "unit_sigma": 0.0743510916111786,
+      "net_sigma": 0.0699634211362134
+    },
+    "unit392": {
+      "pair": [
+        "bird",
+        "automobile"
+      ],
+      "unit_sigma": 0.06144200912075326,
+      "net_sigma": 0.07460818709425845
+    },
+    "unit393": {
+      "pair": [
+        "bird",
+        "automobile"
+      ],
+      "unit_sigma": 0.05551070761283489,
+      "net_sigma": 0.07460818709425845
+    },
+    "unit394": {
+      "pair": [
+        "bird",
+        "automobile"
+      ],
+      "unit_sigma": 0.06352533131348459,
+      "net_sigma": 0.07460818709425845
+    },
+    "unit395": {
+      "pair": [
+        "bird",
+        "automobile"
+      ],
+      "unit_sigma": 0.05423219311235687,
+      "net_sigma": 0.07460818709425845
+    },
+    "unit396": {
+      "pair": [
+        "bird",
+        "automobile"
+      ],
+      "unit_sigma": 0.036027441129459416,
+      "net_sigma": 0.07460818709425845
+    },
+    "unit397": {
+      "pair": [
+        "bird",
+        "truck"
+      ],
+      "unit_sigma": 0.03501997469411653,
+      "net_sigma": 0.08213921199271791
+    },
+    "unit398": {
+      "pair": [
+        "frog",
+        "ship"
+      ],
+      "unit_sigma": 0.07127351143256477,
+      "net_sigma": 0.05957292903885315
+    },
+    "unit399": {
+      "pair": [
+        "frog",
+        "truck"
+      ],
+      "unit_sigma": 0.09178123892352066,
+      "net_sigma": 0.07224403134629072
+    },
+    "unit400": {
+      "pair": [
+        "frog",
+        "horse"
+      ],
+      "unit_sigma": 0.06654356821856508,
+      "net_sigma": 0.06403863174239771
+    },
+    "unit401": {
+      "pair": [
+        "frog",
+        "truck"
+      ],
+      "unit_sigma": 0.06743693825664215,
+      "net_sigma": 0.07224403134629072
+    },
+    "unit402": {
+      "pair": [
+        "frog",
+        "truck"
+      ],
+      "unit_sigma": 0.053523034863362455,
+      "net_sigma": 0.07224403134629072
+    },
+    "unit403": {
+      "pair": [
+        "frog",
+        "truck"
+      ],
+      "unit_sigma": 0.05720971188059474,
+      "net_sigma": 0.07224403134629072
+    },
+    "unit404": {
+      "pair": [
+        "frog",
+        "ship"
+      ],
+      "unit_sigma": 0.024103931075618923,
+      "net_sigma": 0.05957292903885315
+    },
+    "unit405": {
+      "pair": [
+        "bird",
+        "automobile"
+      ],
+      "unit_sigma": 0.07662584401615084,
+      "net_sigma": 0.07460818709425845
+    },
+    "unit406": {
+      "pair": [
+        "frog",
+        "ship"
+      ],
+      "unit_sigma": 0.029999999999999995,
+      "net_sigma": 0.05957292903885315
+    },
+    "unit407": {
+      "pair": [
+        "frog",
+        "airplane"
+      ],
+      "unit_sigma": 0.026649948478551632,
+      "net_sigma": 0.060799257231526224
+    },
+    "unit408": {
+      "pair": [
+        "bird",
+        "truck"
+      ],
+      "unit_sigma": 0.032607509513276935,
+      "net_sigma": 0.08213921199271791
+    },
+    "unit409": {
+      "pair": [
+        "dog",
+        "airplane"
+      ],
+      "unit_sigma": 0.06234768767976904,
+      "net_sigma": 0.12281151875030269
+    },
+    "unit410": {
+      "pair": [
+        "truck",
+        "airplane"
+      ],
+      "unit_sigma": 0.049416278175644014,
+      "net_sigma": 0.11877697816984176
+    },
+    "unit411": {
+      "pair": [
+        "dog",
+        "automobile"
+      ],
+      "unit_sigma": 0.04711853777357959,
+      "net_sigma": 0.12855708645832145
+    },
+    "unit412": {
+      "pair": [
+        "truck",
+        "bird"
+      ],
+      "unit_sigma": 0.05037744674288447,
+      "net_sigma": 0.08213921199271791
+    },
+    "unit413": {
+      "pair": [
+        "truck",
+        "airplane"
+      ],
+      "unit_sigma": 0.07439212209044535,
+      "net_sigma": 0.11877697816984176
+    },
+    "unit414": {
+      "pair": [
+        "truck",
+        "airplane"
+      ],
+      "unit_sigma": 0.0768698959353147,
+      "net_sigma": 0.11877697816984176
+    },
+    "unit415": {
+      "pair": [
+        "truck",
+        "dog"
+      ],
+      "unit_sigma": 0.03029473541150941,
+      "net_sigma": 0.1201048816435912
+    },
+    "unit416": {
+      "pair": [
+        "truck",
+        "frog"
+      ],
+      "unit_sigma": 0.08589560997988488,
+      "net_sigma": 0.07224403134629072
+    },
+    "unit417": {
+      "pair": [
+        "truck",
+        "bird"
+      ],
+      "unit_sigma": 0.07043965917655302,
+      "net_sigma": 0.08213921199271791
+    },
+    "unit418": {
+      "pair": [
+        "truck",
+        "dog"
+      ],
+      "unit_sigma": 0.06925912997272485,
+      "net_sigma": 0.1201048816435912
+    },
+    "unit419": {
+      "pair": [
+        "truck",
+        "dog"
+      ],
+      "unit_sigma": 0.07028837587698254,
+      "net_sigma": 0.1201048816435912
+    },
+    "unit420": {
+      "pair": [
+        "truck",
+        "dog"
+      ],
+      "unit_sigma": 0.0763366489507561,
+      "net_sigma": 0.1201048816435912
+    },
+    "unit421": {
+      "pair": [
+        "truck",
+        "dog"
+      ],
+      "unit_sigma": 0.07408557511377985,
+      "net_sigma": 0.1201048816435912
+    },
+    "unit422": {
+      "pair": [
+        "truck",
+        "dog"
+      ],
+      "unit_sigma": 0.06805876800915296,
+      "net_sigma": 0.1201048816435912
+    },
+    "unit423": {
+      "pair": [
+        "truck",
+        "bird"
+      ],
+      "unit_sigma": 0.07019118192459445,
+      "net_sigma": 0.08213921199271791
+    },
+    "unit424": {
+      "pair": [
+        "dog",
+        "airplane"
+      ],
+      "unit_sigma": 0.04398861188087372,
+      "net_sigma": 0.12281151875030269
+    },
+    "unit425": {
+      "pair": [
+        "dog",
+        "truck"
+      ],
+      "unit_sigma": 0.019900514848709975,
+      "net_sigma": 0.1201048816435912
+    },
+    "unit426": {
+      "pair": [
+        "dog",
+        "truck"
+      ],
+      "unit_sigma": 0.0619592791730353,
+      "net_sigma": 0.1201048816435912
+    },
+    "unit427": {
+      "pair": [
+        "dog",
+        "truck"
+      ],
+      "unit_sigma": 0.05287057465696649,
+      "net_sigma": 0.1201048816435912
+    },
+    "unit429": {
+      "pair": [
+        "frog",
+        "horse"
+      ],
+      "unit_sigma": 0.05080238727238261,
+      "net_sigma": 0.06403863174239771
+    },
+    "unit430": {
+      "pair": [
+        "frog",
+        "horse"
+      ],
+      "unit_sigma": 0.04142249502713727,
+      "net_sigma": 0.06403863174239771
+    },
+    "unit431": {
+      "pair": [
+        "airplane",
+        "horse"
+      ],
+      "unit_sigma": 0.06831509236271933,
+      "net_sigma": 0.12453622741751084
+    },
+    "unit432": {
+      "pair": [
+        "airplane",
+        "ship"
+      ],
+      "unit_sigma": 0.05216191360933496,
+      "net_sigma": 0.09400072582251356
+    },
+    "unit433": {
+      "pair": [
+        "airplane",
+        "horse"
+      ],
+      "unit_sigma": 0.07536299739195401,
+      "net_sigma": 0.12453622741751084
+    },
+    "unit434": {
+      "pair": [
+        "airplane",
+        "truck"
+      ],
+      "unit_sigma": 0.04951122619801473,
+      "net_sigma": 0.11877697816984176
+    },
+    "unit435": {
+      "pair": [
+        "airplane",
+        "horse"
+      ],
+      "unit_sigma": 0.04796504880775137,
+      "net_sigma": 0.12453622741751084
+    },
+    "unit436": {
+      "pair": [
+        "automobile",
+        "airplane"
+      ],
+      "unit_sigma": 0.021559539885281632,
+      "net_sigma": 0.11847517874177453
+    },
+    "unit438": {
+      "pair": [
+        "truck",
+        "airplane"
+      ],
+      "unit_sigma": 0.06921680780436613,
+      "net_sigma": 0.11877697816984176
+    },
+    "unit439": {
+      "pair": [
+        "truck",
+        "frog"
+      ],
+      "unit_sigma": 0.08860988583567356,
+      "net_sigma": 0.07224403134629072
+    },
+    "unit440": {
+      "pair": [
+        "truck",
+        "deer"
+      ],
+      "unit_sigma": 0.09326559661656038,
+      "net_sigma": 0.10419675473779684
+    },
+    "unit441": {
+      "pair": [
+        "truck",
+        "ship"
+      ],
+      "unit_sigma": 0.08225075861068916,
+      "net_sigma": 0.09527486723509467
+    },
+    "unit442": {
+      "pair": [
+        "truck",
+        "frog"
+      ],
+      "unit_sigma": 0.10321181341109546,
+      "net_sigma": 0.07224403134629072
+    },
+    "unit443": {
+      "pair": [
+        "truck",
+        "dog"
+      ],
+      "unit_sigma": 0.08493356898299322,
+      "net_sigma": 0.1201048816435912
+    },
+    "unit444": {
+      "pair": [
+        "truck",
+        "dog"
+      ],
+      "unit_sigma": 0.08728583447017721,
+      "net_sigma": 0.1201048816435912
+    },
+    "unit445": {
+      "pair": [
+        "airplane",
+        "dog"
+      ],
+      "unit_sigma": 0.06374638840212202,
+      "net_sigma": 0.12281151875030269
+    },
+    "unit446": {
+      "pair": [
+        "airplane",
+        "cat"
+      ],
+      "unit_sigma": 0.0621320139505796,
+      "net_sigma": 0.06962767685919803
+    },
+    "unit447": {
+      "pair": [
+        "airplane",
+        "truck"
+      ],
+      "unit_sigma": 0.07827462199201068,
+      "net_sigma": 0.11877697816984176
+    },
+    "unit448": {
+      "pair": [
+        "airplane",
+        "truck"
+      ],
+      "unit_sigma": 0.06791055451237164,
+      "net_sigma": 0.11877697816984176
+    },
+    "unit449": {
+      "pair": [
+        "airplane",
+        "bird"
+      ],
+      "unit_sigma": 0.06692016095867331,
+      "net_sigma": 0.05747534908192534
+    },
+    "unit450": {
+      "pair": [
+        "airplane",
+        "deer"
+      ],
+      "unit_sigma": 0.04359394622027622,
+      "net_sigma": 0.06777469239900592
+    },
+    "unit451": {
+      "pair": [
+        "horse",
+        "deer"
+      ],
+      "unit_sigma": 0.0676803913605601,
+      "net_sigma": 0.06066426851662547
+    },
+    "unit452": {
+      "pair": [
+        "horse",
+        "bird"
+      ],
+      "unit_sigma": 0.04851208236731844,
+      "net_sigma": 0.0649040598381408
+    },
+    "unit453": {
+      "pair": [
+        "horse",
+        "automobile"
+      ],
+      "unit_sigma": 0.05393616155439094,
+      "net_sigma": 0.12069497720979529
+    },
+    "unit454": {
+      "pair": [
+        "horse",
+        "automobile"
+      ],
+      "unit_sigma": 0.053487922242270516,
+      "net_sigma": 0.12069497720979529
+    },
+    "unit455": {
+      "pair": [
+        "horse",
+        "bird"
+      ],
+      "unit_sigma": 0.02815523422460901,
+      "net_sigma": 0.0649040598381408
+    },
+    "unit457": {
+      "pair": [
+        "ship",
+        "frog"
+      ],
+      "unit_sigma": 0.08021161270087665,
+      "net_sigma": 0.05957292903885315
+    },
+    "unit458": {
+      "pair": [
+        "ship",
+        "frog"
+      ],
+      "unit_sigma": 0.07409438947424407,
+      "net_sigma": 0.05957292903885315
+    },
+    "unit459": {
+      "pair": [
+        "ship",
+        "horse"
+      ],
+      "unit_sigma": 0.059192634896093256,
+      "net_sigma": 0.11000404396912644
+    },
+    "unit460": {
+      "pair": [
+        "ship",
+        "horse"
+      ],
+      "unit_sigma": 0.06680282749372689,
+      "net_sigma": 0.11000404396912644
+    },
+    "unit461": {
+      "pair": [
+        "ship",
+        "frog"
+      ],
+      "unit_sigma": 0.049393507097734844,
+      "net_sigma": 0.05957292903885315
+    },
+    "unit462": {
+      "pair": [
+        "ship",
+        "frog"
+      ],
+      "unit_sigma": 0.05169429302764616,
+      "net_sigma": 0.05957292903885315
+    },
+    "unit463": {
+      "pair": [
+        "dog",
+        "airplane"
+      ],
+      "unit_sigma": 0.03433767803351742,
+      "net_sigma": 0.12281151875030269
+    },
+    "unit465": {
+      "pair": [
+        "dog",
+        "airplane"
+      ],
+      "unit_sigma": 0.04971303755501117,
+      "net_sigma": 0.12281151875030269
+    },
+    "unit466": {
+      "pair": [
+        "deer",
+        "frog"
+      ],
+      "unit_sigma": 0.06004468079963323,
+      "net_sigma": 0.06283534630534611
+    },
+    "unit467": {
+      "pair": [
+        "deer",
+        "ship"
+      ],
+      "unit_sigma": 0.05351697033869493,
+      "net_sigma": 0.07555374753329941
+    },
+    "unit468": {
+      "pair": [
+        "dog",
+        "airplane"
+      ],
+      "unit_sigma": 0.035353285575166,
+      "net_sigma": 0.12281151875030269
+    },
+    "unit469": {
+      "pair": [
+        "dog",
+        "ship"
+      ],
+      "unit_sigma": 0.04221783723035825,
+      "net_sigma": 0.11329814367342161
+    },
+    "unit470": {
+      "pair": [
+        "dog",
+        "airplane"
+      ],
+      "unit_sigma": 0.046456803120054346,
+      "net_sigma": 0.12281151875030269
+    },
+    "unit471": {
+      "pair": [
+        "dog",
+        "airplane"
+      ],
+      "unit_sigma": 0.047187114462207906,
+      "net_sigma": 0.12281151875030269
+    },
+    "unit472": {
+      "pair": [
+        "dog",
+        "airplane"
+      ],
+      "unit_sigma": 0.04067319318681952,
+      "net_sigma": 0.12281151875030269
+    },
+    "unit473": {
+      "pair": [
+        "dog",
+        "airplane"
+      ],
+      "unit_sigma": 0.0457631827295312,
+      "net_sigma": 0.12281151875030269
+    },
+    "unit474": {
+      "pair": [
+        "dog",
+        "airplane"
+      ],
+      "unit_sigma": 0.04336000705622985,
+      "net_sigma": 0.12281151875030269
+    },
+    "unit475": {
+      "pair": [
+        "dog",
+        "airplane"
+      ],
+      "unit_sigma": 0.04071950598822632,
+      "net_sigma": 0.12281151875030269
+    },
+    "unit476": {
+      "pair": [
+        "dog",
+        "airplane"
+      ],
+      "unit_sigma": 0.026173861372494143,
+      "net_sigma": 0.12281151875030269
+    },
+    "unit477": {
+      "pair": [
+        "dog",
+        "airplane"
+      ],
+      "unit_sigma": 0.031958130109216144,
+      "net_sigma": 0.12281151875030269
+    },
+    "unit478": {
+      "pair": [
+        "airplane",
+        "dog"
+      ],
+      "unit_sigma": 0.11449268879007309,
+      "net_sigma": 0.12281151875030269
+    },
+    "unit479": {
+      "pair": [
+        "airplane",
+        "dog"
+      ],
+      "unit_sigma": 0.10884914664125397,
+      "net_sigma": 0.12281151875030269
+    },
+    "unit480": {
+      "pair": [
+        "airplane",
+        "dog"
+      ],
+      "unit_sigma": 0.09678234693313015,
+      "net_sigma": 0.12281151875030269
+    },
+    "unit481": {
+      "pair": [
+        "airplane",
+        "dog"
+      ],
+      "unit_sigma": 0.10182538517592153,
+      "net_sigma": 0.12281151875030269
+    },
+    "unit482": {
+      "pair": [
+        "airplane",
+        "truck"
+      ],
+      "unit_sigma": 0.06735986207565332,
+      "net_sigma": 0.11877697816984176
+    },
+    "unit483": {
+      "pair": [
+        "airplane",
+        "dog"
+      ],
+      "unit_sigma": 0.07591645190544494,
+      "net_sigma": 0.12281151875030269
+    },
+    "unit484": {
+      "pair": [
+        "airplane",
+        "dog"
+      ],
+      "unit_sigma": 0.05812758597828681,
+      "net_sigma": 0.12281151875030269
+    },
+    "unit485": {
+      "pair": [
+        "horse",
+        "deer"
+      ],
+      "unit_sigma": 0.035018261483225684,
+      "net_sigma": 0.06066426851662547
+    },
+    "unit486": {
+      "pair": [
+        "horse",
+        "deer"
+      ],
+      "unit_sigma": 0.05100312736767276,
+      "net_sigma": 0.06066426851662547
+    },
+    "unit487": {
+      "pair": [
+        "horse",
+        "ship"
+      ],
+      "unit_sigma": 0.06682585336407554,
+      "net_sigma": 0.11000404396912644
+    },
+    "unit488": {
+      "pair": [
+        "horse",
+        "ship"
+      ],
+      "unit_sigma": 0.07197456678933707,
+      "net_sigma": 0.11000404396912644
+    },
+    "unit489": {
+      "pair": [
+        "horse",
+        "deer"
+      ],
+      "unit_sigma": 0.08839020783551672,
+      "net_sigma": 0.06066426851662547
+    },
+    "unit490": {
+      "pair": [
+        "horse",
+        "ship"
+      ],
+      "unit_sigma": 0.08413046830847909,
+      "net_sigma": 0.11000404396912644
+    },
+    "unit491": {
+      "pair": [
+        "horse",
+        "automobile"
+      ],
+      "unit_sigma": 0.06711122548920033,
+      "net_sigma": 0.12069497720979529
+    },
+    "unit492": {
+      "pair": [
+        "horse",
+        "automobile"
+      ],
+      "unit_sigma": 0.05448877672186266,
+      "net_sigma": 0.12069497720979529
+    },
+    "unit493": {
+      "pair": [
+        "frog",
+        "ship"
+      ],
+      "unit_sigma": 0.025913897970299405,
+      "net_sigma": 0.05957292903885315
+    },
+    "unit495": {
+      "pair": [
+        "airplane",
+        "automobile"
+      ],
+      "unit_sigma": 0.042060018062373375,
+      "net_sigma": 0.11847517874177453
+    },
+    "unit496": {
+      "pair": [
+        "airplane",
+        "automobile"
+      ],
+      "unit_sigma": 0.06451328105537482,
+      "net_sigma": 0.11847517874177453
+    },
+    "unit497": {
+      "pair": [
+        "airplane",
+        "automobile"
+      ],
+      "unit_sigma": 0.06870283598664169,
+      "net_sigma": 0.11847517874177453
+    },
+    "unit498": {
+      "pair": [
+        "airplane",
+        "automobile"
+      ],
+      "unit_sigma": 0.05142985410130071,
+      "net_sigma": 0.11847517874177453
+    },
+    "unit499": {
+      "pair": [
+        "airplane",
+        "truck"
+      ],
+      "unit_sigma": 0.06004368837942081,
+      "net_sigma": 0.11877697816984176
+    },
+    "unit500": {
+      "pair": [
+        "airplane",
+        "truck"
+      ],
+      "unit_sigma": 0.0458240413883971,
+      "net_sigma": 0.11877697816984176
+    },
+    "unit501": {
+      "pair": [
+        "airplane",
+        "truck"
+      ],
+      "unit_sigma": 0.05376767510892773,
+      "net_sigma": 0.11877697816984176
+    },
+    "unit502": {
+      "pair": [
+        "airplane",
+        "truck"
+      ],
+      "unit_sigma": 0.05375888658170017,
+      "net_sigma": 0.11877697816984176
+    },
+    "unit503": {
+      "pair": [
+        "airplane",
+        "frog"
+      ],
+      "unit_sigma": 0.10964980343931183,
+      "net_sigma": 0.060799257231526224
+    },
+    "unit504": {
+      "pair": [
+        "airplane",
+        "dog"
+      ],
+      "unit_sigma": 0.0899295870711035,
+      "net_sigma": 0.12281151875030269
+    },
+    "unit505": {
+      "pair": [
+        "airplane",
+        "dog"
+      ],
+      "unit_sigma": 0.07947674270669484,
+      "net_sigma": 0.12281151875030269
+    },
+    "unit506": {
+      "pair": [
+        "airplane",
+        "cat"
+      ],
+      "unit_sigma": 0.10346925361522673,
+      "net_sigma": 0.06962767685919803
+    },
+    "unit507": {
+      "pair": [
+        "airplane",
+        "automobile"
+      ],
+      "unit_sigma": 0.07818486375681792,
+      "net_sigma": 0.11847517874177453
+    },
+    "unit508": {
+      "pair": [
+        "airplane",
+        "deer"
+      ],
+      "unit_sigma": 0.09116359823445058,
+      "net_sigma": 0.06777469239900592
+    },
+    "unit509": {
+      "pair": [
+        "airplane",
+        "frog"
+      ],
+      "unit_sigma": 0.05799587274816217,
+      "net_sigma": 0.060799257231526224
+    },
+    "unit510": {
+      "pair": [
+        "airplane",
+        "automobile"
+      ],
+      "unit_sigma": 0.03939108702239672,
+      "net_sigma": 0.11847517874177453
+    },
+    "unit511": {
+      "pair": [
+        "airplane",
+        "frog"
+      ],
+      "unit_sigma": 0.030205946116229624,
+      "net_sigma": 0.060799257231526224
+    }
+  },
+  "net_thresholds": {
+    "airplane-vs-automobile": 0.11847517874177453,
+    "airplane-vs-bird": 0.05747534908192534,
+    "airplane-vs-cat": 0.06962767685919803,
+    "airplane-vs-deer": 0.06777469239900592,
+    "airplane-vs-dog": 0.12281151875030269,
+    "airplane-vs-frog": 0.060799257231526224,
+    "airplane-vs-horse": 0.12453622741751084,
+    "airplane-vs-ship": 0.09400072582251356,
+    "airplane-vs-truck": 0.11877697816984176,
+    "automobile-vs-airplane": 0.11847517874177453,
+    "automobile-vs-deer": 0.08814825492821797,
+    "automobile-vs-dog": 0.12855708645832145,
+    "automobile-vs-frog": 0.06001137890782546,
+    "automobile-vs-horse": 0.12069497720979529,
+    "automobile-vs-ship": 0.08671388787191593,
+    "automobile-vs-truck": 0.08070741135862361,
+    "bird-vs-airplane": 0.05747534908192534,
+    "bird-vs-automobile": 0.07460818709425845,
+    "bird-vs-deer": 0.07238360866382379,
+    "bird-vs-frog": 0.07620135892255864,
+    "bird-vs-horse": 0.0649040598381408,
+    "bird-vs-ship": 0.0699634211362134,
+    "bird-vs-truck": 0.08213921199271791,
+    "cat-vs-airplane": 0.06962767685919803,
+    "cat-vs-automobile": 0.08421523246377349,
+    "cat-vs-bird": 0.06809761965329288,
+    "cat-vs-deer": 0.07202704609924675,
+    "cat-vs-frog": 0.05891364717481082,
+    "cat-vs-horse": 0.07695244841141081,
+    "cat-vs-ship": 0.07592644194844135,
+    "cat-vs-truck": 0.10175682968624203,
+    "deer-vs-airplane": 0.06777469239900592,
+    "deer-vs-automobile": 0.08814825492821797,
+    "deer-vs-frog": 0.06283534630534611,
+    "deer-vs-horse": 0.06066426851662547,
+    "deer-vs-ship": 0.07555374753329941,
+    "deer-vs-truck": 0.10419675473779684,
+    "dog-vs-airplane": 0.12281151875030269,
+    "dog-vs-automobile": 0.12855708645832145,
+    "dog-vs-deer": 0.062018214169673916,
+    "dog-vs-frog": 0.052383558711928416,
+    "dog-vs-horse": 0.091841314098552,
+    "dog-vs-ship": 0.11329814367342161,
+    "dog-vs-truck": 0.1201048816435912,
+    "frog-vs-airplane": 0.060799257231526224,
+    "frog-vs-automobile": 0.06001137890782546,
+    "frog-vs-deer": 0.06283534630534611,
+    "frog-vs-dog": 0.052383558711928416,
+    "frog-vs-horse": 0.06403863174239771,
+    "frog-vs-ship": 0.05957292903885315,
+    "frog-vs-truck": 0.07224403134629072,
+    "horse-vs-airplane": 0.12453622741751084,
+    "horse-vs-automobile": 0.12069497720979529,
+    "horse-vs-bird": 0.0649040598381408,
+    "horse-vs-deer": 0.06066426851662547,
+    "horse-vs-frog": 0.06403863174239771,
+    "horse-vs-ship": 0.11000404396912644,
+    "ship-vs-airplane": 0.09400072582251356,
+    "ship-vs-automobile": 0.08671388787191593,
+    "ship-vs-bird": 0.0699634211362134,
+    "ship-vs-cat": 0.07592644194844135,
+    "ship-vs-deer": 0.07555374753329941,
+    "ship-vs-dog": 0.11329814367342161,
+    "ship-vs-frog": 0.05957292903885315,
+    "ship-vs-horse": 0.11000404396912644,
+    "ship-vs-truck": 0.09527486723509467,
+    "truck-vs-airplane": 0.11877697816984176,
+    "truck-vs-automobile": 0.08070741135862361,
+    "truck-vs-bird": 0.08213921199271791,
+    "truck-vs-cat": 0.10175682968624203,
+    "truck-vs-deer": 0.10419675473779684,
+    "truck-vs-dog": 0.1201048816435912,
+    "truck-vs-frog": 0.07224403134629072,
+    "truck-vs-horse": 0.11355044290708774,
+    "truck-vs-ship": 0.09527486723509467
+  },
+  "best_unit": {
+    "layer": "layer3",
+    "unit": 121,
+    "pref_class": "cat",
+    "auc_at_sigma_sel": 0.89382825,
+    "n_pref_pair_units": 108
+  }
+}
