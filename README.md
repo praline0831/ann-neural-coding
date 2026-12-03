@@ -12,10 +12,15 @@
 L4-project/
 ├── src/
 │   ├── extract_activations.py   # 第一步：前向 hook 提取各层激活（clean + noisy trials）
-│   └── analyze_basics.py        # 第二步：Basics 分析（调谐曲线 + Fano factor）
-├── data/                        # CIFAR-10（torchvision 自动下载）
-├── activations/                 # clean.npz / noisy.npz / meta.json / results.json
-└── figures/                     # 本周产出图 fig1-fig4
+│   ├── analyze_basics.py        # Basics：调谐曲线 + 稀疏度 + Fano factor
+│   ├── analyze_sdt.py           # SDT：ROC / d′ / neurometric vs psychometric
+│   ├── analyze_info.py          # 互信息：单单元 + 群体（直接法 + Miller-Madow）
+│   ├── analyze_noise.py         # 噪声结构：SC/NC + shuffle 对照 + I vs N
+│   ├── analyze_decoding.py      # 群体解码：WTA / Center-of-Mass / MLE 模板匹配
+│   └── analyze_corr_sweep.py    # 噪声相关强度 c 扫描 vs 群体信息
+├── data/                        # CIFAR-10（torchvision 自动下载，gitignore）
+├── activations/                 # clean.npz / noisy*.npz / meta.json / *_results.json
+└── figures/                     # 产出图 fig1-fig15
 ```
 
 ## 运行（纯 CPU）
@@ -24,6 +29,11 @@ L4-project/
 # 环境已有：Python 3.13 + torch 2.14.1(cpu) + torchvision + numpy + matplotlib（无需安装）
 python src/extract_activations.py    # ~30 秒（首次含 CIFAR-10 下载 170MB）
 python src/analyze_basics.py
+python src/analyze_sdt.py
+python src/analyze_info.py
+python src/analyze_noise.py
+python src/analyze_decoding.py
+python src/analyze_corr_sweep.py
 ```
 
 默认参数：clean 200 张/类（2000 张），noisy 100 张/类 × 20 trials，输入噪声 σ=0.1（[0,1] 像素空间），
@@ -128,7 +138,44 @@ python src/analyze_basics.py
 复现：`python src/analyze_info.py`、`python src/analyze_noise.py`。统计见
 `activations/info_results.json`、`activations/noise_results.json`。
 
-## 全项目图表总览（11 张，对应课件章节）
+## 第 5 周结果：群体解码（WTA / Center-of-Mass / MLE 模板匹配）
+
+课件 Decoding 模块（p39-47）的迁移。模板 f_i(s) = clean pass 的类均值；三种读出作用于 noisy trials：
+WTA（取激活最大单元的偏好类）、Center-of-Mass（`ŝ ∝ Σ r_i·onehot(pref_i)`，p44）、
+MLE 模板匹配（`argmax_s Σ r_i log f_i(s)`，p45-46）。基准 = 网络自带 logits。
+
+| σ | 网络 logits | pool MLE | pool COM | layer3 MLE | layer3 COM |
+|---|---|---|---|---|---|
+| 0.01 | 0.907 | 0.902 | 0.887 | 0.903 | 0.896 |
+| 0.05 | 0.587 | 0.625 | 0.598 | 0.655 | 0.615 |
+| 0.10 | 0.197 | 0.222 | 0.259 | 0.222 | 0.152 |
+
+- **Fig 12–13**（[fig12](figures/fig12_decoding_accuracy_pool.png)、[fig13](figures/fig13_decoding_accuracy_layer3.png)）：
+  干净输入下群体 MLE/COM（≈90%）几乎追平网络（90.7%）；σ=0.1 网络崩到 19.7% 时，
+  群体读出仍保持 20–26%——**再次印证"信息还在、固定 fc 读出先失效"**（与 Fig 6 一致）。
+  WTA 明显最差（单单元信息少），COM 在 pool 上略优于 MLE。
+- **Fig 14**（[fig14](figures/fig14_decoding_by_layer.png)）：MLE 解码准确率按层对比（σ=0.01 vs 0.1）。
+
+复现：`python src/analyze_decoding.py`。统计见 `activations/decode_results.json`。
+
+## 第 6 周结果：噪声相关强度 c 扫描（复现课件 Fig 68 思路）
+
+课件 p66-68 的 ANN 版。方法为**高斯矩匹配近似**：信号 = noisy σ=0.1 pass 的类均值协方差
+S_sig（与 real 曲线同基准）；噪声 = `diag(σ_i²) + c·S_sig`，即共享噪声**沿信号流形**（bad noise，
+p64-65）；`I(N,c) = ½ log det(S_sig+Cov_noise)/det(Cov_noise)`；real 曲线用经验 trial 协方差。
+（注：这是连续高斯近似，不受 log2(10) 上限约束，与 Fig 8/9/11 的离散 word bits 不同。）
+
+- **Fig 15**（[fig15](figures/fig15_info_vs_N_corr.png)）：信息 vs 群体规模 N，c ∈ {-0.005, 0, 0.01, 0.1, 0.3, 0.8} + real。
+  - layer3（N=512）：c=-0.005 时 11.15 bits → c=0.8 时 3.15 bits，曲线随 c 单调下降；
+    **real = 4.06 bits，落在 c ≈ 0.5–0.6**。
+  - pool（N=64）：c=0 时 7.24 → c=0.8 时 2.64；**real = 3.03，落在 c ≈ 0.7**。
+  - 结论：真实 ANN 的噪声相关相当于**沿信号流形的强 bad noise（c≈0.5–0.8）**，远超课本弱相关
+    模型（c≤0.1），与 Fig 10（pool 平均 |NC| 对应的有效相关 ≈0.8）一致；而弱相关（c≤0.1）在
+    真实信噪比下几乎不影响信息。
+
+复现：`python src/analyze_corr_sweep.py`。统计见 `activations/corr_sweep_results.json`。
+
+## 全项目图表总览（15 张，对应课件章节）
 
 | 图 | 内容 | 课件对应 |
 |---|---|---|
@@ -141,13 +188,16 @@ python src/analyze_basics.py
 | Fig 8–9 | 逐单元/群体 MI 沿层深 | Spike train information（Reinagel & Reid） |
 | Fig 10 | SC–NC 关系随层深增强 | Signal vs Noise Correlation |
 | Fig 11 | 噪声相关限制群体信息（shuffle 解除） | Noise Structure Affects Neural Coding + I vs N |
+| Fig 12–13 | 群体解码准确率随噪声（WTA/COM/MLE vs 网络） | Decoding（WTA/MLE，p39-47） |
+| Fig 14 | MLE 解码准确率按层 | Decoding |
+| Fig 15 | 噪声相关强度 c 扫描 vs 群体信息（real 落在 c≈0.5–0.8） | Noise Structure + I vs N（p66-68） |
 
 ## 剩余可选项（报告加分项，非必需）
 
-1. 生物对照：Stringer 2019 公开数据做维度/相关结构对比图。
-2. MC dropout 作为第二种变异性来源与输入噪声对比（引 Pan 2024）。
-3. 报告结构建议：方法迁移叙述（课件每节 → 对应图）+ 三个 headline 发现
-   （深度稀疏化/亚 Poisson 可靠性；单单元阈值优于行为；读出层噪声相关限制信息）。
+1. 编码模型（encoding 半边，p33-36）：反向相关估线性感受野 + GLM，需重提前向取图像 patch。
+2. Fisher 信息 + Cramér-Rao 下界（p48-49）。
+3. 生物对照：Stringer 2019 公开数据做维度/相关结构对比图。
+4. MC dropout 作为第二种变异性来源与输入噪声对比（引 Pan 2024）。
 
 ## 需要在报告里引用的先例
 
