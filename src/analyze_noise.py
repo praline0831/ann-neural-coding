@@ -40,7 +40,7 @@ def noise_corr_matrix(arr):
     cnt = np.zeros(U)
     for i in range(n_img):
         X = arr[i] - arr[i].mean(axis=0, keepdims=True)
-        sd = X.std(axis=0)
+        sd = X.std(axis=0, ddof=1)
         ok = sd > 1e-8
         cnt += ok
         Z = np.zeros_like(X)

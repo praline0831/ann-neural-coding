@@ -123,7 +123,7 @@ python src/analyze_corr_sweep.py
 
 - **Fig 10**（[fig10_signal_vs_noise_corr.png](figures/fig10_signal_vs_noise_corr.png)，σ=0.1）：
   SC–NC 关系随层深增强：layer2 无关联（r=0.05，输入噪声在单元间近似独立）→ layer3 r=0.49 →
-  pool r=0.80、mean|NC|=0.223。**调谐相似的单元共享噪声**，且在网络自己的读出特征里噪声相关
+  pool r=0.80、mean|NC|=0.212。**调谐相似的单元共享噪声**，且在网络自己的读出特征里噪声相关
   最强——与皮层中"信号相关预测噪声相关"的规律一致。
 - **Fig 11**（[fig11_information_vs_population.png](figures/fig11_information_vs_population.png)）：
   I vs N，原始 trial vs trial-shuffle（逐单元、图内打乱，断开跨单元噪声相关、保留刺激条件化）：
