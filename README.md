@@ -9,7 +9,7 @@
 ## 目录结构
 
 ```
-L4-project/
+ann-neural-coding/
 ├── src/
 │   ├── extract_activations.py   # 第一步：前向 hook 提取各层激活（clean + noisy trials）
 │   ├── analyze_basics.py        # Basics：调谐曲线 + 稀疏度 + Fano factor
@@ -26,7 +26,7 @@ L4-project/
 ## 运行（纯 CPU）
 
 ```bash
-# 环境已有：Python 3.13 + torch 2.14.1(cpu) + torchvision + numpy + matplotlib（无需安装）
+# 依赖：Python 3 + torch(cpu) + torchvision + numpy + matplotlib + scikit-learn（开发机：Python 3.13 / torch 2.14.1）
 python src/extract_activations.py    # ~30 秒（首次含 CIFAR-10 下载 170MB）
 python src/analyze_basics.py
 python src/analyze_sdt.py
@@ -94,13 +94,13 @@ python src/analyze_corr_sweep.py
   注意 σ≥0.3 时 ROC **低于对角线**——该单元在重噪声下发生"反调谐"（dog 响应反而更高），重噪声/
   clamp 饱和伪影都有可能，值得在讨论里交代。
 - **Fig 6**（[fig6_neurometric_psychometric.png](figures/fig6_neurometric_psychometric.png)）：
-  - 单元 neurometric 阈值 σ*≈0.035，网络行为阈值 σ*≈0.05——**单单元在自己的偏好轴上比网络行为更鲁棒**，
+  - 单元 neurometric 阈值 σ*≈0.031，网络行为阈值 σ*≈0.05——**单单元在自己的偏好轴上比网络行为更鲁棒**，
     与课件 "Single Neuron's Performance Matches Behaviour" 的方向一致（Britten 中 MT 神经元也与行为相当）。
   - **群体重拟合线性读出（σ*≈0.07）在 σ≥0.03 后全面超过网络自带的固定 fc 读出**：
     信息在 layer3 里存活得比固定解码器更久——"固定读出先脆、表征信息仍在"，呼应对抗鲁棒性文献。
   - 网络整体 acc 从 92%@σ=0 崩到 20%@σ=0.1：用 SDT 把 CNN 的噪声脆弱性量化成了完整心理测量曲线。
 - **Fig 7**（[fig7_thresholds_scatter.png](figures/fig7_thresholds_scatter.png)）：489/512 个 layer3 单元
-  在各自 preferred-null 轴上测得阈值（仅 23 个太弱）。散点云整体位于对角线上方 → **多数单元阈值低于
+  在各自 preferred-null 轴上测得阈值（仅 23 个太弱）。散点云整体位于对角线下方 → **多数单元阈值低于
   网络在该轴上的行为阈值**。
 
 复现：`python src/extract_activations.py --tag sXXX --sigma <σ>`（0.01/0.02/0.03/0.05/0.2/0.3/0.4 已跑），
@@ -146,14 +146,14 @@ MLE 模板匹配（`argmax_s Σ r_i log f_i(s)`，p45-46）。基准 = 网络自
 
 | σ | 网络 logits | pool MLE | pool COM | layer3 MLE | layer3 COM |
 |---|---|---|---|---|---|
-| 0.01 | 0.907 | 0.902 | 0.887 | 0.903 | 0.896 |
-| 0.05 | 0.587 | 0.625 | 0.598 | 0.655 | 0.615 |
-| 0.10 | 0.197 | 0.222 | 0.259 | 0.222 | 0.152 |
+| 0.01 | 0.907 | 0.902 | 0.873 | 0.899 | 0.881 |
+| 0.05 | 0.587 | 0.580 | 0.627 | 0.595 | 0.600 |
+| 0.10 | 0.197 | 0.199 | 0.259 | 0.222 | 0.233 |
 
 - **Fig 12–13**（[fig12](figures/fig12_decoding_accuracy_pool.png)、[fig13](figures/fig13_decoding_accuracy_layer3.png)）：
-  干净输入下群体 MLE/COM（≈90%）几乎追平网络（90.7%）；σ=0.1 网络崩到 19.7% 时，
-  群体读出仍保持 20–26%——**再次印证"信息还在、固定 fc 读出先失效"**（与 Fig 6 一致）。
-  WTA 明显最差（单单元信息少），COM 在 pool 上略优于 MLE。
+  干净输入下群体 MLE（≈90%）几乎追平网络（90.7%），COM 略低（≈87–88%）；σ=0.1 网络崩到 19.7% 时，
+  群体读出仍保持约 20–26%——**再次印证"信息还在、固定 fc 读出先失效"**（与 Fig 6 一致）。
+  WTA 明显最差（单单元信息少）；σ≤0.02 时 MLE 最好，σ≥0.05 后 COM 在 pool 上反超 MLE（σ=0.1：25.9% vs 19.9%）。
 - **Fig 14**（[fig14](figures/fig14_decoding_by_layer.png)）：MLE 解码准确率按层对比（σ=0.01 vs 0.1）。
 
 复现：`python src/analyze_decoding.py`。统计见 `activations/decode_results.json`。
@@ -170,8 +170,8 @@ p64-65）；`I(N,c) = ½ log det(S_sig+Cov_noise)/det(Cov_noise)`；real 曲线�
     **real = 4.06 bits，落在 c ≈ 0.5–0.6**。
   - pool（N=64）：c=0 时 7.24 → c=0.8 时 2.64；**real = 3.03，落在 c ≈ 0.7**。
   - 结论：真实 ANN 的噪声相关相当于**沿信号流形的强 bad noise（c≈0.5–0.8）**，远超课本弱相关
-    模型（c≤0.1），与 Fig 10（pool 平均 |NC| 对应的有效相关 ≈0.8）一致；而弱相关（c≤0.1）在
-    真实信噪比下几乎不影响信息。
+    模型（c≤0.1）。c=0.01 时信息几乎不受影响（layer3 N=512：10.72→10.08 bits，−6%）；c=0.1 时
+    中大型群体已下降 15–30%（layer3 N=512：10.72→7.43；pool N=64：7.24→5.55），仍明显好于真实曲线。
 
 复现：`python src/analyze_corr_sweep.py`。统计见 `activations/corr_sweep_results.json`。
 
@@ -183,8 +183,8 @@ p64-65）；`I(N,c) = ½ log det(S_sig+Cov_noise)/det(Cov_noise)`；real 曲线�
 | Fig 2 | 稀疏度随层深 0.013→0.49 | Tuning / V1→IT 选择性 |
 | Fig 3–4 | variance-vs-mean、Fano factor 0.02–0.26（强亚 Poisson） | Poisson/Fano（O'Keefe 1997 图） |
 | Fig 5 | 单单元 ROC 随输入噪声退化（重噪声下反调谐） | SDT/ROC（Britten 4B） |
-| Fig 6 | neurometric vs psychometric：单单元 σ*≈0.035 < 网络 ≈0.05；群体重拟合读出反超 fc | Britten 4C + "Single Neuron Matches Behaviour" |
-| Fig 7 | 489 个单元阈值 vs 网络阈值散点（云在对角线上方） | 阈值散点 |
+| Fig 6 | neurometric vs psychometric：单单元 σ*≈0.031 < 网络 ≈0.05；群体重拟合读出反超 fc | Britten 4C + "Single Neuron Matches Behaviour" |
+| Fig 7 | 489 个单元阈值 vs 网络阈值散点（云在对角线下方） | 阈值散点 |
 | Fig 8–9 | 逐单元/群体 MI 沿层深 | Spike train information（Reinagel & Reid） |
 | Fig 10 | SC–NC 关系随层深增强 | Signal vs Noise Correlation |
 | Fig 11 | 噪声相关限制群体信息（shuffle 解除） | Noise Structure Affects Neural Coding + I vs N |
