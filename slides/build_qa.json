@@ -1,0 +1,276 @@
+{
+  "pptx_filename": "L4_Project_汇报_原生可编辑.pptx",
+  "pptx_sha256": "f6dfcf6df35ce3acb1f8fbed0c8764282cfbf25c14bef9a229fbbc592f4eb15f",
+  "pptx_bytes": 264311,
+  "native_inventory": {
+    "slide_count": 28,
+    "total_shapes": 626,
+    "text_shapes_nonempty": 323,
+    "native_charts": 16,
+    "native_tables": 10,
+    "nested_groups": 0,
+    "raster_pictures": 0,
+    "default_blue_4472C4_parts": [],
+    "theme_style_elements_on_slides": 0
+  },
+  "slides_plan": [
+    {
+      "page": 1,
+      "title": "封面",
+      "speaker": "成员 1",
+      "kind": "封面",
+      "duration_sec": 30,
+      "notes_chars": 241
+    },
+    {
+      "page": 2,
+      "title": "一个对照问题：单神经元和整体行为，谁的抗噪极限更高？",
+      "speaker": "成员 1",
+      "kind": "必讲",
+      "duration_sec": 55,
+      "notes_chars": 283
+    },
+    {
+      "page": 3,
+      "title": "实验对象与神经元定义：追踪固定空间位置的激活",
+      "speaker": "成员 1",
+      "kind": "必讲",
+      "duration_sec": 45,
+      "notes_chars": 265
+    },
+    {
+      "page": 4,
+      "title": "底图严格互斥：半 A 学习与挑选，半 B 只做一次评估",
+      "speaker": "成员 1",
+      "kind": "必讲",
+      "duration_sec": 55,
+      "notes_chars": 261
+    },
+    {
+      "page": 5,
+      "title": "RQ1：类均值稀疏度随深度上升，但单图静默在 pool 消失",
+      "speaker": "成员 1",
+      "kind": "必讲",
+      "duration_sec": 50,
+      "notes_chars": 345
+    },
+    {
+      "page": 6,
+      "title": "RQ1：单点深层涨落剧烈，空间平均是内置降噪池",
+      "speaker": "成员 1",
+      "kind": "必讲",
+      "duration_sec": 50,
+      "notes_chars": 298
+    },
+    {
+      "page": 7,
+      "title": "RQ2 前提：噪声下网络默认判据严重偏向“猜猫”",
+      "speaker": "成员 2",
+      "kind": "必讲",
+      "duration_sec": 60,
+      "notes_chars": 374
+    },
+    {
+      "page": 8,
+      "title": "75% 神经测量 / 心理测量阈值 σ*：网络显著高于单神经元",
+      "speaker": "成员 2",
+      "kind": "必讲",
+      "duration_sec": 65,
+      "notes_chars": 381
+    },
+    {
+      "page": 9,
+      "title": "逐单元配对类别对比较：去掉“任务难度不公”后结论不变",
+      "speaker": "成员 2",
+      "kind": "必讲",
+      "duration_sec": 55,
+      "notes_chars": 313
+    },
+    {
+      "page": 10,
+      "title": "从离散判别走向连续估计：旋转角调谐与 Fisher 信息框架",
+      "speaker": "成员 2",
+      "kind": "必讲",
+      "duration_sec": 55,
+      "notes_chars": 371
+    },
+    {
+      "page": 11,
+      "title": "MLE 优于 COM；实测远超 CRB 的三重来源被定量拆开",
+      "speaker": "成员 2",
+      "kind": "必讲",
+      "duration_sec": 65,
+      "notes_chars": 431
+    },
+    {
+      "page": 12,
+      "title": "RQ3 解码：干净固定探针与噪声重拟合探针分道扬镳",
+      "speaker": "成员 3",
+      "kind": "必讲",
+      "duration_sec": 60,
+      "notes_chars": 349
+    },
+    {
+      "page": 13,
+      "title": "模板解码：分布内泊松/高斯 MLE 追平网络，OOD 高噪同崩",
+      "speaker": "成员 3",
+      "kind": "可伸缩页",
+      "duration_sec": 45,
+      "notes_chars": 342
+    },
+    {
+      "page": 14,
+      "title": "互信息：零值独立分箱 + 底图块置换零假设，结论可检验",
+      "speaker": "成员 3",
+      "kind": "必讲",
+      "duration_sec": 55,
+      "notes_chars": 390
+    },
+    {
+      "page": 15,
+      "title": "关键转折：噪声增强训练把抗噪瓶颈定位到训练分布",
+      "speaker": "成员 3",
+      "kind": "必讲",
+      "duration_sec": 65,
+      "notes_chars": 399
+    },
+    {
+      "page": 16,
+      "title": "不只是 fc 权重改了：增强模型的内部表征本身抗噪",
+      "speaker": "成员 3",
+      "kind": "必讲",
+      "duration_sec": 60,
+      "notes_chars": 360
+    },
+    {
+      "page": 17,
+      "title": "外部效度：结论对新底图与非高斯噪声稳健，同时看清边界",
+      "speaker": "成员 3",
+      "kind": "可伸缩页",
+      "duration_sec": 45,
+      "notes_chars": 290
+    },
+    {
+      "page": 18,
+      "title": "RQ4 噪声相关：调谐越相似，试次涨落越同向，且不只是因为距离近",
+      "speaker": "成员 4",
+      "kind": "必讲",
+      "duration_sec": 55,
+      "notes_chars": 351
+    },
+    {
+      "page": 19,
+      "title": "核心发现：trial-shuffle 去相关的效应随群体规模 N 变号",
+      "speaker": "成员 4",
+      "kind": "必讲",
+      "duration_sec": 65,
+      "notes_chars": 396
+    },
+    {
+      "page": 20,
+      "title": "几何解释：噪声椭圆相对判别边界的朝向决定好坏",
+      "speaker": "成员 4",
+      "kind": "必讲",
+      "duration_sec": 65,
+      "notes_chars": 413
+    },
+    {
+      "page": 21,
+      "title": "受控插值：二阶协方差几何足以解释大群体的解码损失",
+      "speaker": "成员 4",
+      "kind": "可伸缩页",
+      "duration_sec": 45,
+      "notes_chars": 355
+    },
+    {
+      "page": 22,
+      "title": "变异性来源决定相关结构：掩码失活 ≠ 外部共享像素噪声",
+      "speaker": "成员 4",
+      "kind": "必讲",
+      "duration_sec": 55,
+      "notes_chars": 454
+    },
+    {
+      "page": 23,
+      "title": "局限与可检验的下一步：哪些结论还需要再推一步？",
+      "speaker": "成员 4",
+      "kind": "必讲",
+      "duration_sec": 40,
+      "notes_chars": 340
+    },
+    {
+      "page": 24,
+      "title": "总结：抗噪能力由“噪声几何”与“训练分布”共同决定",
+      "speaker": "成员 4（收尾）",
+      "kind": "总结必讲",
+      "duration_sec": 50,
+      "notes_chars": 318
+    },
+    {
+      "page": 25,
+      "title": "【Q&A 备查】AUC 与等方差高斯 d′：感受性指标细节",
+      "speaker": "成员 2（答疑）",
+      "kind": "Q&A 备查",
+      "duration_sec": 0,
+      "notes_chars": 251
+    },
+    {
+      "page": 26,
+      "title": "【Q&A 备查】模板解码全表与泊松 −f 项数值",
+      "speaker": "成员 3（答疑）",
+      "kind": "Q&A 备查",
+      "duration_sec": 0,
+      "notes_chars": 248
+    },
+    {
+      "page": 27,
+      "title": "【Q&A 备查】等总方差激活噪声探针（Preble 对照）",
+      "speaker": "成员 4（答疑）",
+      "kind": "Q&A 备查",
+      "duration_sec": 0,
+      "notes_chars": 347
+    },
+    {
+      "page": 28,
+      "title": "【Q&A 备查】高斯 log-det 上界为何不能直接当类别 MI",
+      "speaker": "成员 4（答疑）/ 全员",
+      "kind": "Q&A 备查",
+      "duration_sec": 0,
+      "notes_chars": 336
+    }
+  ],
+  "com_export": {
+    "pdf_path": "D:\\desktop\\神经科学导论\\project\\ann-neural-coding\\slides\\L4_Project_汇报.pdf",
+    "pdf_pages": 28,
+    "pdf_text_chars_extracted": 13064,
+    "pdf_raster_image_objects": 0,
+    "pdf_first_page_fonts_sample": [
+      {
+        "ext": "ttf",
+        "type": "Type0",
+        "basefont": "BCDEEE+MicrosoftYaHei-Bold"
+      },
+      {
+        "ext": "ttf",
+        "type": "TrueType",
+        "basefont": "BCDFEE+TimesNewRomanPS-BoldMT"
+      },
+      {
+        "ext": "ttf",
+        "type": "TrueType",
+        "basefont": "BCDGEE+TimesNewRomanPSMT"
+      },
+      {
+        "ext": "ttf",
+        "type": "Type0",
+        "basefont": "BCDHEE+MicrosoftYaHei"
+      }
+    ],
+    "qa_png_dir": "C:\\Users\\lzx26\\AppData\\Local\\Temp\\ann_neuro_pptx_qa",
+    "qa_png_count": 28,
+    "overflow_count": 0,
+    "overflows": []
+  },
+  "pdf_sha256": "9bbe0aad4cd74b355ac2c3a30d98f75ebd07cc1723e0a466988d696653dbde6a",
+  "pdf_bytes": 781896
+}

@@ -1,0 +1,3 @@
+Exact byte-for-byte baseline JSON snapshots from commit f101d9b:activations/.
+Read by ../reproduce_audit.py as baseline reference values. Large baseline .npz
+activation files are NOT in git (see 体检报告与修改方案.md for regeneration).

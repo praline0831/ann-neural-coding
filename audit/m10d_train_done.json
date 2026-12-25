@@ -1,0 +1,6 @@
+{
+  "done": true,
+  "epochs": 160,
+  "total_seconds": 549.0,
+  "final_ckpt": "/data0/lzx11/ann_rigorous/checkpoints/m10d_final.pt"
+}

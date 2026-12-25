@@ -1,219 +1,343 @@
 # -*- coding: utf-8 -*-
-"""
-L4 project, step 1: extract "artificial neuron responses" from a pretrained CIFAR-10 ResNet-20.
+"""Extract all clean, noisy, mask, robustness, and rotation activation datasets.
 
-Pass A (clean):  200 images/class, no noise        -> tuning curves (deck Basics: <r|s> = f(s))
-Pass B (noisy):  100 images/class x N trials,      -> Fano factor / noise correlations / SDT
-                 Gaussian input noise at --sigma
-                 (same image + fresh noise each trial == same stimulus, repeated presentation)
-
-Usage:
-  python src/extract_activations.py                      # clean + noisy(0.1) full run
-  python src/extract_activations.py --tag s02 --sigma 0.2   # extra noisy pass only -> activations/noisy_s02.npz
-
-Image subsets and noise seeds are deterministic: identical across runs, so different-sigma
-files are directly comparable (same images, same noise realizations).
+Writes activation bundles to ACT_DIR as uncompressed .npy directory bundles (each containing
+<key>.npy plus manifest.json, gitignored via activations/*/). meta.json maps dataset keys to file
+stems (legacy `.npz` suffixes are stripped by load_dataset to locate each bundle directory).
 """
 import argparse
+import hashlib
 import json
+import platform
 import time
-from pathlib import Path
 
 import numpy as np
+import sklearn
 import torch
+import torch.nn.functional as F
 import torchvision
-from torchvision import transforms
+from torchvision.transforms.functional import gaussian_blur
 
-MEAN = (0.4914, 0.4822, 0.4465)
-STD = (0.2470, 0.2435, 0.2616)
-CLASSES = ["airplane", "automobile", "bird", "cat", "deer",
-           "dog", "frog", "horse", "ship", "truck"]
-CONV_LAYERS = ["relu", "layer1", "layer2", "layer3"]
-N_UNITS_PER_LAYER = 512
-BATCH = 512
+from config import (
+    ACT_DIR, CLASSES, CONV_LAYERS, MASK_PS, MASK_SEED_BASE, MASK_TRIALS, MEAN,
+    N_CLEAN_PER_CLASS, N_NOISY_PER_CLASS, N_ROB_PER_CLASS, NOISE_SEED_BASE,
+    PIXEL_SIGMAS, ROB_SIGMAS, ROB_TRIALS, ROOT, ROT_PER_CLASS, SPLIT_SEED, STD,
+    TRIALS_NOISY, UNIF_SIGMAS, UNIF_TRIALS,
+)
+from data_utils import (
+    LAYER_KEYS, Recorder, build_model, run_image_pass, sample_unit_indices,
+    save_npz, weight_sha256,
+)
 
-
-def build_model():
-    try:
-        model = torch.hub.load("chenyaofo/pytorch-cifar-models",
-                               "cifar10_resnet20", pretrained=True, trust_repo=True)
-    except Exception:
-        # offline fallback: load from the local torch.hub cache
-        import os
-        repo = os.path.expanduser("~/.cache/torch/hub/chenyaofo_pytorch-cifar-models_master")
-        model = torch.hub.load(repo, "cifar10_resnet20", source="local",
-                               pretrained=True, trust_repo=True)
-    model.eval()
-    return model
+ROT_ANGLES_DEG = np.linspace(0.0, 350.0, 36).tolist()
+ROT_SIGMAS = [0.02, 0.05]
+ROT_TRIALS = 30
+ROT_BLUR_SIGMA = 0.8
 
 
-def sample_unit_indices(model, seed=1234):
-    """Deterministic subsample of (channel, position) units per conv layer."""
-    named = dict(model.named_modules())
-    rng = np.random.default_rng(seed)
-    unit_idx = {}
-    shapes = {}
-    with torch.no_grad():
-        dummy = torch.zeros(1, 3, 32, 32)
-        feats = {}
-        hooks = []
-        for name in CONV_LAYERS:
-            hooks.append(named[name].register_forward_hook(
-                lambda m, i, o, k=name: feats.__setitem__(k, o.shape[1:])))
-        named["fc"].register_forward_hook(lambda m, i, o: feats.__setitem__("fc", (i[0].shape[1],)))
-        model(dummy)
-        for h in hooks:
-            h.remove()
-    for name in CONV_LAYERS + ["fc"]:
-        n_units = int(np.prod(feats[name])) if len(feats[name]) > 0 else 0
-        shapes[name] = list(feats[name])
-        if name == "fc":
-            unit_idx[name] = np.arange(n_units)
-        else:
-            unit_idx[name] = np.sort(rng.choice(n_units, N_UNITS_PER_LAYER, replace=False))
-    return unit_idx, shapes
+def sigma_tag(s):
+    return "s" + ("%03d" % int(round(float(s) * 100)))
 
 
-class Recorder:
-    def __init__(self, model, unit_idx):
-        named = dict(model.named_modules())
-        self.feats = {}
-        self.handles = []
-        for name in CONV_LAYERS:
-            self.handles.append(named[name].register_forward_hook(self._conv_hook(name)))
-        self.handles.append(named["fc"].register_forward_hook(self._fc_hook()))
-        self.unit_idx = unit_idx
-
-    def _conv_hook(self, name):
-        def fn(module, inp, out):
-            flat = out.reshape(out.shape[0], -1)
-            self.feats[name] = flat[:, self.unit_idx[name]].detach()
-        return fn
-
-    def _fc_hook(self):
-        def fn(module, inp, out):
-            self.feats["pool"] = inp[0].detach()
-            self.feats["logits"] = out.detach()
-        return fn
-
-    def pop(self):
-        f = self.feats
-        self.feats = {}
-        return {k: v.numpy().astype(np.float32) for k, v in f.items()}
-
-    def remove(self):
-        for h in self.handles:
-            h.remove()
+def ids_hash(ids):
+    arr = np.sort(np.asarray(ids, dtype=np.int64)).tobytes()
+    return hashlib.sha256(arr).hexdigest()
 
 
-def balanced_indices(labels, per_class, rng):
-    idx = []
+def make_splits(labels):
+    rng = np.random.default_rng(SPLIT_SEED)
+    clean_tr, clean_val, clean_all = [], [], []
+    noisy_a, noisy_b, noisy_all = [], [], []
+    rob_all, rot_all = [], []
+    labels = np.asarray(labels)
     for c in range(10):
-        cand = np.flatnonzero(labels == c)
-        idx.append(rng.choice(cand, size=per_class, replace=False))
-    return np.sort(np.concatenate(idx))
+        pool_c = np.sort(np.flatnonzero(labels == c))
+        perm = rng.permutation(pool_c)
+        n_cl = N_CLEAN_PER_CLASS
+        n_no = N_NOISY_PER_CLASS
+        n_ro = N_ROB_PER_CLASS
+        n_rt = ROT_PER_CLASS
+        seg_cl = perm[:n_cl]
+        seg_no = perm[n_cl:n_cl + n_no]
+        seg_ro = perm[n_cl + n_no:n_cl + n_no + n_ro]
+        seg_rt = perm[n_cl + n_no + n_ro:n_cl + n_no + n_ro + n_rt]
+        clean_tr.extend(seg_cl[:140].tolist())
+        clean_val.extend(seg_cl[140:].tolist())
+        clean_all.extend(seg_cl.tolist())
+        noisy_a.extend(seg_no[:n_no // 2].tolist())
+        noisy_b.extend(seg_no[n_no // 2:].tolist())
+        noisy_all.extend(seg_no.tolist())
+        rob_all.extend(seg_ro.tolist())
+        rot_all.extend(seg_rt.tolist())
+    splits = {
+        "clean": sorted(clean_all), "clean_train": sorted(clean_tr), "clean_val": sorted(clean_val),
+        "noisy": sorted(noisy_all), "noisy_halfA": sorted(noisy_a), "noisy_halfB": sorted(noisy_b),
+        "rob": sorted(rob_all), "rot": sorted(rot_all),
+    }
+    for k, v in splits.items():
+        splits[k] = [int(x) for x in v]
+    # Strict pairwise disjointness across major split groups
+    for a_name, b_name in [("clean", "noisy"), ("clean", "rob"), ("clean", "rot"),
+                           ("noisy", "rob"), ("noisy", "rot"), ("rob", "rot")]:
+        inter = set(splits[a_name]) & set(splits[b_name])
+        assert len(inter) == 0, "Split overlap between %s and %s: %d" % (a_name, b_name, len(inter))
+    return splits
 
 
-def run_pass(model, rec, dataset, img_idx, normalize, sigma, trials, seed):
-    """sigma=0 & trials=1 -> clean pass; sigma>0 -> noisy trials."""
-    rng = np.random.default_rng(seed)
-    stored = {k: [] for k in CONV_LAYERS + ["pool", "logits"]}
-    row_img, row_trial, row_label = [], [], []
-    n_img = len(img_idx)
+def run_rotation_pass(model, unit_idx, dataset_images, dataset_labels, rot_base_ids,
+                      angles_deg, sigma, trials, noise_seed, blur_sigma=0.8,
+                      batch_size=256, device="cuda"):
+    base_cpu = torch.stack([dataset_images[int(i)] for i in rot_base_ids]).float()
+    K = len(rot_base_ids)
+    A = len(angles_deg)
+    pre_cpu = gaussian_blur(base_cpu, kernel_size=[5, 5], sigma=[blur_sigma, blur_sigma])
+
+    stim_base_pos = np.repeat(np.arange(K), A).astype(np.int64)      # n_stim = K*A, row-major (k, a)
+    stim_ang_pos = np.tile(np.arange(A), K).astype(np.int64)
+    n_stim = len(stim_base_pos)
+
+    rad = torch.deg2rad(torch.tensor(angles_deg, dtype=torch.float32))
+    cos_t, sin_t = torch.cos(rad), torch.sin(rad)
+    mats = torch.zeros(A, 2, 3, dtype=torch.float32)
+    mats[:, 0, 0] = cos_t
+    mats[:, 0, 1] = -sin_t
+    mats[:, 1, 0] = sin_t
+    mats[:, 1, 1] = cos_t
+
+    dev = torch.device(device)
+    pre_dev = pre_cpu.to(dev)
+    mats_dev = mats.to(dev)
+    grid = F.affine_grid(mats_dev, size=(A, 3, 32, 32), align_corners=False)
+    mean_t = torch.tensor(MEAN, device=dev, dtype=torch.float32).view(1, 3, 1, 1)
+    std_t = torch.tensor(STD, device=dev, dtype=torch.float32).view(1, 3, 1, 1)
+
+    model.eval()
+    rec = Recorder(model, unit_idx)
+    stored = {k: [] for k in LAYER_KEYS}
+    row_stim, row_tr = [], []
+    rng_perm = np.random.default_rng(noise_seed + 12345)
+
     for t in range(trials):
-        if sigma > 0:
-            torch.manual_seed(seed + 1000 + t)  # fresh noise per trial
-        perm = rng.permutation(n_img)
-        for b0 in range(0, n_img, BATCH):
-            sel = img_idx[perm[b0:b0 + BATCH]]
-            raw = torch.stack([dataset[i][0] for i in sel])      # [0,1] pixel space
-            if sigma > 0:
-                raw = (raw + sigma * torch.randn_like(raw)).clamp(0.0, 1.0)
-            x = normalize(raw)
+        gen = torch.Generator(device="cpu").manual_seed(int(noise_seed) * 100003 + int(t) + 17)
+        z_norm = torch.randn(n_stim, 3, 32, 32, generator=gen, dtype=torch.float32)
+        perm = rng_perm.permutation(n_stim)
+        for b0 in range(0, n_stim, batch_size):
+            bs = perm[b0:b0 + batch_size]
+            img_b = pre_dev[stim_base_pos[bs]]
+            g_b = grid[stim_ang_pos[bs]]
+            rot = F.grid_sample(img_b, g_b, mode="bilinear", padding_mode="reflection", align_corners=False)
+            raw = (rot + float(sigma) * z_norm.to(dev)[bs]).clamp(0.0, 1.0)
+            x = (raw - mean_t) / std_t
             with torch.no_grad():
                 model(x)
             f = rec.pop()
-            for k in stored:
+            for k in LAYER_KEYS:
                 stored[k].append(f[k])
-            row_img.append(sel)
-            row_trial.append(np.full(len(sel), t, dtype=np.int16))
-            row_label.append(np.asarray(dataset.targets)[sel].astype(np.int8))
+            row_stim.append(bs)
+            row_tr.append(np.full(len(bs), t, dtype=np.int32))
+    rec.remove()
+
+    stim_arr = np.concatenate(row_stim).astype(np.int32)
     out = {k: np.concatenate(v, axis=0) for k, v in stored.items()}
-    out["image_idx"] = np.concatenate(row_img).astype(np.int32)
-    out["trial_idx"] = np.concatenate(row_trial)
-    out["labels"] = np.concatenate(row_label)
+    out["stim_idx"] = stim_arr
+    out["image_idx"] = np.asarray(rot_base_ids, dtype=np.int32)[stim_base_pos[stim_arr]]
+    out["angle_idx"] = stim_ang_pos[stim_arr].astype(np.int32)
+    out["theta_deg"] = np.asarray(angles_deg, dtype=np.float64)
+    out["trial_idx"] = np.concatenate(row_tr).astype(np.int32)
+    labs = np.asarray([dataset_labels[int(i)] for i in rot_base_ids], dtype=np.int64)
+    out["labels"] = labs[stim_base_pos[stim_arr]]
     return out
 
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--n-clean-per-class", type=int, default=200)
-    ap.add_argument("--n-noisy-per-class", type=int, default=100)
-    ap.add_argument("--trials", type=int, default=20)
-    ap.add_argument("--sigma", type=float, default=0.1)
-    ap.add_argument("--seed", type=int, default=0)
-    ap.add_argument("--tag", type=str, default=None,
-                    help="extra noisy-only run -> activations/noisy_<tag>.npz")
+    ap.add_argument("--device", default="cuda" if torch.cuda.is_available() else "cpu")
+    ap.add_argument("--batch-size", type=int, default=256)
+    ap.add_argument("--resume", action="store_true", help="Skip datasets already present on disk")
+    ap.add_argument("--only", default=None, help="Comma-separated group or keys: masks (internal masks only) or specific dataset keys")
     args = ap.parse_args()
 
-    root = Path(__file__).resolve().parents[1]
-    (root / "activations").mkdir(exist_ok=True)
-
-    model = build_model()
-    unit_idx, shapes = sample_unit_indices(model)
-    rec = Recorder(model, unit_idx)
-
-    tf = transforms.Compose([transforms.ToTensor()])  # keep pixel space, normalize manually
-    dataset = torchvision.datasets.CIFAR10(root=str(root / "data"), train=False,
-                                           download=True, transform=tf)
-    labels = np.asarray(dataset.targets)
-    norm = transforms.Normalize(MEAN, STD)
-
     t0 = time.time()
-    noisy_idx = balanced_indices(labels, args.n_noisy_per_class,
-                                 np.random.default_rng(args.seed + 77))
+    ACT_DIR.mkdir(parents=True, exist_ok=True)
+    dev = torch.device(args.device)
+    print("Device:", dev, torch.cuda.get_device_name(dev) if dev.type == "cuda" else "CPU", flush=True)
 
-    if args.tag is None:
-        # ---- Pass A: clean ----
-        clean_idx = balanced_indices(labels, args.n_clean_per_class,
-                                     np.random.default_rng(args.seed))
-        clean = run_pass(model, rec, dataset, clean_idx, norm, sigma=0.0, trials=1, seed=args.seed)
-        acc = float((clean["logits"].argmax(1) == clean["labels"]).mean())
-        print(f"[clean] n={len(clean_idx)}  model accuracy on subset = {acc:.3f}  ({time.time()-t0:.0f}s)")
-        np.savez_compressed(root / "activations" / "clean.npz", **clean)
-        out_name = "noisy.npz"
-        meta = {
-            "model": "cifar10_resnet20 (chenyaofo/pytorch-cifar-models)",
-            "classes": CLASSES,
-            "mean": MEAN, "std": STD,
-            "conv_layers": CONV_LAYERS,
-            "shapes": shapes,
-            "unit_idx": {k: v.tolist() for k, v in unit_idx.items()},
-            "n_clean_per_class": args.n_clean_per_class,
-            "n_noisy_per_class": args.n_noisy_per_class,
-            "trials": args.trials,
-            "sigma": args.sigma,
-            "seed": args.seed,
-            "clean_subset_accuracy": acc,
-            "runs": [{"tag": None, "sigma": args.sigma, "trials": args.trials}],
-        }
-        (root / "activations" / "meta.json").write_text(json.dumps(meta, indent=2))
+    model = build_model(pretrained=True, device=dev)
+    unit_idx, shapes = sample_unit_indices(model)
+
+    dataset = torchvision.datasets.CIFAR10(root=str(ROOT / "data"), train=False, download=False,
+                                           transform=torchvision.transforms.ToTensor())
+    images = torch.stack([dataset[i][0] for i in range(len(dataset))])  # keep tensor of all test imgs once
+    targets = [int(y) for y in dataset.targets]
+    labels_arr = np.asarray(targets)
+
+    # quick clean sanity accuracy on 2000-image clean split
+    splits = make_splits(labels_arr)
+    meta_path = ACT_DIR / "meta.json"
+    datasets_meta = {}
+
+    jobs = []  # list of (key, ds_desc, callable returning dict)
+    jobs.append(("clean", {"file": "clean.npz", "split": "clean", "sigma": 0.0, "noise_type": "clean",
+                           "trials": 1, "n_images": len(splits["clean"])},
+                 lambda: run_image_pass(model, unit_idx, images, targets, splits["clean"],
+                                        sigma=0.0, trials=1, noise_type="pixel_gauss",
+                                        noise_seed=NOISE_SEED_BASE, batch_size=args.batch_size, device=args.device)))
+
+    for s in PIXEL_SIGMAS:
+        key = "pix_" + sigma_tag(s)
+        fn = "noisy_" + sigma_tag(s) + ".npz"
+        jobs.append((key, {"file": fn, "split": "noisy", "sigma": float(s), "noise_type": "pixel_gauss",
+                           "trials": TRIALS_NOISY, "n_images": len(splits["noisy"]), "seed": NOISE_SEED_BASE + 1000},
+                     lambda s=s, seed=NOISE_SEED_BASE + 1000: run_image_pass(
+                         model, unit_idx, images, targets, splits["noisy"], sigma=s, trials=TRIALS_NOISY,
+                         noise_type="pixel_gauss", noise_seed=seed, batch_size=args.batch_size, device=args.device)))
+
+    for s in UNIF_SIGMAS:
+        key = "unif_" + sigma_tag(s)
+        fn = "unif_" + sigma_tag(s) + ".npz"
+        jobs.append((key, {"file": fn, "split": "noisy", "sigma": float(s), "noise_type": "pixel_uniform",
+                           "trials": UNIF_TRIALS, "n_images": len(splits["noisy"]), "seed": NOISE_SEED_BASE + 2000},
+                     lambda s=s, seed=NOISE_SEED_BASE + 2000: run_image_pass(
+                         model, unit_idx, images, targets, splits["noisy"], sigma=s, trials=UNIF_TRIALS,
+                         noise_type="pixel_uniform", noise_seed=seed, batch_size=args.batch_size, device=args.device)))
+
+    for kind in ("elem", "channel"):
+        for p in MASK_PS:
+            tag = "p%02d" % int(round(p * 100))
+            key = "mask_%s_%s" % (kind, tag)
+            fn = "mask_%s_%s.npz" % (kind, tag)
+            jobs.append((key, {"file": fn, "split": "noisy", "sigma": 0.0, "noise_type": "internal_mask",
+                               "mask_layer": "layer3", "mask_kind": kind, "mask_p": float(p),
+                               "trials": MASK_TRIALS, "n_images": len(splits["noisy"]), "seed": MASK_SEED_BASE},
+                         lambda kind=kind, p=p, seed=MASK_SEED_BASE: run_image_pass(
+                             model, unit_idx, images, targets, splits["noisy"], sigma=0.0, trials=MASK_TRIALS,
+                             noise_type="pixel_gauss", noise_seed=seed, batch_size=args.batch_size,
+                             device=args.device, mask_layer="layer3", mask_kind=kind, mask_p=p)))
+
+    for s in ROB_SIGMAS:
+        key = "rob_" + sigma_tag(s)
+        fn = "rob_" + sigma_tag(s) + ".npz"
+        jobs.append((key, {"file": fn, "split": "rob", "sigma": float(s), "noise_type": "pixel_gauss",
+                           "trials": ROB_TRIALS, "n_images": len(splits["rob"]), "seed": NOISE_SEED_BASE + 3000},
+                     lambda s=s, seed=NOISE_SEED_BASE + 3000: run_image_pass(
+                         model, unit_idx, images, targets, splits["rob"], sigma=s, trials=ROB_TRIALS,
+                         noise_type="pixel_gauss", noise_seed=seed, batch_size=args.batch_size, device=args.device)))
+
+    for s in ROT_SIGMAS:
+        key = "rot_" + sigma_tag(s)
+        fn = "rot_" + sigma_tag(s) + ".npz"
+        n_stim_rot = len(splits["rot"]) * len(ROT_ANGLES_DEG)
+        jobs.append((key, {"file": fn, "split": "rot", "sigma": float(s), "noise_type": "rotation_gauss",
+                           "trials": ROT_TRIALS, "n_images": len(splits["rot"]), "n_stim": n_stim_rot,
+                           "angles_deg": ROT_ANGLES_DEG, "blur_sigma": ROT_BLUR_SIGMA,
+                           "seed": NOISE_SEED_BASE + 4000},
+                     lambda s=s, seed=NOISE_SEED_BASE + 4000: run_rotation_pass(
+                         model, unit_idx, images, targets, splits["rot"], ROT_ANGLES_DEG, s, ROT_TRIALS,
+                         seed, blur_sigma=ROT_BLUR_SIGMA, batch_size=args.batch_size, device=args.device)))
+
+    # Optional subset selection with merge-safe meta update
+    only_keys = None
+    if args.only:
+        parts = [x.strip() for x in args.only.split(",") if x.strip()]
+        if parts == ["masks"]:
+            only_keys = {j[0] for j in jobs if j[1]["noise_type"] == "internal_mask"}
+        else:
+            only_keys = set(parts)
+        jobs = [j for j in jobs if j[0] in only_keys]
+        print("Running subset of jobs (%d): %s" % (len(jobs), sorted(only_keys)), flush=True)
+
+    # clean accuracy from clean pass
+    clean_acc = None
+    for idx, (key, desc, maker) in enumerate(jobs):
+        out_path = ACT_DIR / desc["file"]
+        if args.resume and out_path.exists() and meta_path.exists():
+            prev = json.loads(meta_path.read_text(encoding="utf-8"))
+            if key in prev.get("datasets", {}) and prev["datasets"][key]["file"] == desc["file"]:
+                datasets_meta[key] = desc
+                print("[%d/%d] skip existing %s" % (idx + 1, len(jobs), key), flush=True)
+                continue
+        ts = time.time()
+        d = maker()
+        save_npz(out_path, d)
+        datasets_meta[key] = desc
+        if key == "clean":
+            clean_acc = float((d["logits"].argmax(1) == d["labels"]).mean())
+        print("[%d/%d] %-20s n_rows=%d sigma=%s -> %s (%.1fs, total %.0fs)" % (
+            idx + 1, len(jobs), key, len(d["labels"]), desc["sigma"], desc["file"],
+            time.time() - ts, time.time() - t0), flush=True)
+        # persist partial meta for crash-safe --resume
+        if only_keys is not None and meta_path.exists():
+            prev_m = json.loads(meta_path.read_text(encoding="utf-8"))
+            mds = dict(prev_m.get("datasets", {}))
+            mds.update(datasets_meta)
+            _write_meta(meta_path, unit_idx, shapes, splits, mds, args, dev, ts, clean_acc=clean_acc)
+        else:
+            _write_meta(meta_path, unit_idx, shapes, splits, datasets_meta, args, dev, ts, clean_acc=clean_acc)
+
+    # compute clean accuracy from saved clean bundle or npz
+    if (ACT_DIR / "clean").exists():
+        from data_utils import load_bundle_from_dir
+        cd = load_bundle_from_dir(ACT_DIR / "clean")
+        clean_acc = float((cd["logits"].argmax(1) == cd["labels"]).mean())
     else:
-        out_name = f"noisy_{args.tag}.npz"
-        meta_path = root / "activations" / "meta.json"
-        meta = json.loads(meta_path.read_text())
-        meta.setdefault("runs", []).append({"tag": args.tag, "sigma": args.sigma,
-                                            "trials": args.trials})
-        meta_path.write_text(json.dumps(meta, indent=2))
+        with np.load(ACT_DIR / "clean.npz") as zf:
+            clean_acc = float((zf["logits"].argmax(1) == zf["labels"]).mean())
+    if only_keys is not None and meta_path.exists():
+        prev_meta = json.loads(meta_path.read_text(encoding="utf-8"))
+        merged_ds = dict(prev_meta.get("datasets", {}))
+        merged_ds.update(datasets_meta)
+        _write_meta(meta_path, unit_idx, shapes, splits, merged_ds, args, dev, t0, clean_acc=clean_acc)
+    else:
+        _write_meta(meta_path, unit_idx, shapes, splits, datasets_meta, args, dev, t0, clean_acc=clean_acc)
+    print("ALL EXTRACTION DONE. clean subset accuracy = %.4f, total %.1fs" % (clean_acc, time.time() - t0), flush=True)
 
-    # ---- noisy pass (same subset/seeds in every run) ----
-    noisy = run_pass(model, rec, dataset, noisy_idx, norm, sigma=args.sigma,
-                     trials=args.trials, seed=args.seed + 7)
-    print(f"[noisy sigma={args.sigma}] n={len(noisy_idx)} x {args.trials} trials"
-          f"  -> {out_name}  ({time.time()-t0:.0f}s)")
-    np.savez_compressed(root / "activations" / out_name, **noisy)
-    rec.remove()
-    print("done.")
+
+def _write_meta(meta_path, unit_idx, shapes, splits, datasets_meta, args, dev, t_start, clean_acc=None):
+    import data_utils as du
+    meta = {
+        "model": "cifar10_resnet20 (chenyaofo/pytorch-cifar-models, local cache)",
+        "weight_sha256": weight_sha256() if Path_exists_ckpt() else None,
+        "classes": CLASSES,
+        "mean": MEAN, "std": STD,
+        "conv_layers": CONV_LAYERS,
+        "shapes": shapes,
+        "unit_idx": unit_idx,
+        "n_units_per_layer": len(unit_idx["layer3"]),
+        "splits": splits,
+        "split_hashes": {k: ids_hash(v) for k, v in splits.items()},
+        "split_seed": SPLIT_SEED,
+        "unit_seed": 1234,
+        "batch_size": args.batch_size,
+        "device": str(dev),
+        "gpu_name": torch.cuda.get_device_name(dev) if dev.type == "cuda" else None,
+        "torch_version": torch.__version__,
+        "numpy_version": np.__version__,
+        "sklearn_version": sklearn.__version__,
+        "python_version": platform.python_version(),
+        "datasets": datasets_meta,
+        "clean_subset_accuracy": clean_acc if clean_acc is not None else meta_clean(meta_path),
+        "rotation_angles_deg": ROT_ANGLES_DEG,
+    }
+    tmp = meta_path.with_suffix(".json.tmp")
+    tmp.write_text(json.dumps(meta, indent=2), encoding="utf-8")
+    tmp.replace(meta_path)
+
+
+def meta_clean(meta_path):
+    if meta_path.exists():
+        try:
+            return json.loads(meta_path.read_text(encoding="utf-8")).get("clean_subset_accuracy")
+        except Exception:
+            return None
+    return None
+
+
+def Path_exists_ckpt():
+    from data_utils import get_checkpoint_path
+    try:
+        return get_checkpoint_path().exists()
+    except Exception:
+        return False
 
 
 if __name__ == "__main__":

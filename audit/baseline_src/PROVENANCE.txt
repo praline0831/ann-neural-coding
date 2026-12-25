@@ -1,0 +1,3 @@
+Exact byte-for-byte copies from baseline commit f101d9b:src/ (git blob verified).
+Used exclusively by ../reproduce_audit.py so the baseline audit remains reproducible
+after src/ was replaced by the final rigorous pipeline.

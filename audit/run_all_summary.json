@@ -1,0 +1,17 @@
+{
+  "device_for_forward": "cuda",
+  "steps": {
+    "analyze_basics.py": 25.25648260116577,
+    "analyze_sdt.py": 19.6069176197052,
+    "analyze_decoding.py": 133.96252703666687,
+    "analyze_info.py": 54.4177610874176,
+    "analyze_noise.py": 24.12411904335022,
+    "analyze_corr_sweep.py": 25.961517095565796,
+    "analyze_internal_noise.py": 65.205162525177,
+    "analyze_continuous_stimulus.py": 10.336300611495972,
+    "analyze_noise_aug.py": 55.50393342971802,
+    "analyze_robustness.py": 36.2492458820343,
+    "export_tables": 0.05847787857055664
+  },
+  "total_seconds": 450.7
+}

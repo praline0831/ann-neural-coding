@@ -1,0 +1,155 @@
+# L4 Project：把 ResNet-20 看作神经群体——噪声下的编码、解码、信息与相关结构
+
+《系统和计算神经科学导论》课程 L4 Project（占总评 30%，课件 L1 p15；Project Presentation 见 L1 p10）。选题依据为课件 L4 p70 的 Project Idea：把 L4 学到的编码、解码与信息分析方法应用到人工神经网络的人工神经元上。
+
+## 快速入口
+
+| 交付物 | 路径 | 说明 |
+| --- | --- | --- |
+| **正式学术报告** | [`报告.md`](报告.md) | 面向任课教师的完整报告（RQ1–RQ4 + 连续旋转 CRB、内部掩码/噪声协方差、噪声增强训练三组扩展）。由脚本自动生成，**请勿直接手改**（改了会被覆盖，`--verify` 也会报错） |
+| **汇报幻灯片（原生可编辑）** | `slides/L4_Project_汇报_原生可编辑.pptx` | 用 `python-pptx` 直接写入的原生形状/文本框/原生图表（双击图表即可“编辑数据”）/原生填色表格，无嵌套组合；每页讲稿与时间安排写在备注（Speaker Notes）中 |
+| **幻灯片 PDF（矢量文本）** | `slides/L4_Project_汇报.pdf` | 由 PowerPoint 从上述 PPTX 直接导出的矢量 PDF |
+| **按钮级改图与导出说明** | `slides/改图与导出说明.txt` | 中文逐步说明：在 PowerPoint 里如何改标题/配色/图表数据/文字框、如何导出 PDF 与图片，以及手动修改前为什么要先另存副本 |
+| **结果图库** | `figures/` | 21 张正式结果图（`fig01_*`–`fig20_*` 与 `figA1_*`），每张同时提供 `.png`（位图预览）、`.pdf`（嵌入 TrueType 字体的矢量图）、`.svg`（保留可编辑文字对象的 SVG）。早期基线图归档在 `figures/baseline_archive/` |
+| **结果数据 JSON** | `activations/*_results.json`、`activations/meta.json` | 所有表格与正文数字的唯一数据来源（小型 JSON，直接入库） |
+| 内部方法学核查与基线快照 | `体检报告与修改方案.md`、`audit/` | 早期版本体检记录（基线 `f101d9b` 复核）及基线源码/参照 JSON 快照；基线审计复核见下文“基线复核”一节 |
+
+---
+
+## 1. 一键复现管线
+
+### 1.1 环境与依赖安装
+
+- 核心分析环境（服务器实测版本）：Python {{get:meta.python_version|raw}}、PyTorch {{get:meta.torch_version|raw}}、torchvision `0.23.0+cu128`、NumPy {{get:meta.numpy_version|raw}}、scikit-learn {{get:meta.sklearn_version|raw}}、SciPy `1.13.1`、Matplotlib `3.9.4`。
+- 幻灯片生成额外需要 `python-pptx`（本机实测 `1.0.2`）；在 Windows 上若要从 PPTX 自动导出矢量 PDF，需要本机安装 Microsoft PowerPoint（脚本仅用 PowerPoint 做导出与逐页预览检查，不用于画图）。
+
+安装依赖：
+
+```bash
+pip install -r requirements.txt
+```
+
+### 1.2 首次准备大文件（仅第一次需要联网下载一次）
+
+代码中激活提取与训练默认 `download=False`（训练与正式运行阶段**绝不联网**），模型权重也只从本地 torch hub 缓存离线加载（`source="local"`）。因此在新机器或干净目录上第一次运行前，先联网执行一次下面的准备脚本，把 **CIFAR-10 数据集** 和 **预训练 ResNet-20 权重与 hub 仓库缓存** 准备好：
+
+```bash
+python - <<'EOF'
+import torch, torchvision
+
+# CIFAR-10 保存到仓库根目录下的 data/
+torchvision.datasets.CIFAR10(root="data", train=True, download=True)
+torchvision.datasets.CIFAR10(root="data", train=False, download=True)
+
+# 在线触发一次官方 torch.hub 下载，把权重和仓库代码存入默认 TORCH_HOME 缓存目录
+m = torch.hub.load("chenyaofo/pytorch-cifar-models", "cifar10_resnet20", pretrained=True)
+print("Prepared CIFAR-10 and ResNet-20 hub cache. Checkpoint SHA-256 ready for offline use.")
+EOF
+```
+
+**服务器磁盘位置约定**：根分区 `/` 空间较小而 `/data0` 空间充足时，务必把仓库工作副本直接放在大盘上（例如服务器上的 `/data0/lzx11/ann_rigorous`），并设置缓存/临时目录环境变量到大盘；本机空间不足时也可把 `activations/`、`checkpoints/`、`data/` 三个目录软链接到移动硬盘或其他分区（Windows 管理员命令行 `mklink /D` 或普通权限目录联接 `mklink /J`，macOS/Linux 用 `ln -s`）。`.gitignore` 已排除 `data/`、`activations/*/`（`.npy` 目录包）、`checkpoints/`、`logs/`、`tables/`、缓存目录，**不会**误把大文件提交进 Git。
+
+### 1.3 必须遵守的运行纪律（共享 GPU 服务器实测关键）
+
+1. **强制单线程 BLAS**：启动 Python 之前就在 shell 导出 `OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 NUMEXPR_NUM_THREADS=1 VECLIB_MAXIMUM_THREADS=1`（`src/run_all.py` 在子进程启动前也已统一设置这五个变量）。在部分共享服务器上，多线程 OpenBLAS 自旋会导致矩阵运算卡在内核态空转；同时代码中不使用 `threadpool_limits` 动态改线程数（避免线程栅栏死锁）。
+2. **一次只串行跑一套分析**：`run_all.py` 已按依赖顺序**严格串行**调用 10 个分析脚本，不要同时开多个进程池并行抢 CPU。交叉验证内部采用 `spawn` 进程池（每个 worker 是全新 Python 解释器，不继承父进程 BLAS 锁），特征数组以 `mmap_mode='r'` 共享页缓存读取。
+3. **大盘缓存环境变量**：在服务器上运行前请导出 `TMPDIR`、`MPLCONFIGDIR`、`XDG_CACHE_HOME`、`TORCH_HOME` 指向大盘路径（详见 `run_all.py` 顶部说明）。
+
+### 1.4 复现命令（在仓库根目录执行）
+
+```bash
+# 0) 单线程 BLAS 环境变量（也可直接依赖 run_all.py 内部设置，但命令行导出最稳妥）
+export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1
+export NUMEXPR_NUM_THREADS=1 VECLIB_MAXIMUM_THREADS=1
+
+# 完整端到端：提取全部激活 -> 从头训练噪声增强 ResNet-20（160 epoch，自动 --resume）-> 10 个分析 -> 表格 -> 报告
+python src/run_all.py
+
+# 服务器上已有激活 bundle 与 checkpoints/m10d_final.pt 时（本项目标准快速重算模式，实测约 {{get:runall.total_seconds|num:1}} 秒）：
+python src/run_all.py --skip-extract --skip-train
+
+# 单独从 JSON 重建全部 24 张表与报告.md / README.md：
+python src/build_report.py
+
+# 校验仓库里的报告.md 与 README.md 是否和当前 JSON / 模板逐字节一致（只读检查，不写文件）：
+python src/build_report.py --verify
+
+# 重新生成原生可编辑 PPTX（在装有 python-pptx 的机器上运行；重跑会覆盖同名 PPTX，手改请先另存副本）：
+python src/build_slides.py
+
+# 在本机有 PowerPoint 时，自动导出矢量 PDF 并做页数/分组/文本溢出检查（可选）：
+python src/build_slides.py --export-pdf
+```
+
+在服务器上实测的参考耗时（RTX 5090 前向/训练 + CPU 单线程 BLAS 分析）：
+- 噪声增强训练（160 epoch，`batch_size=128`）：{{get:traindone.total_seconds|num:1}} 秒；
+- 激活全量提取（干净 + 8 档高斯 + 3 档均匀 + 6 组掩码 + 4 档稳健性池 + 2 档旋转共 20 余组前向，T=20–30）：GPU 前向分钟级完成（掩码子集单独重提 6 组实测约 20 秒）；
+- 10 个正式分析脚本 + 表格导出串行合计：{{get:runall.total_seconds|num:1}} 秒（其中 `analyze_decoding.py` {{get:runall.steps.analyze_decoding.py|num:1}} 秒、`analyze_internal_noise.py` {{get:runall.steps.analyze_internal_noise.py|num:1}} 秒、`analyze_info.py` {{get:runall.steps.analyze_info.py|num:1}} 秒、`analyze_noise_aug.py` {{get:runall.steps.analyze_noise_aug.py|num:1}} 秒）。
+
+---
+
+## 2. 报告章节、代码、JSON 与图表对应表
+
+| 报告章节 | 主题 | 分析脚本 | 读取的 JSON（`activations/` 下） | 图文件（`figures/` 下，均含 PNG/PDF/SVG） | 生成表格（`tables/` 下，自动生成） |
+| --- | --- | --- | --- | --- | --- |
+| 第 4 节（RQ1） | 类别调谐、类均值稀疏度 vs 单图零激活、CV² 与跨底图方差比 | `analyze_basics.py` | `basics_results.json` | `fig01`–`fig04` | `basics_sparseness_cv`、`basics_gap_cv` |
+| 第 5 节（RQ2） | SDT、ROC/AUC/$d'$、判据漂移、半 A/B 阈值 $\sigma^*$、全层配对类别阈值比 | `analyze_sdt.py` | `sdt_results.json` | `fig05`–`fig07` | `sdt_sigma_thresholds`、`sdt_pc_table`、`sdt_allunits_threshold`、`sdt_aucs` |
+| 第 6 节（RQ3 解码） | 干净固定 vs 噪声重拟合 LogReg、WTA/投票/泊松（±`-f`）/高斯 MLE | `analyze_decoding.py` | `decoding_results.json` | `fig08`–`fig10` | `dec_probe_key_sigma`、`dec_poisson_f_term`、`dec_templates` |
+| 第 6.4 节（RQ3 信息） | 零值独立成箱 MM 互信息、块置换零假设、小词空间 class/image 信息 | `analyze_info.py` | `info_results.json` | `fig11`–`fig12` | `info_perunit_table`、`info_smallword` |
+| 第 7 节（RQ4） | SC/NC、控制空间距离偏相关、trial-shuffle 去相关交叉验证 | `analyze_noise.py` | `noise_results.json` | `fig13`–`fig14` | `noise_nc_summary`、`noise_spatial_bins`、`noise_shuffle_cv` |
+| 第 8.1 节（E1） | 相关强度插值模拟 $\Sigma(\rho)$ 与真实/打乱锚点；高斯上界警示图 | `analyze_corr_sweep.py` | `corr_sweep_results.json` | `fig15`、`figA1` | `corr_sweep_table` |
+| 第 8.2–8.3 节（E1） | 逐元素/通道共享内部掩码；等迹激活噪声协方差注入探针（Preble 对照） | `analyze_internal_noise.py` | `internal_noise_results.json` | `fig16`–`fig17` | `internal_cv_nc`、`internal_shuffle_table`、`preble_probe_table` |
+| 第 9 节（E2） | 旋转角连续调谐、奇偶试次分半、高斯 MLE vs 圆 COM、Fisher 与 CRB 归因 | `analyze_continuous_stimulus.py` | `rotation_results.json` | `fig18` | `rotation_gate_table`、`rotation_table`、`rotation_diag_table` |
+| 第 10.1 节（E3） | 噪声增强训练 ResNet-20 对照、干净固定/重拟合表征探针 | `train_noise_aug.py` + `analyze_noise_aug.py` | `noise_aug_results.json` + `audit/m10d_train_log.jsonl` | `fig19` | `m10d_robustness`、`m10d_probes` |
+| 第 10.2 节（E3） | 独立新底图池（`rob`）与均匀分布像素噪声稳健性 | `analyze_robustness.py` | `robustness_results.json` | `fig20` | `robustness_table` |
+
+公共模块说明：
+- `src/config.py`：路径、层名、抽样种子、划分数量、噪声档位、正则化系数与配色（深青 `#1F6E6C`、柿色 `#B8563F`、冷灰）；
+- `src/data_utils.py`：离线权重加载、带掩码下游传播的前向 hook 记录器、跨 σ 配对噪声生成、按 ID/trial 快速对齐（`to_aligned`）、`.npy` 目录包原子写入与 `mmap` 读取、`trial_shuffle`；
+- `src/spawn_cv.py`：基于 `spawn` 的交叉验证执行器（支持 `logreg` 与 `gauss`，仅向子进程传 `.npy` 路径）；
+- `src/stats_utils.py`：MM 互信息（未截断）、零值分离分箱、配对区间、阈值训练与统一 `save_fig`（同步输出 PNG/PDF/SVG）、严格 JSON 序列化（非有限值显式转 `None`）；
+- `src/export_tables.py` + `src/build_report.py`：从 JSON 生成 24 张 Markdown 表，再填充 `report_src/报告_template.md` 和 `report_src/README_template.md` 生成 `报告.md` 与 `README.md`（`report_src/` 下的模板才是编辑入口）；
+- `src/build_slides.py`：从同一份 JSON 和 `figures/` 生成原生可编辑幻灯片（所有数值直接从 JSON 读取，不手敲）。
+
+---
+
+## 3. 四人分工与互审安排（姓名待小组填入）
+
+代码实现与统一重算采用统一管线完成（避免四人写四套口径不一的代码）；四位组员的工作重心放在**交叉复核、结果解释把关、报告/幻灯片审校与各自小节讲解**上。默认按一场连贯的完整汇报设计（若课程现场给定具体汇报时长或场次，按各节可伸缩页调整，见 `slides/改图与导出说明.txt`）。
+
+| 角色（姓名待填） | 正讲 PPT 页码 | 负责审校与讲解的模块 | 报告对应 | 交叉互审对象 | 主要复核重点（可打勾核对） |
+| --- | --- | --- | --- | --- | --- |
+| 成员 1（姓名） | P1–P6 | 背景动机（Britten MT 对比、L4 p70 题面）、实验设计与底图互斥划分、统计与防泄漏协议、RQ1 编码基础 | §1–§4、§3.5 | 成员 3 | □ 核对四个主池互斥断言与 `meta.json` 哈希；□ 现场能解释 $S$ 与单图零激活比例的区别、CV² 与 Fano 的量纲区别 |
+| 成员 2（姓名） | P7–P11（备查 P25） | RQ2 信号检测论（ROC/AUC/$d'$、判据漂移、$\sigma^*$ 阈值表与全层配对比较）+ 扩展 E2 连续旋转调谐与 Fisher/CRB | §5、§9 | 成员 4 | □ 抽查 `sdt_results.json` 中 `unit_medfixed` 曲线与阈值同源、#247 半 A 选择记录；□ 能解释为什么 p66/p67 对应打乱正负号及 CRB 不约束多峰跳变 |
+| 成员 3（姓名） | P12–P17（备查 P26） | RQ3 群体解码与互信息 + 扩展 E3 噪声增强训练对照（主王牌故事）与 M10-A/B 稳健性 | §6、§10 | 成员 1 | □ 复核干净固定/重拟合探针的折划分与每图试次抽样说明；□ 确认增强模型训练未碰测试集选权重（`m10d_final.pt` 预指定第 160 轮） |
+| 成员 4（姓名） | P18–P24（备查 P27–P28） | RQ4 噪声相关（SC/NC、shuffle 符号随 $N$ 转换）+ 扩展 E1 相关强度扫描、内部掩码与激活噪声探针 + 局限与总结 | §7、§8、§11–§12 | 成员 2 | □ 对照 `noise_results.json` 验证 p66 Bad noise（$\Delta A>0$）/ p67 Good noise（$\Delta A<0$）表述方向；□ 核对 Preble 探针“阴性结果 + 强几何效应”措辞不夸大 |
+
+**建议试讲与互审流程**：先各自按上表交叉审阅对方负责的 JSON 与图表数字 → 合并做一次全流程试讲并掐表 → 每人准备 2 个本小节最可能被老师追问的问题（可直接参考 `报告.md` 对应章节的“边界与假设”段落作答）。
+
+---
+
+## 4. 基线复核（可选，仅用于核查早期体检记录）
+
+`体检报告与修改方案.md` 记录了本项目在早期基线提交 `f101d9b` 上的方法学核查与后续修改方案。为保证在 `src/` 已替换为最终管线后基线核查仍可原样运行：
+
+- 基线 `f101d9b` 的 7 个原始源码文件按 git blob 原样存放在 `audit/baseline_src/`，对应的 6 个参照 JSON 快照存放在 `audit/baseline_data_ref/`；
+- `audit/reproduce_audit.py` 的模块导入与参照 JSON 读取均指向上述快照目录，只读重算并覆盖写入 `audit/audit_results.json`；
+- 该脚本的大体积输入仍是基线格式的 `.npz`（`activations/clean.npz`、`activations/noisy.npz`、`activations/noisy_s001.npz`，以及可选的其他早期噪声档 `.npz`），本机若保留这些早期文件即可运行；最终正式分析**不使用**这些旧 `.npz`，而是读取服务器大盘上的新版 `.npy` bundle 目录。
+
+运行基线复核命令（需先具备上述基线 `.npz` 文件）：
+
+```bash
+PYTHONIOENCODING=utf-8 python audit/reproduce_audit.py
+```
+
+---
+
+## 5. 数据与产物不入库的边界
+
+以下文件/目录一律不进 Git（已在 `.gitignore` 配置）：
+- `data/`（CIFAR-10 原始批次与图片缓存）；
+- `activations/*/`（按数据集分目录存放的 `.npy` bundle，每个含若干 `.npy` 文件和 `manifest.json`；本项目从不写 zip 格式 `.npz`，读取也统一走内存映射）；
+- `checkpoints/`（含 `m10d_final.pt`、`m10d_last.pt`、`m10d_best_val.pt` 等训练权重）；
+- `logs/`、`tables/`（表格同时由 `build_report.py` 直接嵌入 `报告.md`，`tables/*.md` 只是方便单独查看的副本）、`.cache_runtime/`、`.tmp/`、`.mplconfig/`、`__pycache__/`。
+
+服务器上对应的大盘存储位置为 `/data0/lzx11/ann_rigorous/` 下的 `activations/`、`checkpoints/`、`data/` 与 `logs/`，本机 Git 工作区只保存轻量代码、模板、JSON、图和文档。

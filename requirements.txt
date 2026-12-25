@@ -1,0 +1,15 @@
+# Core analysis dependencies (versions tested on the GPU analysis server).
+# Server CUDA wheels were torch 2.8.0+cu128 and torchvision 0.23.0+cu128;
+# standard PyPI wheels for the same versions below work for reproduction.
+torch==2.8.0
+torchvision==0.23.0
+numpy==2.0.2
+scikit-learn==1.6.1
+scipy==1.13.1
+matplotlib==3.9.4
+
+# Slide deck generation (native editable PPTX)
+python-pptx==1.0.2
+
+# Optional on Windows only (not installed via pip on Linux servers):
+# pywin32  -- only needed if build_slides.py --export-pdf uses PowerPoint COM export on Windows

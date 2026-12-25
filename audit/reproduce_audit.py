@@ -2,7 +2,10 @@
 """
 Read-only reproduction script for the 2026-12-25 project audit (baseline commit f101d9b).
 
-Reads baseline files from activations/. Computes missing sigma passes in memory only
+Reads baseline code from audit/baseline_src/ and baseline reference JSONs from
+audit/baseline_data_ref/ (exact f101d9b snapshots). Reads baseline .npz activation
+files (clean.npz, noisy.npz, noisy_s001.npz and optional extra sigmas) from activations/.
+Computes missing sigma passes in memory only
 (never writes to activations/, meta.json, or figures/). Writes all audit measurements
 to audit/audit_results.json so every audited number is traceable and re-runnable.
 
@@ -29,7 +32,9 @@ from threadpoolctl import threadpool_limits
 from scipy import stats as scipy_stats
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "src"))
+AUDIT_DIR = Path(__file__).resolve().parent
+BASELINE_REF = AUDIT_DIR / "baseline_data_ref"
+sys.path.insert(0, str(AUDIT_DIR / "baseline_src"))
 
 from extract_activations import (  # noqa: E402
     CONV_LAYERS, MEAN, STD, Recorder, balanced_indices, build_model, run_pass,
@@ -311,10 +316,10 @@ def main():
     clean = np.load(act / "clean.npz")
     d1 = np.load(act / "noisy.npz")
     d001 = np.load(act / "noisy_s001.npz")
-    res_json = json.loads((act / "results.json").read_text())
-    sdt_json = json.loads((act / "sdt_results.json").read_text())
-    noise_json = json.loads((act / "noise_results.json").read_text())
-    cs_json = json.loads((act / "corr_sweep_results.json").read_text())
+    res_json = json.loads((BASELINE_REF / "results.json").read_text(encoding="utf-8"))
+    sdt_json = json.loads((BASELINE_REF / "sdt_results.json").read_text(encoding="utf-8"))
+    noise_json = json.loads((BASELINE_REF / "noise_results.json").read_text(encoding="utf-8"))
+    cs_json = json.loads((BASELINE_REF / "corr_sweep_results.json").read_text(encoding="utf-8"))
     y_clean = clean["labels"]
 
     # Self-test: sparse implementation matches repo mi_words to machine precision.
@@ -445,7 +450,7 @@ def main():
             }
         d["frac_units_with_frac_lt_099"] = float((frac_col < 0.99).mean())
         if name == "layer3":
-            ui = np.array(json.loads((act / "meta.json").read_text())["unit_idx"]["layer3"])[idx]
+            ui = np.array(json.loads((BASELINE_REF / "meta.json").read_text(encoding="utf-8"))["unit_idx"]["layer3"])[idx]
             hh, ww = (ui % 64) // 8, ui % 8
             dhw = np.maximum(np.abs(hh[a] - hh[b]), np.abs(ww[a] - ww[b])).astype(float)
             xs, ys = sc[a, b], nc_new[a, b]
@@ -854,7 +859,7 @@ def main():
     cap_noisy = run_capture(0.1, 20, np.unique(d1["image_idx"]))
     l3_full = align_arr(cap_noisy, "l3full")
 
-    ui = np.array(json.loads((act / "meta.json").read_text())["unit_idx"]["layer3"])
+    ui = np.array(json.loads((BASELINE_REF / "meta.json").read_text(encoding="utf-8"))["unit_idx"]["layer3"])
     gap_max_diff = float(np.abs(l3_full.mean(axis=(3, 4)) - align_trials(d1, "pool")).max())
     sample_max_diff = float(np.abs(l3_full.reshape(1000, 20, -1)[:, :, ui] - align_trials(d1, "layer3")).max())
 

@@ -1,213 +1,155 @@
-# L4 课程项目：用神经科学编解码方法分析人工神经网络
+# L4 Project：把 ResNet-20 看作神经群体——噪声下的编码、解码、信息与相关结构
 
-> Project Idea（课件 L4 末页原文）：*Apply some of the analyses you learned today to an artificial neural network,
-> and examine the encoding/decoding/information of its artificial neurons.*
+《系统和计算神经科学导论》课程 L4 Project（占总评 30%，课件 L1 p15；Project Presentation 见 L1 p10）。选题依据为课件 L4 p70 的 Project Idea：把 L4 学到的编码、解码与信息分析方法应用到人工神经网络的人工神经元上。
 
-**思路**：把预训练 CIFAR-10 ResNet-20 的隐藏单元当作"神经元"——激活 = 发放率；同一张图加高斯噪声重复呈现 =
-同一刺激的重复 trial；然后用课件 L4 的方法逐层检查这些人工神经元的编码/解码/信息性质。
+## 快速入口
 
-## 目录结构
+| 交付物 | 路径 | 说明 |
+| --- | --- | --- |
+| **正式学术报告** | [`报告.md`](报告.md) | 面向任课教师的完整报告（RQ1–RQ4 + 连续旋转 CRB、内部掩码/噪声协方差、噪声增强训练三组扩展）。由脚本自动生成，**请勿直接手改**（改了会被覆盖，`--verify` 也会报错） |
+| **汇报幻灯片（原生可编辑）** | `slides/L4_Project_汇报_原生可编辑.pptx` | 用 `python-pptx` 直接写入的原生形状/文本框/原生图表（双击图表即可“编辑数据”）/原生填色表格，无嵌套组合；每页讲稿与时间安排写在备注（Speaker Notes）中 |
+| **幻灯片 PDF（矢量文本）** | `slides/L4_Project_汇报.pdf` | 由 PowerPoint 从上述 PPTX 直接导出的矢量 PDF |
+| **按钮级改图与导出说明** | `slides/改图与导出说明.txt` | 中文逐步说明：在 PowerPoint 里如何改标题/配色/图表数据/文字框、如何导出 PDF 与图片，以及手动修改前为什么要先另存副本 |
+| **结果图库** | `figures/` | 21 张正式结果图（`fig01_*`–`fig20_*` 与 `figA1_*`），每张同时提供 `.png`（位图预览）、`.pdf`（嵌入 TrueType 字体的矢量图）、`.svg`（保留可编辑文字对象的 SVG）。早期基线图归档在 `figures/baseline_archive/` |
+| **结果数据 JSON** | `activations/*_results.json`、`activations/meta.json` | 所有表格与正文数字的唯一数据来源（小型 JSON，直接入库） |
+| 内部方法学核查与基线快照 | `体检报告与修改方案.md`、`audit/` | 早期版本体检记录（基线 `f101d9b` 复核）及基线源码/参照 JSON 快照；基线审计复核见下文“基线复核”一节 |
 
-```
-ann-neural-coding/
-├── src/
-│   ├── extract_activations.py   # 第一步：前向 hook 提取各层激活（clean + noisy trials）
-│   ├── analyze_basics.py        # Basics：调谐曲线 + 稀疏度 + Fano factor
-│   ├── analyze_sdt.py           # SDT：ROC / d′ / neurometric vs psychometric
-│   ├── analyze_info.py          # 互信息：单单元 + 群体（直接法 + Miller-Madow）
-│   ├── analyze_noise.py         # 噪声结构：SC/NC + shuffle 对照 + I vs N
-│   ├── analyze_decoding.py      # 群体解码：WTA / Center-of-Mass / MLE 模板匹配
-│   └── analyze_corr_sweep.py    # 噪声相关强度 c 扫描 vs 群体信息
-├── data/                        # CIFAR-10（torchvision 自动下载，gitignore）
-├── activations/                 # clean.npz / noisy*.npz / meta.json / *_results.json
-└── figures/                     # 产出图 fig1-fig15
-```
+---
 
-## 运行（纯 CPU）
+## 1. 一键复现管线
+
+### 1.1 环境与依赖安装
+
+- 核心分析环境（服务器实测版本）：Python 3.9.18、PyTorch 2.8.0+cu128、torchvision `0.23.0+cu128`、NumPy 2.0.2、scikit-learn 1.6.1、SciPy `1.13.1`、Matplotlib `3.9.4`。
+- 幻灯片生成额外需要 `python-pptx`（本机实测 `1.0.2`）；在 Windows 上若要从 PPTX 自动导出矢量 PDF，需要本机安装 Microsoft PowerPoint（脚本仅用 PowerPoint 做导出与逐页预览检查，不用于画图）。
+
+安装依赖：
 
 ```bash
-# 依赖：Python 3 + torch(cpu) + torchvision + numpy + matplotlib + scikit-learn（开发机：Python 3.13 / torch 2.14.1）
-python src/extract_activations.py    # ~30 秒（首次含 CIFAR-10 下载 170MB）
-python src/analyze_basics.py
-python src/analyze_sdt.py
-python src/analyze_info.py
-python src/analyze_noise.py
-python src/analyze_decoding.py
-python src/analyze_corr_sweep.py
+pip install -r requirements.txt
 ```
 
-默认参数：clean 200 张/类（2000 张），noisy 100 张/类 × 20 trials，输入噪声 σ=0.1（[0,1] 像素空间），
-每层随机抽 512 个 (channel, position) 单元 + 64 维 pooled 特征全保留。
+### 1.2 首次准备大文件（仅第一次需要联网下载一次）
 
-## 课件 → 项目的对应
+代码中激活提取与训练默认 `download=False`（训练与正式运行阶段**绝不联网**），模型权重也只从本地 torch hub 缓存离线加载（`source="local"`）。因此在新机器或干净目录上第一次运行前，先联网执行一次下面的准备脚本，把 **CIFAR-10 数据集** 和 **预训练 ResNet-20 权重与 hub 仓库缓存** 准备好：
 
-| 课件内容 | 项目实现 |
-|---|---|
-| Tuning curve ⟨r\|s⟩=f(s)（Basics） | Fig 1：逐单元类别调谐曲线 |
-| Fano factor / variance-vs-mean（O'Keefe 1997 MT 散点图） | Fig 3 + Fig 4（虚线 = Poisson） |
-| SDT / ROC / d′（Encoding，Britten 1992） | 下周：逐单元 d′ → neurometric vs 网络 psychometric |
-| WTA / MLE template matching 解码（Decoding） | 第 3 周：群体解码 vs 层深 |
-| Spike train information 直接法（HW: SpikeTrainInfo） | 第 3 周：ActivationInfo 逐层互信息 |
-| Signal/Noise correlation、shuffle 对照、I vs N | 第 4 周：dropout 与输入噪声两种变异性来源 |
+```bash
+python - <<'EOF'
+import torch, torchvision
 
-## 本周结果（σ=0.1，20 trials，n=1000 图）
+# CIFAR-10 保存到仓库根目录下的 data/
+torchvision.datasets.CIFAR10(root="data", train=True, download=True)
+torchvision.datasets.CIFAR10(root="data", train=False, download=True)
 
-| 层 | 稀疏度 S 中位数 | Fano factor 中位数 [IQR] |
-|---|---|---|
-| stem (relu) | 0.013 | 0.023 [0.01, 0.05] |
-| layer1 | 0.022 | 0.230 [0.14, 0.32] |
-| layer2 | 0.057 | 0.194 [0.15, 0.27] |
-| layer3 | **0.473** | 0.256 [0.18, 0.34] |
-| pooled | **0.492** | 0.062 [0.05, 0.08] |
+# 在线触发一次官方 torch.hub 下载，把权重和仓库代码存入默认 TORCH_HOME 缓存目录
+m = torch.hub.load("chenyaofo/pytorch-cifar-models", "cifar10_resnet20", pretrained=True)
+print("Prepared CIFAR-10 and ResNet-20 hub cache. Checkpoint SHA-256 ready for offline use.")
+EOF
+```
 
-模型在 2000 张干净子集上准确率 **92.4%**（与官方 ~92% 一致，验证流水线）。
+**服务器磁盘位置约定**：根分区 `/` 空间较小而 `/data0` 空间充足时，务必把仓库工作副本直接放在大盘上（例如服务器上的 `/data0/lzx11/ann_rigorous`），并设置缓存/临时目录环境变量到大盘；本机空间不足时也可把 `activations/`、`checkpoints/`、`data/` 三个目录软链接到移动硬盘或其他分区（Windows 管理员命令行 `mklink /D` 或普通权限目录联接 `mklink /J`，macOS/Linux 用 `ln -s`）。`.gitignore` 已排除 `data/`、`activations/*/`（`.npy` 目录包）、`checkpoints/`、`logs/`、`tables/`、缓存目录，**不会**误把大文件提交进 Git。
 
-**发现 1（调谐）**：稀疏度随深度单调上升（0.013 → 0.49）。浅层单元对多数类别都有响应
-（边缘/纹理类的宽带调谐），深层单元呈现尖锐的单类峰（Fig 1 中 layer3/pool 的例子 S≈0.7）——
-对应课件"调谐曲线"与 V1→IT 选择性增强的叙事。
+### 1.3 必须遵守的运行纪律（共享 GPU 服务器实测关键）
 
-**发现 2（变异性）**：所有层的人工神经元都是**强亚 Poisson**（FF ≈ 0.02–0.26，全部 < 1）。
-课件里"Real neurons < 1"，而 ANN 单元比生物神经元**可靠得多**——噪声经由输入端注入后，
-深层表征反而更稳定。这一对比本身就是报告里的一个好论点（人工码比生物码更"干净"，
-暗示生物变异性不是计算必需品，呼应 Preble et al. 2026 的方向）。
+1. **强制单线程 BLAS**：启动 Python 之前就在 shell 导出 `OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 NUMEXPR_NUM_THREADS=1 VECLIB_MAXIMUM_THREADS=1`（`src/run_all.py` 在子进程启动前也已统一设置这五个变量）。在部分共享服务器上，多线程 OpenBLAS 自旋会导致矩阵运算卡在内核态空转；同时代码中不使用 `threadpool_limits` 动态改线程数（避免线程栅栏死锁）。
+2. **一次只串行跑一套分析**：`run_all.py` 已按依赖顺序**严格串行**调用 10 个分析脚本，不要同时开多个进程池并行抢 CPU。交叉验证内部采用 `spawn` 进程池（每个 worker 是全新 Python 解释器，不继承父进程 BLAS 锁），特征数组以 `mmap_mode='r'` 共享页缓存读取。
+3. **大盘缓存环境变量**：在服务器上运行前请导出 `TMPDIR`、`MPLCONFIGDIR`、`XDG_CACHE_HOME`、`TORCH_HOME` 指向大盘路径（详见 `run_all.py` 顶部说明）。
 
-**注意**：ReLU 单元均值接近 0 时 FF 估计不稳（分析中已过滤活跃单元；`relu` 层 FF 极低主要
-因为该层激活值整体很小、且多数单元对多数输入恒为 0）。
+### 1.4 复现命令（在仓库根目录执行）
 
-## 第 2 周结果：SDT / neurometric vs psychometric（复刻 Britten 1992）
+```bash
+# 0) 单线程 BLAS 环境变量（也可直接依赖 run_all.py 内部设置，但命令行导出最稳妥）
+export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1
+export NUMEXPR_NUM_THREADS=1 VECLIB_MAXIMUM_THREADS=1
 
-数据：σ ∈ {0.01, 0.02, 0.03, 0.05, 0.1, 0.2, 0.3, 0.4}（每档 100 图/类 × 20 trials，图像子集与噪声种子跨档一致）。
-示例轴：**cat vs dog**；"最佳单元" = layer3 中偏好 cat/dog 的 108 个单元里 AUC@σ=0.02 最高者（unit #121，AUC=0.894）。
+# 完整端到端：提取全部激活 -> 从头训练噪声增强 ResNet-20（160 epoch，自动 --resume）-> 10 个分析 -> 表格 -> 报告
+python src/run_all.py
 
-| σ | 网络整体 acc | 网络 cat-vs-dog | 最佳单元 | 群体 layer3(512u) | 群体 pooled(64d) |
-|---|---|---|---|---|---|
-| 0.01 | 0.907 | 0.915 | 0.847 | 0.920 | 0.914 |
-| 0.02 | 0.870 | 0.900 | 0.813 | 0.908 | 0.900 |
-| 0.03 | 0.802 | 0.862 | 0.761 | 0.897 | 0.890 |
-| 0.05 | 0.587 | 0.754 | 0.642 | 0.844 | 0.827 |
-| 0.10 | 0.197 | 0.528 | 0.500 | 0.661 | 0.601 |
-| 0.20 | 0.120 | 0.499 | 0.500 | 0.586 | 0.577 |
+# 服务器上已有激活 bundle 与 checkpoints/m10d_final.pt 时（本项目标准快速重算模式，实测约 450.7 秒）：
+python src/run_all.py --skip-extract --skip-train
 
-关键图与结论：
+# 单独从 JSON 重建全部 24 张表与报告.md / README.md：
+python src/build_report.py
 
-- **Fig 5**（[fig5_roc_by_noise.png](figures/fig5_roc_by_noise.png)）：单元 #121 的 ROC 随 σ 逐步退化到对角线。
-  注意 σ≥0.3 时 ROC **低于对角线**——该单元在重噪声下发生"反调谐"（dog 响应反而更高），重噪声/
-  clamp 饱和伪影都有可能，值得在讨论里交代。
-- **Fig 6**（[fig6_neurometric_psychometric.png](figures/fig6_neurometric_psychometric.png)）：
-  - 单元 neurometric 阈值 σ*≈0.031，网络行为阈值 σ*≈0.05——**单单元在自己的偏好轴上比网络行为更鲁棒**，
-    与课件 "Single Neuron's Performance Matches Behaviour" 的方向一致（Britten 中 MT 神经元也与行为相当）。
-  - **群体重拟合线性读出（σ*≈0.07）在 σ≥0.03 后全面超过网络自带的固定 fc 读出**：
-    信息在 layer3 里存活得比固定解码器更久——"固定读出先脆、表征信息仍在"，呼应对抗鲁棒性文献。
-  - 网络整体 acc 从 92%@σ=0 崩到 20%@σ=0.1：用 SDT 把 CNN 的噪声脆弱性量化成了完整心理测量曲线。
-- **Fig 7**（[fig7_thresholds_scatter.png](figures/fig7_thresholds_scatter.png)）：489/512 个 layer3 单元
-  在各自 preferred-null 轴上测得阈值（仅 23 个太弱）。散点云整体位于对角线下方 → **多数单元阈值低于
-  网络在该轴上的行为阈值**。
+# 校验仓库里的报告.md 与 README.md 是否和当前 JSON / 模板逐字节一致（只读检查，不写文件）：
+python src/build_report.py --verify
 
-复现：`python src/extract_activations.py --tag sXXX --sigma <σ>`（0.01/0.02/0.03/0.05/0.2/0.3/0.4 已跑），
-`python src/analyze_sdt.py`。统计见 `activations/sdt_results.json`。
+# 重新生成原生可编辑 PPTX（在装有 python-pptx 的机器上运行；重跑会覆盖同名 PPTX，手改请先另存副本）：
+python src/build_slides.py
 
-## 第 3 周结果：互信息（直接法的"激活版"）
+# 在本机有 PowerPoint 时，自动导出矢量 PDF 并做页数/分组/文本溢出检查（可选）：
+python src/build_slides.py --export-pdf
+```
 
-实现：HW 的 SpikeTrainInfo 直接法迁移——把"时间上的 spike 词"换成"**激活词**"：单单元 = 激活按分位数
-离散成 4 档；群体 = 每单元按中位数二值化、拼成 m-bit 词。I = H(word) − ⟨H(word|class)⟩，Miller-Madow
-有限样本校正，label-shuffle 对照 ≈ 0 bits（估计器有效）。
+在服务器上实测的参考耗时（RTX 5090 前向/训练 + CPU 单线程 BLAS 分析）：
+- 噪声增强训练（160 epoch，`batch_size=128`）：549.0 秒；
+- 激活全量提取（干净 + 8 档高斯 + 3 档均匀 + 6 组掩码 + 4 档稳健性池 + 2 档旋转共 20 余组前向，T=20–30）：GPU 前向分钟级完成（掩码子集单独重提 6 组实测约 20 秒）；
+- 10 个正式分析脚本 + 表格导出串行合计：450.7 秒（其中 `analyze_decoding.py` 134.0 秒、`analyze_internal_noise.py` 65.2 秒、`analyze_info.py` 54.4 秒、`analyze_noise_aug.py` 55.5 秒）。
 
-- **Fig 8**（[fig8_perunit_mi.png](figures/fig8_perunit_mi.png)）：单单元类别信息沿层深暴涨——
-  中位数 relu/layer1/layer2 ≈ 0.03 bits，layer3 = 0.25，pool = 0.52；最佳单元 0.57–0.68 bits
-  （浅层 ≤0.19）。与第 1 周稀疏度结果互为印证。
-- **Fig 9**（[fig9_population_mi_by_layer.png](figures/fig9_population_mi_by_layer.png)）：
-  群体 I(类别;N 个单元) 随 N 增长，pool > layer3 > 其余；N=10 时 pool≈2.3 bits。
-  浅层单元在 N 增大后加速增长（分布式宽调谐码），深层单元单个就携带大量信息。
+---
 
-## 第 4 周结果：噪声结构对群体信息的限制
+## 2. 报告章节、代码、JSON 与图表对应表
 
-- **Fig 10**（[fig10_signal_vs_noise_corr.png](figures/fig10_signal_vs_noise_corr.png)，σ=0.1）：
-  SC–NC 关系随层深增强：layer2 无关联（r=0.05，输入噪声在单元间近似独立）→ layer3 r=0.49 →
-  pool r=0.80、mean|NC|=0.212。**调谐相似的单元共享噪声**，且在网络自己的读出特征里噪声相关
-  最强——与皮层中"信号相关预测噪声相关"的规律一致。
-- **Fig 11**（[fig11_information_vs_population.png](figures/fig11_information_vs_population.png)）：
-  I vs N，原始 trial vs trial-shuffle（逐单元、图内打乱，断开跨单元噪声相关、保留刺激条件化）：
-  - layer3：shuffle 仅带来 ~6% 提升（N=16：2.48→2.64 bits）——单元间噪声相关弱；
-  - **pool：shuffle 带来 ~33%–48% 提升（N=12：1.00→1.33；N=16：1.72→2.55 bits）——
-    网络读出特征的相关是信息限制性的（"bad noise"）**，复现了课件最后一张图（c>0 曲线饱和、
-    shuffle 解除饱和）与 Pan et al. 2024 的结论。
-  - σ=0.01 参考线远高于 σ=0.1：信息损失的主因仍是噪声本身（信号退化），相关是二阶因素。
-- **方法学警示**：N≥12 时 binary 词空间（2^16）相对样本数（2 万）已稀疏，Miller-Madow 校正
-  偏大、曲线上翘，N=16 的绝对值仅供参考；**N≤12 的原始 vs shuffle 差距是可靠结论**。
+| 报告章节 | 主题 | 分析脚本 | 读取的 JSON（`activations/` 下） | 图文件（`figures/` 下，均含 PNG/PDF/SVG） | 生成表格（`tables/` 下，自动生成） |
+| --- | --- | --- | --- | --- | --- |
+| 第 4 节（RQ1） | 类别调谐、类均值稀疏度 vs 单图零激活、CV² 与跨底图方差比 | `analyze_basics.py` | `basics_results.json` | `fig01`–`fig04` | `basics_sparseness_cv`、`basics_gap_cv` |
+| 第 5 节（RQ2） | SDT、ROC/AUC/$d'$、判据漂移、半 A/B 阈值 $\sigma^*$、全层配对类别阈值比 | `analyze_sdt.py` | `sdt_results.json` | `fig05`–`fig07` | `sdt_sigma_thresholds`、`sdt_pc_table`、`sdt_allunits_threshold`、`sdt_aucs` |
+| 第 6 节（RQ3 解码） | 干净固定 vs 噪声重拟合 LogReg、WTA/投票/泊松（±`-f`）/高斯 MLE | `analyze_decoding.py` | `decoding_results.json` | `fig08`–`fig10` | `dec_probe_key_sigma`、`dec_poisson_f_term`、`dec_templates` |
+| 第 6.4 节（RQ3 信息） | 零值独立成箱 MM 互信息、块置换零假设、小词空间 class/image 信息 | `analyze_info.py` | `info_results.json` | `fig11`–`fig12` | `info_perunit_table`、`info_smallword` |
+| 第 7 节（RQ4） | SC/NC、控制空间距离偏相关、trial-shuffle 去相关交叉验证 | `analyze_noise.py` | `noise_results.json` | `fig13`–`fig14` | `noise_nc_summary`、`noise_spatial_bins`、`noise_shuffle_cv` |
+| 第 8.1 节（E1） | 相关强度插值模拟 $\Sigma(\rho)$ 与真实/打乱锚点；高斯上界警示图 | `analyze_corr_sweep.py` | `corr_sweep_results.json` | `fig15`、`figA1` | `corr_sweep_table` |
+| 第 8.2–8.3 节（E1） | 逐元素/通道共享内部掩码；等迹激活噪声协方差注入探针（Preble 对照） | `analyze_internal_noise.py` | `internal_noise_results.json` | `fig16`–`fig17` | `internal_cv_nc`、`internal_shuffle_table`、`preble_probe_table` |
+| 第 9 节（E2） | 旋转角连续调谐、奇偶试次分半、高斯 MLE vs 圆 COM、Fisher 与 CRB 归因 | `analyze_continuous_stimulus.py` | `rotation_results.json` | `fig18` | `rotation_gate_table`、`rotation_table`、`rotation_diag_table` |
+| 第 10.1 节（E3） | 噪声增强训练 ResNet-20 对照、干净固定/重拟合表征探针 | `train_noise_aug.py` + `analyze_noise_aug.py` | `noise_aug_results.json` + `audit/m10d_train_log.jsonl` | `fig19` | `m10d_robustness`、`m10d_probes` |
+| 第 10.2 节（E3） | 独立新底图池（`rob`）与均匀分布像素噪声稳健性 | `analyze_robustness.py` | `robustness_results.json` | `fig20` | `robustness_table` |
 
-复现：`python src/analyze_info.py`、`python src/analyze_noise.py`。统计见
-`activations/info_results.json`、`activations/noise_results.json`。
+公共模块说明：
+- `src/config.py`：路径、层名、抽样种子、划分数量、噪声档位、正则化系数与配色（深青 `#1F6E6C`、柿色 `#B8563F`、冷灰）；
+- `src/data_utils.py`：离线权重加载、带掩码下游传播的前向 hook 记录器、跨 σ 配对噪声生成、按 ID/trial 快速对齐（`to_aligned`）、`.npy` 目录包原子写入与 `mmap` 读取、`trial_shuffle`；
+- `src/spawn_cv.py`：基于 `spawn` 的交叉验证执行器（支持 `logreg` 与 `gauss`，仅向子进程传 `.npy` 路径）；
+- `src/stats_utils.py`：MM 互信息（未截断）、零值分离分箱、配对区间、阈值训练与统一 `save_fig`（同步输出 PNG/PDF/SVG）、严格 JSON 序列化（非有限值显式转 `None`）；
+- `src/export_tables.py` + `src/build_report.py`：从 JSON 生成 24 张 Markdown 表，再填充 `report_src/报告_template.md` 和 `report_src/README_template.md` 生成 `报告.md` 与 `README.md`（`report_src/` 下的模板才是编辑入口）；
+- `src/build_slides.py`：从同一份 JSON 和 `figures/` 生成原生可编辑幻灯片（所有数值直接从 JSON 读取，不手敲）。
 
-## 第 5 周结果：群体解码（WTA / Center-of-Mass / MLE 模板匹配）
+---
 
-课件 Decoding 模块（p39-47）的迁移。模板 f_i(s) = clean pass 的类均值；三种读出作用于 noisy trials：
-WTA（取激活最大单元的偏好类）、Center-of-Mass（`ŝ ∝ Σ r_i·onehot(pref_i)`，p44）、
-MLE 模板匹配（`argmax_s Σ r_i log f_i(s)`，p45-46）。基准 = 网络自带 logits。
+## 3. 四人分工与互审安排（姓名待小组填入）
 
-| σ | 网络 logits | pool MLE | pool COM | layer3 MLE | layer3 COM |
-|---|---|---|---|---|---|
-| 0.01 | 0.907 | 0.902 | 0.873 | 0.899 | 0.881 |
-| 0.05 | 0.587 | 0.580 | 0.627 | 0.595 | 0.600 |
-| 0.10 | 0.197 | 0.199 | 0.259 | 0.222 | 0.233 |
+代码实现与统一重算采用统一管线完成（避免四人写四套口径不一的代码）；四位组员的工作重心放在**交叉复核、结果解释把关、报告/幻灯片审校与各自小节讲解**上。默认按一场连贯的完整汇报设计（若课程现场给定具体汇报时长或场次，按各节可伸缩页调整，见 `slides/改图与导出说明.txt`）。
 
-- **Fig 12–13**（[fig12](figures/fig12_decoding_accuracy_pool.png)、[fig13](figures/fig13_decoding_accuracy_layer3.png)）：
-  干净输入下群体 MLE（≈90%）几乎追平网络（90.7%），COM 略低（≈87–88%）；σ=0.1 网络崩到 19.7% 时，
-  群体读出仍保持约 20–26%——**再次印证"信息还在、固定 fc 读出先失效"**（与 Fig 6 一致）。
-  WTA 明显最差（单单元信息少）；σ≤0.02 时 MLE 最好，σ≥0.05 后 COM 在 pool 上反超 MLE（σ=0.1：25.9% vs 19.9%）。
-- **Fig 14**（[fig14](figures/fig14_decoding_by_layer.png)）：MLE 解码准确率按层对比（σ=0.01 vs 0.1）。
+| 角色（姓名待填） | 正讲 PPT 页码 | 负责审校与讲解的模块 | 报告对应 | 交叉互审对象 | 主要复核重点（可打勾核对） |
+| --- | --- | --- | --- | --- | --- |
+| 成员 1（姓名） | P1–P6 | 背景动机（Britten MT 对比、L4 p70 题面）、实验设计与底图互斥划分、统计与防泄漏协议、RQ1 编码基础 | §1–§4、§3.5 | 成员 3 | □ 核对四个主池互斥断言与 `meta.json` 哈希；□ 现场能解释 $S$ 与单图零激活比例的区别、CV² 与 Fano 的量纲区别 |
+| 成员 2（姓名） | P7–P11（备查 P25） | RQ2 信号检测论（ROC/AUC/$d'$、判据漂移、$\sigma^*$ 阈值表与全层配对比较）+ 扩展 E2 连续旋转调谐与 Fisher/CRB | §5、§9 | 成员 4 | □ 抽查 `sdt_results.json` 中 `unit_medfixed` 曲线与阈值同源、#247 半 A 选择记录；□ 能解释为什么 p66/p67 对应打乱正负号及 CRB 不约束多峰跳变 |
+| 成员 3（姓名） | P12–P17（备查 P26） | RQ3 群体解码与互信息 + 扩展 E3 噪声增强训练对照（主王牌故事）与 M10-A/B 稳健性 | §6、§10 | 成员 1 | □ 复核干净固定/重拟合探针的折划分与每图试次抽样说明；□ 确认增强模型训练未碰测试集选权重（`m10d_final.pt` 预指定第 160 轮） |
+| 成员 4（姓名） | P18–P24（备查 P27–P28） | RQ4 噪声相关（SC/NC、shuffle 符号随 $N$ 转换）+ 扩展 E1 相关强度扫描、内部掩码与激活噪声探针 + 局限与总结 | §7、§8、§11–§12 | 成员 2 | □ 对照 `noise_results.json` 验证 p66 Bad noise（$\Delta A>0$）/ p67 Good noise（$\Delta A<0$）表述方向；□ 核对 Preble 探针“阴性结果 + 强几何效应”措辞不夸大 |
 
-复现：`python src/analyze_decoding.py`。统计见 `activations/decode_results.json`。
+**建议试讲与互审流程**：先各自按上表交叉审阅对方负责的 JSON 与图表数字 → 合并做一次全流程试讲并掐表 → 每人准备 2 个本小节最可能被老师追问的问题（可直接参考 `报告.md` 对应章节的“边界与假设”段落作答）。
 
-## 第 6 周结果：噪声相关强度 c 扫描（复现课件 Fig 68 思路）
+---
 
-课件 p66-68 的 ANN 版。方法为**高斯矩匹配近似**：信号 = noisy σ=0.1 pass 的类均值协方差
-S_sig（与 real 曲线同基准）；噪声 = `diag(σ_i²) + c·S_sig`，即共享噪声**沿信号流形**（bad noise，
-p64-65）；`I(N,c) = ½ log det(S_sig+Cov_noise)/det(Cov_noise)`；real 曲线用经验 trial 协方差。
-（注：这是连续高斯近似，不受 log2(10) 上限约束，与 Fig 8/9/11 的离散 word bits 不同。）
+## 4. 基线复核（可选，仅用于核查早期体检记录）
 
-- **Fig 15**（[fig15](figures/fig15_info_vs_N_corr.png)）：信息 vs 群体规模 N，c ∈ {-0.005, 0, 0.01, 0.1, 0.3, 0.8} + real。
-  - layer3（N=512）：c=-0.005 时 11.15 bits → c=0.8 时 3.15 bits，曲线随 c 单调下降；
-    **real = 4.06 bits，落在 c ≈ 0.5–0.6**。
-  - pool（N=64）：c=0 时 7.24 → c=0.8 时 2.64；**real = 3.03，落在 c ≈ 0.7**。
-  - 结论：真实 ANN 的噪声相关相当于**沿信号流形的强 bad noise（c≈0.5–0.8）**，远超课本弱相关
-    模型（c≤0.1）。c=0.01 时信息几乎不受影响（layer3 N=512：10.72→10.08 bits，−6%）；c=0.1 时
-    中大型群体已下降 15–30%（layer3 N=512：10.72→7.43；pool N=64：7.24→5.55），仍明显好于真实曲线。
+`体检报告与修改方案.md` 记录了本项目在早期基线提交 `f101d9b` 上的方法学核查与后续修改方案。为保证在 `src/` 已替换为最终管线后基线核查仍可原样运行：
 
-复现：`python src/analyze_corr_sweep.py`。统计见 `activations/corr_sweep_results.json`。
+- 基线 `f101d9b` 的 7 个原始源码文件按 git blob 原样存放在 `audit/baseline_src/`，对应的 6 个参照 JSON 快照存放在 `audit/baseline_data_ref/`；
+- `audit/reproduce_audit.py` 的模块导入与参照 JSON 读取均指向上述快照目录，只读重算并覆盖写入 `audit/audit_results.json`；
+- 该脚本的大体积输入仍是基线格式的 `.npz`（`activations/clean.npz`、`activations/noisy.npz`、`activations/noisy_s001.npz`，以及可选的其他早期噪声档 `.npz`），本机若保留这些早期文件即可运行；最终正式分析**不使用**这些旧 `.npz`，而是读取服务器大盘上的新版 `.npy` bundle 目录。
 
-## 全项目图表总览（15 张，对应课件章节）
+运行基线复核命令（需先具备上述基线 `.npz` 文件）：
 
-| 图 | 内容 | 课件对应 |
-|---|---|---|
-| Fig 1 | 逐单元类别调谐曲线（浅层宽带 → 深层尖峰） | Tuning curve |
-| Fig 2 | 稀疏度随层深 0.013→0.49 | Tuning / V1→IT 选择性 |
-| Fig 3–4 | variance-vs-mean、Fano factor 0.02–0.26（强亚 Poisson） | Poisson/Fano（O'Keefe 1997 图） |
-| Fig 5 | 单单元 ROC 随输入噪声退化（重噪声下反调谐） | SDT/ROC（Britten 4B） |
-| Fig 6 | neurometric vs psychometric：单单元 σ*≈0.031 < 网络 ≈0.05；群体重拟合读出反超 fc | Britten 4C + "Single Neuron Matches Behaviour" |
-| Fig 7 | 489 个单元阈值 vs 网络阈值散点（云在对角线下方） | 阈值散点 |
-| Fig 8–9 | 逐单元/群体 MI 沿层深 | Spike train information（Reinagel & Reid） |
-| Fig 10 | SC–NC 关系随层深增强 | Signal vs Noise Correlation |
-| Fig 11 | 噪声相关限制群体信息（shuffle 解除） | Noise Structure Affects Neural Coding + I vs N |
-| Fig 12–13 | 群体解码准确率随噪声（WTA/COM/MLE vs 网络） | Decoding（WTA/MLE，p39-47） |
-| Fig 14 | MLE 解码准确率按层 | Decoding |
-| Fig 15 | 噪声相关强度 c 扫描 vs 群体信息（real 落在 c≈0.5–0.8） | Noise Structure + I vs N（p66-68） |
+```bash
+PYTHONIOENCODING=utf-8 python audit/reproduce_audit.py
+```
 
-## 剩余可选项（报告加分项，非必需）
+---
 
-1. 编码模型（encoding 半边，p33-36）：反向相关估线性感受野 + GLM，需重提前向取图像 patch。
-2. Fisher 信息 + Cramér-Rao 下界（p48-49）。
-3. 生物对照：Stringer 2019 公开数据做维度/相关结构对比图。
-4. MC dropout 作为第二种变异性来源与输入噪声对比（引 Pan 2024）。
+## 5. 数据与产物不入库的边界
 
-## 需要在报告里引用的先例
+以下文件/目录一律不进 Git（已在 `.gitignore` 配置）：
+- `data/`（CIFAR-10 原始批次与图片缓存）；
+- `activations/*/`（按数据集分目录存放的 `.npy` bundle，每个含若干 `.npy` 文件和 `manifest.json`；本项目从不写 zip 格式 `.npz`，读取也统一走内存映射）；
+- `checkpoints/`（含 `m10d_final.pt`、`m10d_last.pt`、`m10d_best_val.pt` 等训练权重）；
+- `logs/`、`tables/`（表格同时由 `build_report.py` 直接嵌入 `报告.md`，`tables/*.md` 只是方便单独查看的副本）、`.cache_runtime/`、`.tmp/`、`.mplconfig/`、`__pycache__/`。
 
-- Pan, Coen-Cagli & Schwartz, *Neural Computation* 2024（dropout 变异性 + CIFAR-10；本文用输入噪声
-  并扩展到全套 L4 工具箱）
-- Alain & Bengio 2016（线性 probe，解码基线）
-- Shwartz-Ziv & Tishby 2017 / Saxe et al. 2018（逐层 MI 的先例与争议）
-- Stringer et al., *Nature* 2019（生物对照讨论素材，可选）
-
-## 项目修订工作文档（内部）
-
-- [体检报告与修改方案.md](体检报告与修改方案.md)：基于基线提交 `f101d9b` 的独立复核结论、证据数据与汇报前彻底修改计划。
-- [audit/reproduce_audit.py](audit/reproduce_audit.py)：只读复现体检中全部复核数字的脚本，输出写入 `audit/audit_results.json`，不改动 `activations/` 与 `figures/`。
+服务器上对应的大盘存储位置为 `/data0/lzx11/ann_rigorous/` 下的 `activations/`、`checkpoints/`、`data/` 与 `logs/`，本机 Git 工作区只保存轻量代码、模板、JSON、图和文档。

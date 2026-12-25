@@ -10,3 +10,10 @@ __pycache__/
 # os
 .DS_Store
 Thumbs.db
+activations/*/
+checkpoints/
+logs/
+tables/
+.mplconfig/
+.tmp/
+.cache_runtime/

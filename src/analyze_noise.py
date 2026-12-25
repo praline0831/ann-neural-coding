@@ -1,191 +1,268 @@
 # -*- coding: utf-8 -*-
-"""
-L4 project, step 5 (week 4): noise structure and its effect on population information —
-the ANN analogue of the deck's Noise section (signal vs noise correlation,
-"noise structure affects neural coding", information vs population size).
-
-  Fig 10: signal correlation (tuning similarity) vs noise correlation
-          (trial-to-trial co-fluctuation on the same image), per layer
-  Fig 11: I(class; population) vs N — original trials vs trial-shuffled
-          (decorrelated within each image, per unit), sigma=0.1; sigma=0.01 as reference
-
-Trial shuffle: within each image, permute the 20 trial samples independently per unit —
-breaks cross-unit noise correlations while preserving each unit's stimulus conditioning
-(the deck's / Pan et al. 2024 shuffle control).
-"""
+"""RQ4 Noise correlations and trial-shuffle main test on cross-validated decoding accuracy."""
 import json
-from pathlib import Path
+import multiprocessing as mp
+from concurrent.futures import ProcessPoolExecutor
 
-import matplotlib
-matplotlib.use("Agg")
-import matplotlib.pyplot as plt
 import numpy as np
+from sklearn.linear_model import LogisticRegression
+from sklearn.model_selection import GroupKFold
+from sklearn.preprocessing import StandardScaler
 
-from analyze_basics import align_trials
-from analyze_info import entropy_mm, mi_words
+from config import ACT_DIR, MIN_MEAN_ACTIVE
+from data_utils import aligned_labels, load_dataset, load_meta, to_aligned, trial_shuffle
+from spawn_cv import run_spawn_cv_jobs
+from stats_utils import (
+    noise_corr_pairwise,
+    paired_t_ci,
+    safe_corr,
+    save_fig,
+    setup_matplotlib,
+    signal_corr_matrix,
+    save_json,
+)
 
-CLASSES = ["airplane", "automobile", "bird", "cat", "deer",
-           "dog", "frog", "horse", "ship", "truck"]
-MIN_MEAN = 1e-4
-MIN_TRIAL_STD = 1e-5
-N_DRAWS = 20
-N_GRID = [1, 2, 4, 8, 12, 16]
-SCATTER_PAIRS = 15000
+SCATTER_PAIRS = 20000
+N_DRAWS_SHUF = 6
+R_SHUF_REPS = 2
+N_GRID_L3 = [4, 8, 16, 32, 64]
+N_GRID_POOL = [4, 8, 16, 32, 64]
+CV_FOLDS_SHUF = 3
 
-
-def noise_corr_matrix(arr):
-    """Average per-image trial-to-trial correlation across units (arr: n_img x trials x units)."""
-    n_img, T, U = arr.shape
-    acc = np.zeros((U, U))
-    cnt = np.zeros(U)
-    for i in range(n_img):
-        X = arr[i] - arr[i].mean(axis=0, keepdims=True)
-        sd = X.std(axis=0, ddof=1)
-        ok = sd > 1e-8
-        cnt += ok
-        Z = np.zeros_like(X)
-        Z[:, ok] = X[:, ok] / sd[ok]
-        acc += (Z.T @ Z) / (T - 1)
-    return acc / n_img, cnt / n_img
-
-
-def signal_corr_matrix(T):
-    """Correlation of class-tuning curves between units (T: units x classes)."""
-    sd = T.std(axis=1)
-    ok = sd > 1e-8
-    Z = np.zeros_like(T)
-    Z[ok] = (T[ok] - T[ok].mean(axis=1, keepdims=True)) / sd[ok, None]
-    return Z @ Z.T / T.shape[1], ok
-
-
-def sample_pairs(mat_ok_idx, n_pairs, rng):
-    iu = np.triu_indices(len(mat_ok_idx), k=1)
-    a = mat_ok_idx[iu[0]]
-    b = mat_ok_idx[iu[1]]
-    pick = rng.choice(len(a), size=min(n_pairs, len(a)), replace=False)
-    return a[pick], b[pick]
+def spatial_xy_coords(meta, layer_key):
+    """Return (h, w) coordinates for each sampled unit of a conv layer."""
+    shape = meta["shapes"][layer_key]  # [C, H, W]
+    C, H, W = shape
+    uidx = np.asarray(meta["unit_idx"][layer_key], dtype=np.int64)
+    c_idx = uidx // (H * W)
+    rem = uidx % (H * W)
+    h_idx = rem // W
+    w_idx = rem % W
+    return c_idx, h_idx, w_idx, H, W
 
 
 def main():
-    root = Path(__file__).resolve().parents[1]
-    rng = np.random.default_rng(11)
-    res = {"fig10": {}, "fig11": {}}
+    meta = load_meta()
+    clean, _ = load_dataset(meta, "clean")
+    yc = aligned_labels(clean)
+    d1, info1 = load_dataset(meta, "pix_s010")
+    d001, info001 = load_dataset(meta, "pix_s001")
+    T1 = int(info1["trials"])
+    yimg1 = aligned_labels(d1)
+    n_img = len(yimg1)
+    y_rep = np.repeat(yimg1, T1)
+    rng = np.random.default_rng(20261227)
 
-    d1 = np.load(root / "activations" / "noisy.npz")        # sigma = 0.1
-    d0 = np.load(root / "activations" / "noisy_s001.npz")   # sigma = 0.01
-    clean = np.load(root / "activations" / "clean.npz")
-    yc = clean["labels"]
-
-    def per_image_labels(d):
-        tr, img, lab = d["trial_idx"], d["image_idx"], d["labels"]
-        i0 = np.flatnonzero(tr == 0)
-        return lab[i0][np.argsort(img[i0], kind="stable")]
-
-    def image_ids(d):
-        return np.sort(np.unique(d["image_idx"]))
-
-    # ---------------- Fig 10: signal vs noise correlation ----------------
-    layers10 = ["layer2", "layer3", "pool"]
-    fig, axes = plt.subplots(1, len(layers10), figsize=(4.2 * len(layers10), 4.2))
-    for k, (ax, name) in enumerate(zip(axes, layers10)):
-        arr = align_trials(d1, name)
-        keep = (arr.mean(axis=(0, 1)) > MIN_MEAN) & \
-               (np.median(arr.std(axis=1), axis=0) > MIN_TRIAL_STD)
+    # ---------------- 1. SC vs NC and spatial structure ----------------
+    layers_sc = ["layer2", "layer3", "pool"]
+    nc_json = {}
+    plot_data = {}
+    for layer in layers_sc:
+        arr = to_aligned(d1, layer)[0]  # (n_img, T, U)
+        keep = (arr.mean(axis=(0, 1)) > MIN_MEAN_ACTIVE) & (np.median(arr.std(axis=1), axis=0) > 1e-5)
         idx = np.flatnonzero(keep)
-        nc, frac = noise_corr_matrix(arr[:, :, idx])
-        T = np.stack([clean[name][yc == c].mean(0) for c in range(10)], axis=1)[idx]
-        sc, sc_ok = signal_corr_matrix(T)
-        ok2 = (frac > 0.5) & sc_ok
-        good_idx = idx[ok2]
-        nc_m = nc[np.ix_(ok2, ok2)]
-        sc_m = sc[np.ix_(ok2, ok2)]
-        a, b = sample_pairs(good_idx, SCATTER_PAIRS, rng)
-        ia = np.searchsorted(good_idx, a)
-        ib = np.searchsorted(good_idx, b)
-        xs, ys = sc_m[ia, ib], nc_m[ia, ib]
-        r = float(np.corrcoef(xs, ys)[0, 1])
-        res["fig10"][name] = {"n_units": int(len(good_idx)),
-                              "mean_abs_nc": float(np.mean(np.abs(ys))),
-                              "median_nc": float(np.median(ys)),
-                              "corr_sc_nc": r}
-        ax.scatter(xs, ys, s=4, alpha=0.25, color="steelblue", lw=0)
-        ax.axhline(0, color="k", lw=0.8, ls=":")
-        ax.set_title(f"{name}  (r(SC,NC)={r:.2f},  mean|NC|={np.mean(np.abs(ys)):.3f})", fontsize=10)
-        ax.set_xlabel("signal correlation (tuning similarity)")
-        if k == 0:
-            ax.set_ylabel("noise correlation (same-image trials)")
-        ax.grid(alpha=0.3)
-        print(f"[fig10] {name}: n={len(good_idx)}  median NC={np.median(ys):+.3f}  "
-              f"corr(SC,NC)={r:+.2f}")
-    fig.suptitle("Fig 10. Signal vs noise correlation of artificial neuron pairs (σ=0.1)", y=1.0)
+        sub = arr[:, :, idx]
+        nc_m, frac_m = noise_corr_pairwise(sub)
+        T_tun = np.stack([to_aligned(clean, layer)[0][yc == c][:, 0, :][:, idx].mean(axis=0) for c in range(10)], axis=1)
+        sc_m, _ = signal_corr_matrix(T_tun)
+        iu = np.triu_indices(len(idx), k=1)
+        okp = frac_m[iu] > 0.5
+        a, b = iu[0][okp], iu[1][okp]
+        pick = rng.choice(len(a), size=min(SCATTER_PAIRS, len(a)), replace=False)
+        xs, ys = sc_m[a[pick], b[pick]], nc_m[a[pick], b[pick]]
+        entry = {
+            "n_active_units_kept": int(len(idx)),
+            "n_pairs_all_valid": int(len(a)),
+            "mean_abs_nc_all_valid": float(np.mean(np.abs(nc_m[a, b]))),
+            "median_nc_all_valid": float(np.median(nc_m[a, b])),
+            "corr_sc_nc_all_valid": float(np.corrcoef(sc_m[a, b], nc_m[a, b])[0, 1]),
+            "scatter_n_pairs": int(len(pick)),
+        }
+        plot_data[layer] = (xs, ys, entry)
+        if layer in ("layer2", "layer3"):
+            c_idx, h_idx, w_idx, Hmap, Wmap = spatial_xy_coords(meta, layer)
+            c_sub, h_sub, w_sub = c_idx[idx], h_idx[idx], w_idx[idx]
+            # map a,b indices in idx-array positions to (h,w) coords directly via a,b (indices into filtered arrays!)
+            dh = np.abs(h_sub[a] - h_sub[b])
+            dw = np.abs(w_sub[a] - w_sub[b])
+            dhw = np.maximum(dh, dw).astype(float)
+            xs_all, ys_all = sc_m[a, b], nc_m[a, b]
+            bins = []
+            for lo, hi, lab in [(0, 0, "d=0 (same pos)"), (1, 1, "d=1"), (2, 3, "d=2-3"), (4, 100, "d>=4")]:
+                m = (dhw >= lo) & (dhw <= hi)
+                bins.append({
+                    "bin": lab, "n_pairs": int(m.sum()),
+                    "mean_sc": float(xs_all[m].mean()) if m.sum() else None,
+                    "mean_abs_nc": float(np.abs(ys_all[m]).mean()) if m.sum() else None,
+                    "corr_sc_nc_within_bin": safe_corr(xs_all[m], ys_all[m]) if m.sum() > 10 else None,
+                })
+            # partial correlation controlling for dhw
+            A_mat = np.column_stack([np.ones_like(dhw), dhw])
+            rx = xs_all - A_mat @ np.linalg.lstsq(A_mat, xs_all, rcond=None)[0]
+            ry = ys_all - A_mat @ np.linalg.lstsq(A_mat, ys_all, rcond=None)[0]
+            entry["spatial_bins"] = bins
+            entry["partial_corr_sc_nc_given_dhw"] = float(np.corrcoef(rx, ry)[0, 1])
+            entry["map_size_hw"] = [int(Hmap), int(Wmap)]
+        nc_json[layer] = entry
+
+    # ---------------- 2. Trial-shuffle effect on CV 10-class decoding (shared spawn engine) ----------------
+    cond_arrays = {}
+    tasks = []
+    layout_info = {}
+    for layer, grid in [("layer3", N_GRID_L3), ("pool", N_GRID_POOL)]:
+        arr1 = to_aligned(d1, layer)[0]
+        arr001 = to_aligned(d001, layer)[0]
+        X1 = arr1.reshape(-1, arr1.shape[2])
+        X001 = arr001.reshape(-1, arr1.shape[2])
+        active = np.flatnonzero(X1.mean(axis=0) > MIN_MEAN_ACTIVE)
+        sh_arrays = [trial_shuffle(arr1, seed=91000 + 100 * r + (0 if layer == 'layer3' else 1)).reshape(-1, arr1.shape[2]) for r in range(R_SHUF_REPS)]
+        ck_orig = 'orig__' + layer
+        ck_shuf = 'shuf__' + layer
+        ck_ref = 'ref__' + layer
+        cond_arrays[ck_orig] = [X1]
+        cond_arrays[ck_shuf] = sh_arrays
+        cond_arrays[ck_ref] = [X001]
+        n_ref_draws = N_DRAWS_SHUF
+        layout_info[layer] = (grid, n_ref_draws, ck_orig, ck_shuf, ck_ref)
+        for N in grid:
+            for draw_i in range(N_DRAWS_SHUF):
+                u = rng.choice(active, size=N, replace=False)
+                tasks.append((('pair', layer), ck_orig, N, draw_i, u))
+                tasks.append((('pair', layer), ck_shuf, N, draw_i, u))
+            for draw_i in range(n_ref_draws):
+                u = rng.choice(active, size=N, replace=False)
+                tasks.append((('ref', layer), ck_ref, N, draw_i, u))
+
+    # job_id is tuple -> convert to string for spawn engine key, keep mapping
+    flat_tasks = []
+    for jid_t, ck, N, d_i, u in tasks:
+        jid_s = '%s__%s' % (jid_t[0], jid_t[1])
+        flat_tasks.append((jid_s, ck, N, d_i, u))
+    collected, n_nonconv_total = run_spawn_cv_jobs(
+        cond_arrays, y_rep, n_img, T1, flat_tasks, method='logreg', C=0.5, n_splits=CV_FOLDS_SHUF,
+        max_workers=6, cache_dir=ACT_DIR / '_work', cache_tag='noise_shuffle')
+
+    shuf_res = {}
+    for layer in ['layer3', 'pool']:
+        grid, n_ref_draws, ck_orig, ck_shuf, ck_ref = layout_info[layer]
+        jid_pair = 'pair__' + layer
+        jid_ref = 'ref__' + layer
+        L = {'N': grid, 'orig_mean': [], 'orig_ci95': [], 'shuf_mean': [], 'shuf_ci95': [],
+             'delta_shuf_minus_orig': [], 'delta_ci95': [], 's001_ref_mean': []}
+        for N in grid:
+            im_o = np.array([collected[(jid_pair, ck_orig, N, d)] for d in range(N_DRAWS_SHUF)])
+            im_s = np.array([collected[(jid_pair, ck_shuf, N, d)] for d in range(N_DRAWS_SHUF)])
+            im_ref = np.array([collected[(jid_ref, ck_ref, N, d)] for d in range(n_ref_draws)])
+            mo = im_o.mean(axis=0)
+            ms = im_s.mean(axis=0)
+            m_dm, lo_dm, hi_dm = paired_t_ci(ms - mo)
+            m_o, lo_o, hi_o = paired_t_ci(mo)
+            m_s, lo_s, hi_s = paired_t_ci(ms)
+            L['orig_mean'].append(m_o); L['orig_ci95'].append([lo_o, hi_o])
+            L['shuf_mean'].append(m_s); L['shuf_ci95'].append([lo_s, hi_s])
+            L['delta_shuf_minus_orig'].append(m_dm); L['delta_ci95'].append([lo_dm, hi_dm])
+            L['s001_ref_mean'].append(float(im_ref.mean()))
+        shuf_res[layer] = L
+
+    res = {
+        "sc_nc": nc_json,
+        "shuffle_cv": {
+            "metric": "10-class single-trial cross-validated LogReg accuracy (C=1.0, StandardScaler fit within training fold, fixed fold partitions shared across original and all shuffles)",
+            "shuffle_definition": "Within each base image, permute trial indices independently per unit (preserves each unit's exact conditional distribution given that image, breaks cross-unit co-fluctuation)",
+            "training_protocol": "Decoders are trained and tested on corresponding distributions: original data trained/tested on original; shuffled data trained/tested on trial-shuffled data (averaged over %d independent shuffle replicates)" % R_SHUF_REPS,
+            "cv_folds": CV_FOLDS_SHUF, "n_unit_draws": N_DRAWS_SHUF, "n_shuffle_replicates": R_SHUF_REPS,
+            "ci_method": "Paired t-interval over %d base images of per-image accuracy difference (shuffled minus original), after averaging draws and shuffle replicates" % n_img,
+            "n_nonconverged_folds_total": int(n_nonconv_total),
+            "layers": shuf_res,
+        },
+    }
+    save_json(ACT_DIR / "noise_results.json", res)
+
+    # ---------------- Figures ----------------
+    plt = setup_matplotlib()
+    from config import COLORS
+    import matplotlib.gridspec as gridspec
+
+    fig = plt.figure(figsize=(14.5, 9.2))
+    gs = gridspec.GridSpec(2, 6, figure=fig, height_ratios=[1.15, 1.0])
+    for i, layer in enumerate(layers_sc):
+        ax = fig.add_subplot(gs[0, 2 * i:2 * (i + 1)])
+        xs, ys, e = plot_data[layer]
+        ax.scatter(xs, ys, s=5, alpha=0.20, color="#4A5A6A", edgecolor="none", rasterized=True)
+        ax.axhline(0.0, color="black", lw=0.8, ls=":")
+        ax.axvline(0.0, color="#dddddd", lw=0.6)
+        ax.set_xlabel("Signal correlation (clean class-tuning similarity)")
+        if i == 0:
+            ax.set_ylabel("Noise correlation (pairwise-valid same-image)")
+        ax.set_title("%s. %s (SC vs NC)\ncorr=%.3f, mean abs(NC)=%.3f" % ("ABC"[i], layer, e["corr_sc_nc_all_valid"], e["mean_abs_nc_all_valid"]), fontsize=10)
+
+    # Bottom left: mean|NC| by spatial distance for layer2 and layer3
+    ax_bl = fig.add_subplot(gs[1, 0:3])
+    bin_labs = ["d=0 (same pos)", "d=1", "d=2-3", "d>=4"]
+    xpos = np.arange(len(bin_labs))
+    w = 0.36
+    for offset, layer, col in [(-w / 2, "layer2", COLORS["blue"]), (w / 2, "layer3", COLORS["green"])]:
+        vals = [b["mean_abs_nc"] for b in nc_json[layer]["spatial_bins"]]
+        ax_bl.bar(xpos + offset, vals, width=w, color=col, label="%s (map %dx%d)" % (layer, nc_json[layer]["map_size_hw"][0], nc_json[layer]["map_size_hw"][1]), alpha=0.85)
+        for x, v in zip(xpos + offset, vals):
+            ax_bl.text(x, v + 0.004, "%.3f" % v, ha="center", va="bottom", fontsize=8)
+    ax_bl.set_xticks(xpos, ["d=0\n(same pos)", "d=1", "d=2–3", "d≥4\n(far apart)"], fontsize=9)
+    ax_bl.set_ylabel("Mean absolute noise correlation")
+    ax_bl.set_title("D. Noise correlation decays with receptive-field spatial separation", fontsize=10)
+    ax_bl.legend(fontsize=8.5)
+
+    # Bottom right: within-bin corr(SC, NC)
+    ax_br = fig.add_subplot(gs[1, 3:6])
+    for offset, layer, col in [(-w / 2, "layer2", COLORS["blue"]), (w / 2, "layer3", COLORS["green"])]:
+        vals = [b["corr_sc_nc_within_bin"] if b["corr_sc_nc_within_bin"] is not None else 0.0 for b in nc_json[layer]["spatial_bins"]]
+        ax_br.bar(xpos + offset, vals, width=w, color=col, label=layer, alpha=0.85)
+        for x, v in zip(xpos + offset, vals):
+            ax_br.text(x, v + 0.02, "%.2f" % v, ha="center", va="bottom", fontsize=8)
+    ax_br.set_xticks(xpos, ["d=0\n(same pos)", "d=1", "d=2–3", "d≥4\n(far apart)"], fontsize=9)
+    ax_br.set_ylabel("Within-bin corr(SC, NC)")
+    ax_br.set_ylim(0, 1.0)
+    ax_br.set_title("E. Within fixed distance bins, tuning similarity still predicts NC", fontsize=10)
+    ax_br.legend(fontsize=8.5)
+    fig.suptitle("Fig 13. Signal vs noise correlation and receptive-field spatial structure (σ=0.1)", y=1.0)
     fig.tight_layout()
-    fig.savefig(root / "figures" / "fig10_signal_vs_noise_corr.png", dpi=150, bbox_inches="tight")
+    save_fig(fig, "fig13_sc_nc_spatial.png")
     plt.close(fig)
 
-    # ---------------- Fig 11: I vs N, original vs shuffled ----------------
-    labels_rep = {}
-    arrs = {}
-    for d, tag in [(d1, "s01"), (d0, "s001")]:
-        yimg = per_image_labels(d)
-        labels_rep[tag] = np.repeat(yimg, int(d["trial_idx"].max()) + 1)
-        arrs[tag] = {name: align_trials(d, name) for name in ["layer3", "pool"]}
+    fig14, axes14 = plt.subplots(2, 2, figsize=(12.5, 8.8), sharex="col")
+    for col_i, layer in enumerate(["layer3", "pool"]):
+        col_main = COLORS["teal"]
+        L = shuf_res[layer]
+        Ns = L["N"]
+        ax_top = axes14[0, col_i]
+        ax_top.plot(Ns, L["orig_mean"], "o-", color=col_main, lw=2.2, label="Original trials (σ=0.1)")
+        ax_top.fill_between(Ns, [c[0] for c in L["orig_ci95"]], [c[1] for c in L["orig_ci95"]], color=col_main, alpha=0.15)
+        ax_top.plot(Ns, L["shuf_mean"], "s--", color=COLORS["vermillion"], lw=2, label="Trial-shuffled (avg of %d shuffles)" % R_SHUF_REPS)
+        ax_top.fill_between(Ns, [c[0] for c in L["shuf_ci95"]], [c[1] for c in L["shuf_ci95"]], color=COLORS["vermillion"], alpha=0.12)
+        ax_top.plot(Ns, L["s001_ref_mean"], ":", color="gray", lw=1.8, marker="^", label="Original at σ=0.01 (low-noise ref)")
+        ax_top.set_ylabel("10-class single-trial CV accuracy")
+        ax_top.set_title("%s. %s: cross-validated decoding accuracy" % ("AB"[col_i], layer))
+        ax_top.legend(fontsize=8.5, loc="lower right")
+        ax_top.set_ylim(0, 1.0)
 
-    fig, axes = plt.subplots(1, 2, figsize=(11.5, 4.6))
-    for ax, name in zip(axes, ["layer3", "pool"]):
-        X = arrs["s01"][name].reshape(-1, arrs["s01"][name].shape[2])
-        active = np.flatnonzero(X.mean(0) > MIN_MEAN)
-        medians = np.median(X, axis=0)
+        ax_bot = axes14[1, col_i]
+        ax_bot.axhline(0.0, color="black", ls="--", lw=1.1)
+        ax_bot.plot(Ns, L["delta_shuf_minus_orig"], "o-", color=COLORS["vermillion"], lw=2.2, label="Δ accuracy (shuffled − original)")
+        ax_bot.fill_between(Ns, [c[0] for c in L["delta_ci95"]], [c[1] for c in L["delta_ci95"]], color=COLORS["vermillion"], alpha=0.18, label="Paired 95% CI over base images")
+        ax_bot.set_xlabel("Population size N (active units)")
+        ax_bot.set_ylabel("Accuracy difference")
+        ax_bot.set_title("%s. %s: paired effect of removing noise correlation" % ("CD"[col_i], layer))
+        ax_bot.set_xticks(Ns)
+        ax_bot.legend(fontsize=8.5, loc="upper left")
+    fig14.suptitle("Fig 14. Effect of trial-to-trial noise correlations on 10-class decodability", y=1.0)
+    fig14.tight_layout()
+    save_fig(fig14, "fig14_shuffle_cv_decoding.png")
+    plt.close(fig14)
 
-        # shuffled version: permute trials independently per (image, unit)
-        arr_sh = np.take_along_axis(
-            arrs["s01"][name],
-            np.argsort(rng.random(arrs["s01"][name].shape), axis=1),
-            axis=1)
-        X_sh = arr_sh.reshape(-1, arr_sh.shape[2])
-
-        X0 = arrs["s001"][name].reshape(-1, arrs["s001"][name].shape[2])
-
-        for label, XX, ls, col, lw in [
-                ("original σ=0.1", X, "-", "seagreen", 2.0),
-                ("trial-shuffled σ=0.1", X_sh, "--", "firebrick", 2.0),
-                ("original σ=0.01 (reference)", X0, "-", "gray", 1.2)]:
-            mus, sds = [], []
-            for N in N_GRID:
-                mis = []
-                for _ in range(N_DRAWS):
-                    units = rng.choice(active, size=N, replace=False)
-                    ids = (XX[:, units] > medians[units]).astype(np.int64) @ \
-                          (1 << np.arange(N, dtype=np.int64))
-                    mis.append(mi_words(ids, labels_rep["s01" if "σ=0.1" in label else "s001"],
-                                        10, 2 ** N))
-                mus.append(float(np.mean(mis)))
-                sds.append(float(np.std(mis)))
-            key = {"original σ=0.1": "orig_s01", "trial-shuffled σ=0.1": "shuf_s01",
-                   "original σ=0.01 (reference)": "orig_s001"}[label]
-            res["fig11"].setdefault(name, {})[key] = {"N": N_GRID, "mi_mean": mus, "mi_std": sds}
-            ax.plot(N_GRID, mus, ls, marker="o", color=col, lw=lw, label=label)
-            if "reference" not in label:
-                ax.fill_between(N_GRID, np.array(mus) - np.array(sds),
-                                np.array(mus) + np.array(sds), color=col, alpha=0.15)
-        ax.set_title(name)
-        ax.set_xlabel("population size N")
-        ax.set_ylabel("I(class; population)  [bits]")
-        ax.set_ylim(bottom=0)
-        ax.legend(fontsize=8, loc="lower right")
-        ax.grid(alpha=0.3)
-        for key in ("orig_s01", "shuf_s01"):
-            r = res["fig11"][name][key]["mi_mean"]
-            print(f"[fig11] {name}/{key}: " + "  ".join(f"N={N}:{m:.2f}"
-                  for N, m in zip(N_GRID, r)))
-    fig.suptitle("Fig 11. Noise correlations limit population information\n"
-                 "(direct method + Miller-Madow, 20 random unit draws)", y=1.0)
-    fig.tight_layout()
-    fig.savefig(root / "figures" / "fig11_information_vs_population.png", dpi=150,
-                bbox_inches="tight")
-    plt.close(fig)
-
-    (root / "activations" / "noise_results.json").write_text(json.dumps(res, indent=2))
-    print("figures -> fig10/fig11, stats -> activations/noise_results.json")
+    print("Noise analysis done. nonconv folds:", n_nonconv_total)
+    for layer in ["layer3", "pool"]:
+        L = shuf_res[layer]
+        print(" ", layer, "delta shuf-orig at N grid:", [round(100 * x, 2) for x in L["delta_shuf_minus_orig"]])
+        print(" ", layer, "delta 95% CI at last N:", [round(100 * x, 2) for x in L["delta_ci95"][-1]])
 
 
 if __name__ == "__main__":
