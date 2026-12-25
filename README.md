@@ -206,3 +206,8 @@ p64-65）；`I(N,c) = ½ log det(S_sig+Cov_noise)/det(Cov_noise)`；real 曲线�
 - Alain & Bengio 2016（线性 probe，解码基线）
 - Shwartz-Ziv & Tishby 2017 / Saxe et al. 2018（逐层 MI 的先例与争议）
 - Stringer et al., *Nature* 2019（生物对照讨论素材，可选）
+
+## 项目修订工作文档（内部）
+
+- [体检报告与修改方案.md](体检报告与修改方案.md)：基于基线提交 `f101d9b` 的独立复核结论、证据数据与汇报前彻底修改计划。
+- [audit/reproduce_audit.py](audit/reproduce_audit.py)：只读复现体检中全部复核数字的脚本，输出写入 `audit/audit_results.json`，不改动 `activations/` 与 `figures/`。
