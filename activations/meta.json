@@ -1,5 +1,6 @@
 {
   "model": "cifar10_resnet20 (chenyaofo/pytorch-cifar-models, local cache)",
+  "model_revision": "786c16252c0fc58ee9adac063f8337cc4a7a497a",
   "weight_sha256": "4118986f0df73003d572b0e397f0ac7b3f60af1f31aff3d2da164536e36f6ec8",
   "classes": [
     "airplane",

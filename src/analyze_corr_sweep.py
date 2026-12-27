@@ -25,7 +25,7 @@ import numpy as np
 from sklearn.linear_model import LogisticRegression
 from sklearn.preprocessing import StandardScaler
 
-from config import ACT_DIR, MIN_MEAN_ACTIVE
+from config import ACT_DIR, CORR_CV_FOLDS, MIN_MEAN_ACTIVE
 from data_utils import aligned_labels, load_dataset, load_meta, to_aligned, trial_shuffle
 from spawn_cv import run_spawn_cv_jobs
 from stats_utils import (paired_t_ci, save_fig, setup_matplotlib, save_json)
@@ -98,7 +98,7 @@ def main():
                 for ck in spawn_conds:
                     tasks.append(('sim', ck, N, draw_i, u))
         collected, nonconv_sum = run_spawn_cv_jobs(
-            spawn_conds, y_rep, n_img, T, tasks, method='logreg', C=0.1, n_splits=3,
+            spawn_conds, y_rep, n_img, T, tasks, method='logreg', C=0.1, n_splits=CORR_CV_FOLDS,
             max_workers=6, cache_dir=ACT_DIR / '_work', cache_tag='corr_%s' % layer)
 
         Ns_used = [N for N in N_GRID if N <= U]
@@ -131,7 +131,8 @@ def main():
             "shuf_anchor": {"mean": sh_m, "ci95_lo": sh_lo, "ci95_hi": sh_hi},
             "ridge_added_to_cov": ridge,
             "n_nonconverged_folds": nonconv_sum,
-            "method_note": "Moment-matched Gaussian noise simulation around each base image's trial mean (preserves image-specific signal); decoders trained/tested via 3-fold GroupKFold by base image (C=0.1 LogReg, first 4 trials per training image for fitting, all 30 test trials per held-out image). Real and real-shuffled (2 permutations) anchors evaluated on identical CV folds and the same 4 random unit draws per N.",
+            "cv_folds": CORR_CV_FOLDS,
+            "method_note": "Moment-matched Gaussian noise simulation around each base image's trial mean (preserves image-specific signal); decoders trained/tested via %d-fold GroupKFold by base image (C=0.1 LogReg, first 4 trials per training image for fitting, all 30 test trials per held-out image). Real and real-shuffled (2 permutations) anchors evaluated on identical CV folds and the same 4 random unit draws per N." % CORR_CV_FOLDS,
         }
 
         # ---------------- Appendix: Gaussian log-det bound in true bits ----------------

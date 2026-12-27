@@ -30,6 +30,7 @@ from slides_helpers import SlideCtx, new_presentation  # noqa: E402
 import slides_group_a  # noqa: E402
 import slides_group_b  # noqa: E402
 import slides_group_c  # noqa: E402
+from build_report import build_context  # noqa: E402
 
 SLIDE_DIR = ROOT / "slides"
 PPTX_FILENAME = "L4_Project_汇报_原生可编辑.pptx"
@@ -298,6 +299,7 @@ def main():
     ap.add_argument("--qa-dir", default=None, help="Directory for QA PNG renders (default: system temp/ann_neuro_pptx_qa)")
     args = ap.parse_args()
 
+    build_context(ROOT / "activations", ROOT)
     data = load_data()
     prs, ctx = build_prs_and_ctx(data)
 

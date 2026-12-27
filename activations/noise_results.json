@@ -96,7 +96,8 @@
     }
   },
   "shuffle_cv": {
-    "metric": "10-class single-trial cross-validated LogReg accuracy (C=1.0, StandardScaler fit within training fold, fixed fold partitions shared across original and all shuffles)",
+    "C": 0.5,
+    "metric": "10-class single-trial cross-validated LogReg accuracy (C=0.5, StandardScaler fit within training fold, fixed fold partitions shared across original and all shuffles)",
     "shuffle_definition": "Within each base image, permute trial indices independently per unit (preserves each unit's exact conditional distribution given that image, breaks cross-unit co-fluctuation)",
     "training_protocol": "Decoders are trained and tested on corresponding distributions: original data trained/tested on original; shuffled data trained/tested on trial-shuffled data (averaged over 2 independent shuffle replicates)",
     "cv_folds": 3,

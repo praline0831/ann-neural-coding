@@ -47,7 +47,7 @@ def main():
     if main_dec is not None:
         for layer in PROB_LAYERS:
             out["main_gaussian_reference"][layer] = {}
-            for s in [0.05, 0.1]:
+            for s in [0.05, 0.1, 0.2]:
                 e = main_dec["by_layer"][layer]["per_sigma"][f"{s:g}"]
                 out["main_gaussian_reference"][layer][f"{s:g}"] = {
                     "net": e["acc"]["net_logits"], "clean_fixed": e["acc"]["lr_clean_fixed"],
@@ -118,9 +118,9 @@ def main():
     # Panel B: Gaussian vs uniform noise on net and refit curves (pool)
     axB = axes[1]
     s_common = [0.05, 0.1, 0.2]
-    g_net_r = [out["rob_pool_gaussian"]["pool"][f"{s:g}"]["net"] for s in s_common]
+    g_net_r = [out["main_gaussian_reference"]["pool"][f"{s:g}"]["net"] for s in s_common]
     u_net = [out["uniform_noise"]["pool"][f"{s:g}"]["net"] for s in s_common]
-    g_rf = [out["rob_pool_gaussian"]["pool"][f"{s:g}"]["noise_refit"] for s in s_common]
+    g_rf = [out["main_gaussian_reference"]["pool"][f"{s:g}"]["noise_refit"] for s in s_common]
     u_rf = [out["uniform_noise"]["pool"][f"{s:g}"]["noise_refit"] for s in s_common]
     axB.plot(s_common, g_net_r, "o-", color=COLORS["teal"], lw=2.2, label="Gaussian net logits")
     axB.plot(s_common, g_rf, "^--", color=COLORS["teal"], lw=1.8, label="Gaussian refit LR (CV)")

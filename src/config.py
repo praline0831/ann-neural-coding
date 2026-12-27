@@ -11,6 +11,8 @@ CKPT_DIR = ROOT / "checkpoints"
 
 MEAN = (0.4914, 0.4822, 0.4465)
 STD = (0.2470, 0.2435, 0.2616)
+MODEL_REVISION = "786c16252c0fc58ee9adac063f8337cc4a7a497a"
+PRETRAINED_WEIGHT_SHA256 = "4118986f0df73003d572b0e397f0ac7b3f60af1f31aff3d2da164536e36f6ec8"
 
 CLASSES = ["airplane", "automobile", "bird", "cat", "deer",
            "dog", "frog", "horse", "ship", "truck"]
@@ -46,8 +48,10 @@ PAIR_CAT_DOG = (3, 5)
 
 # Cross-validation & bootstrap settings
 CV_FOLDS = 5
+CORR_CV_FOLDS = 3
 LR_C_CLEAN = 1.0                 # clean-fitted logistic regression (after StandardScaler)
 LR_C_NOISY = 0.1                 # noise-refit logistic regression (fixed a priori, never tuned on test)
+LR_C_SHUFFLE = 0.5               # trial-shuffle original/shuffled paired decoding
 LR_TOL = 1e-3
 LR_MAX_ITER = 300
 LR_THREADS = 8                   # threadpool limits per BLAS op

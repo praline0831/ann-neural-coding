@@ -22,7 +22,7 @@
 3. **带噪条件下的性能下降同时包含“读出失配”和“真实表征信息退化”两部分**。在干净集上固定的线性分类器在 $\sigma=0.1$ 时退化到接近网络默认行为（pool 干净固定探针为 {{get:dec.by_layer.pool.per_sigma.0.1.acc.lr_clean_fixed|pct:1}}）；允许在带噪数据上重拟合权重后，线性探针能找回 {{get:dec.by_layer.pool.per_sigma.0.1.diff_vs_net_ci95.lr_noise_refit_cv.0|spp:2}} 个百分点的 10 类正确率（相对网络配对差值均值），但仍远不能恢复到干净水平。同理，完整泊松与高斯最大似然解码在分布内（低噪）追平网络 `logits`，在外推噪声下则与网络一同失效。
 4. **噪声相关对群体编码的作用取决于相关方向与判别方向的几何关系，并随群体规模发生符号转换**。在 `pool` 层，小群体（$N=4,8$）打乱试次去相关反而显著降低解码正确率（对应课件 L4 第 67 页 “Good noise” 情形），而大群体（$N=32,64$）去相关显著提高正确率（对应第 66 页 “Bad noise” 情形）。受控相关强度插值模拟进一步表明，经验二阶协方差结构能复现真实数据相对打乱数据的主要差距。
 5. **噪声来源决定相关结构，而非仅决定总方差**。独立逐元素随机掩码几乎不产生跨单元噪声相关；通道共享掩码在注入层内部产生相关结构并在该层提升去相关收益，但经空间平均到 `pool` 后跨通道相关消失。注入外部像素噪声则通过共享感受野把跨通道涨落耦合起来，使去相关收益一直延续到 `pool`。
-6. **训练分布适配是抗噪的关键瓶颈，而非架构极限**。从零开始用混合噪声分布训练的 ResNet-20 干净测试准确率仅比预训练基线低 {{get:computed.clean_full_drop_pp|num:2}} 个百分点，却在 $\sigma=0.1$ 把 10 类正确率从 {{get:na.per_sigma.0.1.acc10_base|pct:1}} 提升到 {{get:na.per_sigma.0.1.acc10_aug|pct:1}}。更重要的是，增强模型内部特征的“干净训练固定线性探针”在噪声下同样保持高水平且与重拟合探针几乎持平，说明噪声训练稳定了内部表征几何本身，而不只是调整了最后一层权重。
+6. **同架构经噪声增强训练后可以实现很强的抗噪表现**。从零开始用混合噪声分布训练的 ResNet-20 干净测试准确率仅比预训练基线低 {{get:computed.clean_full_drop_pp|num:2}} 个百分点，却在 $\sigma=0.1$ 把 10 类正确率从 {{get:na.per_sigma.0.1.acc10_base|pct:1}} 提升到 {{get:na.per_sigma.0.1.acc10_aug|pct:1}}，说明 ResNet-20 架构本身具备实现强抗噪的能力。增强模型内部特征的“干净训练固定线性探针”在噪声下同样保持高水平且与重拟合探针几乎持平，表明该训练实例的差异不只体现在最后一层权重。由于两个模型的完整训练流程并不完全匹配，观察到的提升不能全部单独归因于噪声增强。
 
 ---
 
@@ -39,7 +39,7 @@
 | RQ4 噪声相关 | `pool` 打乱−原始准确率差值：$N=8$ vs $N=64$ | $N=8$：{{get:noise.shuffle_cv.layers.pool.delta_shuf_minus_orig.1\|spp:2}} 个百分点（95% CI {{get:noise.shuffle_cv.layers.pool.delta_ci95.1\|ppci:2}}）；$N=64$：{{get:noise.shuffle_cv.layers.pool.delta_shuf_minus_orig.4\|spp:2}} 个百分点（95% CI {{get:noise.shuffle_cv.layers.pool.delta_ci95.4\|ppci:2}}） | 同一网络兼具 “Good noise” 与 “Bad noise” 状态，随 $N$ 转换 |
 | 变异性来源 | $N=64$ 时 `layer3` 去相关收益：像素噪声 / 逐元素掩码 / 通道掩码 | {{get:ino.shuffle_cv_compare.layers.layer3.pixel.delta_acc.3\|spp:2}} / {{get:ino.shuffle_cv_compare.layers.layer3.elem.delta_acc.3\|spp:2}} / {{get:ino.shuffle_cv_compare.layers.layer3.channel.delta_acc.3\|spp:2}}（单位：百分点） | 去相关收益精确追踪解码特征层上的跨单元共享相关 |
 | 连续旋转调谐 | $\sigma=0.05$ `pool` 留出 $R^2$ 中位 / CRB 等效 RMSE / 实测 MLE RMSE 中位 | $R^2={{get:rot.pilot_gate_sigma_005.pool.median_heldout_R2\|num:3}}$；CRB {{get:rot.results_by_sigma.0.05.pool.median_rmse_crb_equiv_deg\|num:2}}°，实测 MLE {{get:rot.results_by_sigma.0.05.pool.median_rmse_mle_deg\|num:2}}° | 存在强连续调谐；CRB 与实测差距可由相关、模型失配与多峰跳变定量解释 |
-| 噪声增强训练 | 干净测试准确率代价 vs $\sigma=0.1$ 正确率收益 | 干净下降 {{get:computed.clean_full_drop_pp\|num:2}} 个百分点；$\sigma=0.1$ 提升 {{get:na.per_sigma.0.1.diff_aug_minus_base_ci95\|ppci:2}} 个百分点 | 抗噪瓶颈主要在训练分布与读出适配，非网络架构上限 |
+| 噪声增强训练 | 干净测试准确率代价 vs $\sigma=0.1$ 正确率收益 | 干净下降 {{get:computed.clean_full_drop_pp\|num:2}} 个百分点；$\sigma=0.1$ 提升 {{get:na.per_sigma.0.1.diff_aug_minus_base_ci95\|ppci:2}} 个百分点 | 同架构具备强抗噪能力；具体增益仍可能包含训练配方差异的贡献 |
 
 ---
 
@@ -81,7 +81,7 @@
 
 ### 3.1 网络、权重与单元抽样
 
-- **网络与权重**：采用 `chenyaofo/pytorch-cifar-models` 仓库的 CIFAR-10 预训练 ResNet-20。为保证严格可复现，加载完全离线（本地 torch hub 缓存），权重文件 SHA-256 为 `{{get:meta.weight_sha256|raw}}`。该模型在正常 CIFAR-10 测试集全量 10,000 张上的干净 10 类准确率为 **{{get:na.clean_accuracy.full_cifar10_test_baseline|pct:2}}**，在本项目的干净抽取子集（2,000 张）上的准确率为 **{{get:basics.clean_accuracy_subset|pct:2}}**。
+- **网络与权重**：采用 `chenyaofo/pytorch-cifar-models` 仓库固定提交 `{{get:cfg.MODEL_REVISION|raw}}` 的 CIFAR-10 预训练 ResNet-20。为保证严格可复现，加载完全离线（本地 torch hub 缓存），并在建模时核对权重文件 SHA-256 为 `{{get:meta.weight_sha256|raw}}`。该模型在正常 CIFAR-10 测试集全量 10,000 张上的干净 10 类准确率为 **{{get:na.clean_accuracy.full_cifar10_test_baseline|pct:2}}**，在本项目的干净抽取子集（2,000 张）上的准确率为 **{{get:basics.clean_accuracy_subset|pct:2}}**。
 - **特征层与抽样单元**：`relu` 为初始卷积块后的激活（形状 `[16, 32, 32]`），`layer1`、`layer2`、`layer3` 为三个残差阶段输出（形状分别为 `[16, 32, 32]`、`[32, 16, 16]`、`[64, 8, 8]`）。在每个卷积层的全部 $C\times H\times W$ 个展平位置上，以固定随机种子 `unit_seed={{get:cfg.UNIT_SEED|int}}` **无放回随机抽取 {{get:cfg.N_UNITS_PER_LAYER|int}} 个 `(通道, 空间位置)` 单元**；`pool` 取全连接层 `fc` 输入的全部 {{get:cfg.N_POOL_UNITS|int}} 个通道（即 `layer3` 的全局平均池化 GAP）。活跃单元定义为干净前向下平均激活 $>10^{-4}$ 的单元，所有噪声档跟踪同一活跃单元集合。
 - **内部随机掩码的传播**：所有前向记录 hook 在返回记录值的同时返回（必要时经过掩码缩放的）输出张量，确保注入的层内掩码**真实传播到下游残差块、GAP、`pool` 与 `logits`**，而不是只修改被记录的局部数组。
 
@@ -110,9 +110,9 @@ CIFAR-10 测试集每类 1,000 张，共 10,000 张。本项目按分层随机�
 ### 3.4 统计推断与防过拟合纪律
 
 1. **判据学习与评估分离**：半 A 学出的阈值或分类器权重，只在从未参与学习的半 B 底图上测试正确率、AUC、ROC 与阈值区间。代表单神经元 #{{get:sdt.best_unit_selected_on_halfA.unit_index|int}} 仅按**半 A** 在 $\sigma=0.02$ 的 ROC AUC 从偏好猫或狗的候选单元中选出，#{{get:sdt.median_perf_unit_selected_on_halfA.unit_index|int}} 仅按半 A 总体正确率最接近中位数选出，均不利用半 B 表现。
-2. **按底图分组的交叉验证（GroupKFold）**：所有重拟合探针与 trial-shuffle 解码评估按底图 `GroupKFold` 划分（10 类主探针与 shuffle 分析为 **3 折**，受控相关强度插值模拟为 **5 折**）。`StandardScaler` 均值与方差、LogReg 权重、高斯均值/方差模板都**只在训练折内部估计**，杜绝测试折信息泄漏。
+2. **按底图分组的交叉验证（GroupKFold）**：所有重拟合探针与 trial-shuffle 解码评估按底图 `GroupKFold` 划分（10 类主探针与 shuffle 分析为 **3 折**，受控相关强度插值模拟为 **{{get:cfg.CORR_CV_FOLDS|int}} 折**）。`StandardScaler` 均值与方差、LogReg 权重、高斯均值/方差模板都**只在训练折内部估计**，杜绝测试折信息泄漏。
 3. **试次相关下的有效拟合样本量**：同一底图的多次噪声试次高度相关。为避免 LogReg 把同一图像的重复试次当成大量独立样本导致过拟合，主 10 类重拟合 LogReg 在训练折中每张底图只取前 **4 个**试次拟合（高斯重拟合估计均值/方差取前 **10 个**试次），而在**留出测试折的全部试次**上评估单试次正确率。
-4. **正则化系数事先固定**：干净固定 LogReg 使用 `C={{get:cfg.LR_C_CLEAN|num:1}}`（`StandardScaler` 后 `lbfgs`，`max_iter` 上限内自动重试；全部主实验最终 `ConvergenceWarning` 数为 **{{get:dec.n_nonconverged_fits_total|int}}**）；带噪重拟合 LogReg 使用 `C={{get:cfg.LR_C_NOISY|num:1}}`（事先指定，未在测试集调参）；trial-shuffle 交叉验证固定使用 `C=1.0`。全部重拟合 LogReg 拟合的非收敛警告总数在各自 JSON 中记录，均为 0。
+4. **正则化系数事先固定**：干净固定 LogReg 使用 `C={{get:cfg.LR_C_CLEAN|num:1}}`（`StandardScaler` 后 `lbfgs`，`max_iter` 上限内自动重试；全部主实验最终 `ConvergenceWarning` 数为 **{{get:dec.n_nonconverged_fits_total|int}}**）；带噪重拟合 LogReg 使用 `C={{get:cfg.LR_C_NOISY|num:1}}`（事先指定，未在测试集调参）；trial-shuffle 交叉验证固定使用 `C={{get:noise.shuffle_cv.C|num:1}}`。全部重拟合 LogReg 拟合的非收敛警告总数在各自 JSON 中记录，均为 0。
 5. **置信区间的独立单元是“底图”而不是“试次”**：同一底图的 30 个试次共享底图内容，不能当作 $1500\times30$ 个独立样本计算标准误。准确率差值的 95% 区间采用两种按底图配对的方法并在文中标明：
    - **底图级配对 bootstrap（1,000 次重抽样）**：每次有放回抽取底图、保留每张图全部试次，计算各方法在该底图上的平均正确率差值（用于 RQ3 主探针表）；
    - **底图级配对 $t$ 区间**（用于 shuffle、内部噪声与 M10-D 配对差值）：对每张底图的“打乱−原始”（或“增强−基线”）平均正确率差值序列做配对 $t$ 区间（$n$ 为底图数）。在 shuffle 分析中，每张底图的差值先在 6 次随机单元子集抽样和 2 次独立 shuffle 重复上取平均，因此该区间刻画的是**对底图抽样的泛化不确定性**，不含单元子集抽样本身的变异（单元子集方差通过 6 次平均压小但不宣称已估计）。
@@ -245,7 +245,7 @@ $$\mathrm{CV}^2_u(\sigma) = \frac{\frac{1}{N}\sum_{j=1}^{N} \mathrm{Var}_{t=1,\d
 本项目在 ResNet-20 上得到的方向**恰好相反**（干净固定与半 A 学阈值两种口径下，网络/单元 $\sigma^*$ 比值中位数分别为 {{get:sdt.all_units_thresholds.clean_fixed.median_net_over_unit_ratio|num:2}} 和 {{get:sdt.all_units_thresholds.halfA_learned.median_net_over_unit_ratio|num:2}}）。这一差异有清晰的结构与任务根源，恰好说明“ANN 类比生物”在哪些条件下成立、在哪些条件下失效：
 
 - **读出架构不同**：MT 的心理物理行为本身被认为接近“小池神经元读出”（受限于局部池大小、相关噪声与固定生理通路），而本项目的“行为参照”是一个在全 64 维 `pool` 特征上用全部训练集监督学习得到的 `fc` 分类器，它直接对所有特征通道做**最优加权线性组合与超平面求和**，立刻享受了跨通道空间汇聚与多特征冗余；单神经元则只保留一个标量投影。
-- **噪声类型与生态性不同**：Britten 实验中的 coherence 是**控制感觉刺激内部信噪比的物理参数**（信号与噪声点共享视觉运动加工通道，符合 MT 神经元的调谐特性）；而加在图像像素上的高斯噪声对 CNN 而言是**训练时从未见过的分布外（OOD）外部扰动**（见第 10 节噪声增强实验的直接证明）。不同单元的类均值偏好方向在这种外部扰动下受到部分共同平移，但各自权重向量可以将未受扰动的特征方向解耦出来。
+- **噪声类型与生态性不同**：Britten 实验中的 coherence 是**控制感觉刺激内部信噪比的物理参数**（信号与噪声点共享视觉运动加工通道，符合 MT 神经元的调谐特性）；而加在图像像素上的高斯噪声对预训练基线而言是**训练时从未见过的分布外（OOD）外部扰动**（第 10 节给出同架构噪声训练后的对照）。不同单元的类均值偏好方向在这种外部扰动下受到部分共同平移，但各自权重向量可以将未受扰动的特征方向解耦出来。
 - **结论边界**：这一结果不能被过度解读为“人工网络比生物大脑更高级”，而应精确表述为：**在一个监督训练、具有强汇聚读出结构的判别网络中，面对非生态像素噪声时，群体加性读出相对单神经元具有显著冗余优势；若要让网络表现接近单神经元阈值（Britten 模式），需要读出通路受限、或噪声结构沿读出判别方向高度相关**——第 7、8 节的噪声相关实验恰好展示了相关结构如何把群体冗余“抵消”掉一部分。
 
 ---
@@ -368,7 +368,7 @@ $$\mathrm{NC}_{ab} = \frac{\sum_{j=1}^{J} \mathbf 1[\text{pair }(a,b)\text{ 在�
 
 **解码评估协议（关键：解码器在两个分布上各自训练与测试）**：比较“打乱后能否提升解码”时，必须让解码器学习对应分布的权重，因此本项目在原始数据上训练/测试得到 `orig` 准确率，在 trial-shuffle 后的数据上（训练集和测试集都做相同的单元内独立 trial 打乱）重新训练/测试得到 `shuf` 准确率，再计算配对差值 $\Delta A = A_{\text{shuf}} - A_{\text{orig}}$：
 
-- 指标为 10 类单试次交叉验证 LogReg 正确率（`C=1.0`，`StandardScaler` 在训练折拟合），3 折 `GroupKFold` 按底图分折，原始与所有打乱版本共享完全相同的折划分（配对折）；
+- 指标为 10 类单试次交叉验证 LogReg 正确率（`C={{get:noise.shuffle_cv.C|num:1}}`，`StandardScaler` 在训练折拟合），3 折 `GroupKFold` 按底图分折，原始与所有打乱版本共享完全相同的折划分（配对折）；
 - 每个群体规模 $N\in\{4,8,16,32,64\}$ 随机无放回抽取 **6 个活跃单元子集**，每个子集做 **2 次独立 shuffle 重复**，先对抽样子集与 shuffle 重复取平均，再对 1,500 张底图做**底图配对 $t$ 区间**（95% CI）。
 
 为什么不用同一个固定权重 $w$ 测打乱前后？因为固定 $w$ 测的是“原权重面对新噪声分布时的干扰”，混合了权重失配；而分别重训后比较，回答的是神经编码问题本身：**去掉试次间相关后，这套表征对新学习的线性读出是否更容易解码？**
@@ -560,7 +560,7 @@ CRB 等效 RMSE 参考为 $\sqrt{\mathrm{CRB}(\theta)}$（$\theta$ 处局部无�
 
 前文看到预训练 ResNet-20 在 $\sigma=0.1$ 像素噪声下 10 类正确率跌到 {{get:na.per_sigma.0.1.acc10_base|pct:2}}。一个自然的替代解释是：ResNet-20 这种小型网络**本身**不具备抗噪表征能力；另一个解释是：**基线模型只在干净自然图像分布上训练过，权重没有学习去抑制这类分布外像素扰动方向**。
 
-为了直接区分这两种解释，我们从零开始（随机初始化 `pretrained=False`，同架构 ResNet-20）训练一个**噪声增强模型（M10-D 对照）**，并与预训练基线在**完全相同的底图和完全相同的噪声样本**上做配对评估。训练协议严格隔离测试集：
+为检验同一架构在加入噪声训练后能否获得强抗噪表征，我们从零开始（随机初始化 `pretrained=False`，同架构 ResNet-20）训练一个**噪声增强模型（M10-D 对照）**，并与预训练基线在**完全相同的底图和完全相同的噪声样本**上做配对评估。该对比直接检验“同架构能否达到”，但不是与基线仅噪声开关不同的匹配消融：两个模型的完整训练流程、初始化与权重来源不同，因此不能把全部差值都解释为噪声增强的独立因果效应。训练协议严格隔离测试集：
 
 | 训练设置项 | 实际设定 |
 | --- | --- |
@@ -587,17 +587,17 @@ CRB 等效 RMSE 参考为 $\sqrt{\mathrm{CRB}(\theta)}$（$\theta$ 处局部无�
 
 {{table:m10d_probes}}
 
-表格里藏着一个比准确率提升本身更深刻的机制证据：
+表格进一步显示，两个模型的差异并不只体现在最终 `fc` 权重：
 
 - **基线模型**在 $\sigma=0.1$ 时，干净固定探针（pool {{get:dec.by_layer.pool.per_sigma.0.1.acc.lr_clean_fixed|pct:2}}）与重拟合探针（pool {{get:dec.by_layer.pool.per_sigma.0.1.acc.lr_noise_refit_cv|pct:2}}）之间相差 {{get:computed.base_pool_01_refit_minus_cf_pp|num:2}} 个百分点——干净学到的线性边界完全切不准带噪类簇，必须换一个新边界才能找回部分信息。
 - **噪声增强模型**在 $\sigma=0.1$ 时，**只学干净数据的固定探针**就已经达到 `pool` **{{get:na.layer_probes_clean_fixed.aug.pool.4|pct:2}}**、`layer3` **{{get:na.layer_probes_clean_fixed.aug.layer3.4|pct:2}}**（远高于基线干净固定探针的 {{get:na.layer_probes_clean_fixed.base.pool.4|pct:2}}）；而在增强模型带噪数据上**重拟合**探针，准确率只是 `pool` **{{get:na.layer_probes_noise_refit.aug.pool.4|pct:2}}**（与干净固定的差值绝对值仅 {{get:computed.aug_pool_01_abs_refit_cf_diff_pp|num:2}} 个百分点）和 `layer3` **{{get:na.layer_probes_noise_refit.aug.layer3.4|pct:2}}**（与干净固定的 {{get:na.layer_probes_clean_fixed.aug.layer3.4|pct:2}} 相比差异已在零附近）！
-- 这意味着噪声增强训练改变的不只是 `fc` 权重，而是**网络内部表征几何本身**：训练时反复暴露于噪声，使网络学会了抑制对分类无用的像素涨落方向，让同一类别在噪声扰动下的激活仍然紧凑地聚集在干净类簇边界内侧（类间超平面法向方向上的噪声方差被压小）。换句话说，用神经编码的语言讲：**抗噪网络通过让信号方向（类间判别方向）与噪声方差主轴解耦，使感受野的输出分布在刺激重复噪声下保持稳定**——这比单纯说“多喂点噪声图训练就变强”深入得多。
+- 在这个噪声增强训练实例中，**网络内部表征几何同样表现出抗噪稳定性**，差异不可能只由 `fc` 权重解释：同一类别在噪声扰动下的激活仍大多落在干净类簇边界内侧，干净学得的线性边界无需重拟合即可使用。与“信号方向同噪声方差主轴解耦”的解释一致，但现有对照不能把这一几何差异全部唯一归因于噪声增强；要分离训练配方与噪声本身的贡献，需要增加同流程、同初始化、仅噪声开关不同的匹配对照。
 
 ### 10.2 外部效度稳健性：独立新底图池与均匀分布非高斯噪声
 
 最后检验 RQ3 的“干净固定崩溃、重拟合部分恢复”是否只是特定底图抽样或特定高斯噪声形状的巧合。我们测试两个外部扰动条件（均针对 `pool` 和 `layer3` 报告，下面表取 `pool`）：
 
-- **独立新底图池（M10-A，`rob` 池）**：使用从未参与任何模板/阈值训练的另外 1,500 张底图（每类 150 张），高斯噪声 $\sigma\in\{0.05,0.1\}$（20 试次/底图），干净固定探针直接从主实验 `clean_train` 迁移过来不做任何重新训练，重拟合探针在该新池内部做 3 折 `GroupKFold`（`C={{get:cfg.LR_C_NOISY|num:1}}`）。
+- **独立新底图池（M10-A，`rob` 池）**：使用从未参与任何模板/阈值训练的另外 1,500 张底图（每类 150 张），高斯噪声 $\sigma\in\{0.01,0.05,0.1,0.2\}$（20 试次/底图），干净固定探针直接从主实验 `clean_train` 迁移过来不做任何重新训练，重拟合探针在该新池内部做 3 折 `GroupKFold`（`C={{get:cfg.LR_C_NOISY|num:1}}`）。
 - **均匀分布像素噪声（M10-B）**：把输入噪声从高斯分布换成 $U(-\sqrt{3}\sigma,+\sqrt{3}\sigma)$ 均匀分布（截断前标准差同为 $\sigma$），同样有界非高斯形状（峰度不同），底图仍为主 `noisy` 池。
 
 ![Fig 20. 独立底图池、均匀分布像素噪声与主实验条件下的重拟合读出对照](figures/fig20_robustness_checks.png)
@@ -607,7 +607,7 @@ CRB 等效 RMSE 参考为 $\sqrt{\mathrm{CRB}(\theta)}$（$\theta$ 处局部无�
 在 $\sigma=0.1$ 下：
 
 - 独立新底图池（高斯噪声）网络 logits 为 {{get:rob.rob_pool_gaussian.pool.0.1.net|pct:2}}、干净固定 LR 为 {{get:rob.rob_pool_gaussian.pool.0.1.clean_fixed|pct:2}}、重拟合 LR 为 **{{get:rob.rob_pool_gaussian.pool.0.1.noise_refit|pct:2}}**，重拟合相对网络的配对提升为 **{{get:rob.rob_pool_gaussian.pool.0.1.refit_minus_net_ci95|ppci:2}} 个百分点**——与主底图池的 {{get:rob.main_gaussian_reference.pool.0.1.refit_minus_net|ppci:2}} 个百分点几乎完全一致（置信区间高度重叠）；
-- 均匀分布像素噪声下，网络 logits 为 {{get:rob.uniform_noise.pool.0.1.net|pct:2}}、干净固定 LR 为 {{get:rob.uniform_noise.pool.0.1.clean_fixed|pct:2}}、重拟合 LR 为 **{{get:rob.uniform_noise.pool.0.1.noise_refit|pct:2}}**，重拟合相对网络提升为 **{{get:rob.uniform_noise.pool.0.1.refit_minus_net_ci95|ppci:2}} 个百分点**；而且在所有测试噪声档上均匀噪声的各条曲线与高斯噪声几乎重合（图 20B）。
+- 均匀分布像素噪声下，网络 logits 为 {{get:rob.uniform_noise.pool.0.1.net|pct:2}}、干净固定 LR 为 {{get:rob.uniform_noise.pool.0.1.clean_fixed|pct:2}}、重拟合 LR 为 **{{get:rob.uniform_noise.pool.0.1.noise_refit|pct:2}}**，重拟合相对网络提升为 **{{get:rob.uniform_noise.pool.0.1.refit_minus_net_ci95|ppci:2}} 个百分点**。图 20B 的高斯与均匀噪声曲线均使用同一个主 `noisy` 底图池；所有测试噪声档上的对应曲线几乎重合。
 
 结论：**“干净固定线性读出随外推噪声崩溃、噪声重拟合能找回约一半左右损失但仍不能恢复全部”这一 RQ3 核心判断，对底图抽样和像素噪声的概率分布形状（高斯 vs 均匀、同标准差）都是稳健的**，不是某一个随机种子或正态假设下的特例。
 
@@ -626,11 +626,11 @@ CRB 等效 RMSE 参考为 $\sqrt{\mathrm{CRB}(\theta)}$（$\theta$ 处局部无�
 
 ### 11.2 扩展分析串起的统一机制链
 
-把第 8–10 节串起来看，会得到一条连贯的因果链：
+把第 8–10 节串起来看，可以得到一组相互衔接的机制解释；其中噪声增强部分属于非匹配训练对照，因果归属需单独限定：
 
 1. **噪声源通过结构耦合决定相关几何（E1）**：输入端像素噪声因为被不同通道的感受野共同读取，在网络深层产生了跨通道共享的试次涨落；测试时独立加的随机失活掩码主要产生私有噪声。由此解释了为什么去相关收益在像素噪声下一直延伸到 `pool`（{{get:ino.shuffle_cv_compare.layers.pool.pixel.delta_acc.3|spp:2}} 个百分点），而在掩码条件下只停留在注入层内部（`layer3` 通道掩码 {{get:ino.shuffle_cv_compare.layers.layer3.channel.delta_acc.3|spp:2}} 个百分点，`pool` 降到接近 0）。进一步地，在等总方差注入实验中，$\mathbf w^\top\mathbf K\mathbf w$ 而非 $\mathrm{tr}(\mathbf K)$ 决定噪声对分类的破坏程度——沿 `S_sig` 或 `S_noise` 的噪声比同方差各向同性噪声“温和”得多。这条原理（噪声危害取决于协方差与读出方向的耦合，而非方差总量）同时统一了 RQ4 的 shuffle 符号转换和 Preble 探针的结构差异。
 2. **连续刺激下的理论边界由假设前提决定（E2）**：CNN 单元对旋转角有真实、跨试次可复现的调谐（留出 $R^2$ 中位分别为 `layer3` {{get:rot.pilot_gate_sigma_005.layer3.median_heldout_R2|num:2}}、`pool` {{get:rot.pilot_gate_sigma_005.pool.median_heldout_R2|num:2}}），群体高斯 MLE 明显优于简单圆重心 COM；Fisher 信息公式本身经独立高斯模拟基准验证准确（`layer3` 模拟 MSE/CRB 为 {{get:rot.results_by_sigma.0.05.layer3.median_ratio_mse_sim_to_crb|num:3}}）。真实误差远超 CRB 并非“理论失效”，而是同时叠加了跨单元同步噪声相关、有限阶傅里叶曲线拟合失配与环形多峰似然的全局跳峰误差（CRB 只约束局部无偏方差，本就不约束多峰离群跳变）。
-3. **训练分布决定了表征对噪声的鲁棒几何（E3）**：基线 ResNet-20 的噪声脆弱性主要是**训练分布过窄的产物**，而非架构上限。混合噪声训练仅用 {{get:computed.clean_full_drop_pp|num:2}} 个百分点的干净精度代价，换取了 $\sigma=0.1$ 下 {{get:na.per_sigma.0.1.diff_aug_minus_base_ci95.0|spp:2}} 个百分点的正确率提升，并且让内部表征对噪声具备了“**干净学得的线性边界直接可读**”的几何稳定性。用编码理论的视角总结：训练把噪声压进了与判别子空间近似正交的子空间，使群体响应的信噪比结构对加性扰动保持不变。
+3. **同架构可以通过训练获得稳定的抗噪表征（E3）**：混合噪声训练实例仅用 {{get:computed.clean_full_drop_pp|num:2}} 个百分点的干净精度代价，换取了 $\sigma=0.1$ 下 {{get:na.per_sigma.0.1.diff_aug_minus_base_ci95.0|spp:2}} 个百分点的正确率提升，并且其内部表征具备“**干净学得的线性边界直接可读**”的几何稳定性。这排除了“ResNet-20 架构本身无法实现强抗噪”的解释，也与“训练使噪声与判别子空间解耦”的机制一致；但由于缺少仅噪声开关不同的匹配训练对照，不能把观测增益全部归因于噪声增强本身。
 
 ### 11.3 对神经科学类比的启示：什么可以借鉴，什么不能照搬
 
@@ -652,7 +652,7 @@ CRB 等效 RMSE 参考为 $\sqrt{\mathrm{CRB}(\theta)}$（$\theta$ 处局部无�
 4. **内部掩码只做了单层注入与未重训网络**：内部随机掩码只在 `layer3` 输出注入且基线模型没有按 dropout 训练（Pan et al., 2024 的模型在训练中使用 dropout）。掩码组 $\mathrm{CV}^2$ 与像素噪声也只是网格最接近匹配（高出约 {{get:computed.cv2_elem_excess_pct|num:1}}%–{{get:computed.cv2_chan_excess_pct|num:1}}%），并非精确等 CV²。后续可在训练中引入通道 dropout、并对掩码概率做连续细网格扫描实现 $\mathrm{CV}^2$ 精确匹配（误差 <1%），再在多层同时注入，检验跨层累积的相关结构。
 5. **激活噪声探针未优化协方差**：Preble 探针只测试了三种先验固定的协方差（单位阵、`S_sig`、`S_noise`），没有按 Preble 原方法用“目标扰动下修改图与干净图的协方差差”来构造噪声，也没有测试对抗攻击。负结果只否定“任意固定结构噪声都能提升抗噪”，不否定 Preble 的优化协方差方法。后续若要真正复现 Preble，应按其原论文协方差公式构造针对特定扰动的噪声并在相同扰动族上评估。
 6. **连续旋转任务底图数较少、似然曲线为有限阶傅里叶近似**：`rot` 池只有 20 张底图（旋转基准每个角度组合本身试次多，但跨底图样本量为 20，底图间中位数代表性有限），调谐拟合采用 $M=3$ 且假设跨角度同方差 $v_u$；未估计跨角度方差函数 $v_u(\theta)$ 与非独立高斯全协方差似然，也未计算非局部下界（如 Barankin 界）。后续可扩充旋转底图至 100 张（需更大划分池或复用已验证独立划分），拟合异方差高斯调谐模型与全协方差高斯似然，分离方差调制与曲线形状对 CRB 的贡献。
-7. **噪声增强训练只跑了单一超参方案与预指定终点**：M10-D 只验证了固定增强分布 $\{0,0.02,0.05,0.1,0.2\}$、160 epoch cosine 这一种配置，没有扫描噪声权重配比、训练强度或 epoch 数；低噪端增强模型默认判据略保守（2AFC 从 {{get:na.per_sigma.0.01.pair_2afc_pc_base|pct:1}} 降到 {{get:na.per_sigma.0.01.pair_2afc_pc_aug|pct:1}}）也提示干净/带噪配比存在权衡。后续可做小范围超参网格（保持测试集只读，仅用内部验证集选型），并测量增强模型内部 `pool` 的类内/类间距离比（如 Fisher 判别准则 $\mathrm{tr}(S_{\mathrm{sig}})/\mathrm{tr}(S_{\mathrm{noise}})$）随 $\sigma$ 的曲线，直接定量展示其类簇几何稳定化程度。
+7. **噪声增强训练缺少匹配干净对照，且只跑了单一超参方案与预指定终点**：M10-D 与预训练基线的初始化、完整训练配方和权重来源不同，并非仅噪声开关不同的消融，因此当前差值不能全部解释为噪声增强的独立因果效应。后续应以相同初始化、数据划分、常规图像增广、优化器和 epoch 数训练 $\sigma\equiv0$ 的匹配对照，再比较唯一变量为噪声增强时的增益。M10-D 也只验证了固定增强分布 $\{0,0.02,0.05,0.1,0.2\}$、160 epoch cosine 这一种配置，没有扫描噪声权重配比、训练强度或 epoch 数；低噪端增强模型默认判据略保守（2AFC 从 {{get:na.per_sigma.0.01.pair_2afc_pc_base|pct:1}} 降到 {{get:na.per_sigma.0.01.pair_2afc_pc_aug|pct:1}}）也提示干净/带噪配比存在权衡。后续可在匹配对照基础上做小范围超参网格（保持测试集只读，仅用内部验证集选型），并测量增强模型内部 `pool` 的类内/类间距离比随 $\sigma$ 的曲线。
 8. **计算与硬件环境依赖**：前向与训练在特定 GPU（RTX 5090）和特定 PyTorch/CUDA 版本上完成，跨硬件重跑可能产生 $10^{-6}$ 量级的浮点非确定性（线性/LogReg 收敛后的点预测在极少数边界样本上可能相差个别 trial），不影响本报告所有三位小数及以上精度的结论。仓库通过 `run_all.py`、环境变量单线程 BLAS 约束与 `build_report.py --verify` 保证了同一环境下的确定性复现与报告字节级一致性。
 
 ---
@@ -674,6 +674,7 @@ export TORCH_HOME=/path/to/bigdisk/torch_cache
 python src/run_all.py
 
 # 若服务器已有全部激活 bundle 和 m10d_final.pt，仅重算分析与重建报告：
+# 即使 --skip-extract，也会先逐包校验 manifest、数组形状、底图集合、trial 与标签
 python src/run_all.py --skip-extract --skip-train
 
 # 校验 报告.md、README.md 与当前 JSON 结果、表格模板字节级一致（不写任何文件）：

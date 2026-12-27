@@ -31,7 +31,7 @@ pip install -r requirements.txt
 
 ### 1.2 首次准备大文件（仅第一次需要联网下载一次）
 
-代码中激活提取与训练默认 `download=False`（训练与正式运行阶段**绝不联网**），模型权重也只从本地 torch hub 缓存离线加载（`source="local"`）。因此在新机器或干净目录上第一次运行前，先联网执行一次下面的准备脚本，把 **CIFAR-10 数据集** 和 **预训练 ResNet-20 权重与 hub 仓库缓存** 准备好：
+代码中激活提取与训练默认 `download=False`（训练与正式运行阶段**绝不联网**），模型源码只从固定提交 `{{get:cfg.MODEL_REVISION|raw}}` 的本地 torch hub 缓存离线加载（`source="local"`），并在每次加载预训练模型时核对权重 SHA-256。因此在新机器或干净目录上第一次运行前，先联网执行一次下面的准备脚本，把 **CIFAR-10 数据集** 和 **固定版本的预训练 ResNet-20 权重与 hub 仓库缓存** 准备好：
 
 ```bash
 python - <<'EOF'
@@ -41,9 +41,12 @@ import torch, torchvision
 torchvision.datasets.CIFAR10(root="data", train=True, download=True)
 torchvision.datasets.CIFAR10(root="data", train=False, download=True)
 
-# 在线触发一次官方 torch.hub 下载，把权重和仓库代码存入默认 TORCH_HOME 缓存目录
-m = torch.hub.load("chenyaofo/pytorch-cifar-models", "cifar10_resnet20", pretrained=True)
-print("Prepared CIFAR-10 and ResNet-20 hub cache. Checkpoint SHA-256 ready for offline use.")
+# 在线触发一次固定提交的官方 torch.hub 下载，把权重和仓库代码存入默认 TORCH_HOME 缓存目录
+m = torch.hub.load(
+    "chenyaofo/pytorch-cifar-models:{{get:cfg.MODEL_REVISION|raw}}",
+    "cifar10_resnet20", pretrained=True,
+)
+print("Prepared pinned CIFAR-10 ResNet-20 source and checkpoint cache.")
 EOF
 ```
 
@@ -66,6 +69,7 @@ export NUMEXPR_NUM_THREADS=1 VECLIB_MAXIMUM_THREADS=1
 python src/run_all.py
 
 # 服务器上已有激活 bundle 与 checkpoints/m10d_final.pt 时（本项目标准快速重算模式，实测约 {{get:runall.total_seconds|num:1}} 秒）：
+# --skip-extract 也会先逐包校验 manifest、数组形状、底图集合、trial 完整性和标签一致性
 python src/run_all.py --skip-extract --skip-train
 
 # 单独从 JSON 重建全部 24 张表与报告.md / README.md：

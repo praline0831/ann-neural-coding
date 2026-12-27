@@ -76,6 +76,13 @@ def main():
                                                ["--device", device, "--batch-size", "256", "--resume"],
                                                "extract.log")
 
+    from data_utils import validate_dataset_bundle
+    meta = json.loads((ROOT / "activations" / "meta.json").read_text(encoding="utf-8"))
+    for ds_key in sorted(meta["datasets"]):
+        validate_dataset_bundle(meta, ds_key)
+    summary["validated_datasets"] = len(meta["datasets"])
+    print("[run_all] Validated %d activation bundles." % len(meta["datasets"]), flush=True)
+
     if not args.skip_train:
         final_ck = ROOT / "checkpoints" / "m10d_final.pt"
         if final_ck.exists():

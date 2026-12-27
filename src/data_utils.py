@@ -11,8 +11,8 @@ import torch.nn.functional as F
 from torchvision.transforms.functional import gaussian_blur
 
 from config import (
-    ACT_DIR, CLASSES, CONV_LAYERS, MEAN, N_POOL_UNITS, N_UNITS_PER_LAYER,
-    ROOT, SPLIT_SEED, STD, UNIT_SEED,
+    ACT_DIR, CLASSES, CONV_LAYERS, MEAN, MODEL_REVISION, N_POOL_UNITS,
+    N_UNITS_PER_LAYER, PRETRAINED_WEIGHT_SHA256, ROOT, SPLIT_SEED, STD, UNIT_SEED,
 )
 
 LAYER_KEYS = CONV_LAYERS + ["gap_" + c for c in CONV_LAYERS] + ["pool", "logits"]
@@ -20,14 +20,14 @@ LAYER_KEYS = CONV_LAYERS + ["gap_" + c for c in CONV_LAYERS] + ["pool", "logits"
 
 def get_hub_repo_dir():
     hub_dir = Path(torch.hub.get_dir())
-    cand = hub_dir / "chenyaofo_pytorch-cifar-models_master"
-    if cand.exists() and (cand / "hubconf.py").exists():
+    cand = hub_dir / ("chenyaofo_pytorch-cifar-models_" + MODEL_REVISION)
+    if cand.is_dir() and (cand / "hubconf.py").is_file():
         return cand
-    # fallback to searching known hub cache layouts
-    for p in hub_dir.glob("chenyaofo_pytorch-cifar-models*"):
-        if (p / "hubconf.py").exists():
-            return p
-    raise FileNotFoundError("Local torch hub repo cache not found in " + str(hub_dir))
+    raise FileNotFoundError(
+        "Pinned torch hub repo cache not found: %s. Prepare it with "
+        "torch.hub.load('chenyaofo/pytorch-cifar-models:%s', 'cifar10_resnet20', pretrained=True)."
+        % (cand, MODEL_REVISION)
+    )
 
 
 def get_checkpoint_path():
@@ -39,10 +39,12 @@ def get_checkpoint_path():
 
 
 def build_model(pretrained=True, device=None):
-    """Load ResNet-20 strictly from local hub cache (no network access)."""
+    """Load the pinned ResNet-20 source and verify pretrained weights before use."""
     repo_dir = get_hub_repo_dir()
     model = torch.hub.load(str(repo_dir), "cifar10_resnet20", source="local",
                            pretrained=pretrained, trust_repo=True)
+    if pretrained and weight_sha256() != PRETRAINED_WEIGHT_SHA256:
+        raise RuntimeError("Pretrained checkpoint SHA-256 does not match the pinned experiment weight")
     if device is not None:
         model.to(device)
     model.eval()
@@ -288,6 +290,71 @@ def save_npz(path, d):
     # Remove legacy .npz file if present at `path` to avoid duplicate disk usage on server
     if path.exists() and path.is_file():
         path.unlink()
+
+
+def validate_dataset_bundle(meta, ds_key, act_dir=ACT_DIR):
+    """Validate one committed bundle description against its on-disk arrays without modifying it."""
+    info = meta["datasets"][ds_key]
+    bundle_dir = (Path(act_dir) / info["file"]).with_suffix("")
+    if not bundle_dir.is_dir():
+        raise ValueError("Missing activation bundle for %s: %s" % (ds_key, bundle_dir))
+    man = json.loads((bundle_dir / "manifest.json").read_text(encoding="utf-8"))
+    keys, shapes = man["keys"], man["shapes"]
+    if len(keys) != len(set(keys)):
+        raise ValueError("Duplicate manifest keys in " + ds_key)
+    required = set(LAYER_KEYS + ["image_idx", "trial_idx", "labels"])
+    is_rotation = info.get("noise_type") == "rotation_gauss"
+    if is_rotation:
+        required.update(["stim_idx", "angle_idx", "theta_deg"])
+    missing = required - set(keys)
+    if missing:
+        raise ValueError("Missing arrays for %s: %s" % (ds_key, sorted(missing)))
+
+    arrays = {}
+    for key in keys:
+        path = bundle_dir / (key + ".npy")
+        if not path.is_file():
+            raise ValueError("Missing array file for %s: %s" % (ds_key, path))
+        arr = np.load(path, mmap_mode="r")
+        if list(arr.shape) != shapes[key]:
+            raise ValueError("Manifest shape mismatch for %s/%s" % (ds_key, key))
+        arrays[key] = arr
+
+    trials = int(info["trials"])
+    n_groups = int(info.get("n_stim", info["n_images"]))
+    n_rows = n_groups * trials
+    for key in LAYER_KEYS:
+        if key in CONV_LAYERS:
+            width = len(meta["unit_idx"][key])
+        elif key.startswith("gap_"):
+            width = int(meta["shapes"][key[4:]][0])
+        elif key == "pool":
+            width = len(meta["unit_idx"]["pool"])
+        else:
+            width = len(meta["classes"])
+        if arrays[key].shape != (n_rows, width):
+            raise ValueError("Unexpected shape for %s/%s: %s" % (ds_key, key, arrays[key].shape))
+    for key in required - set(LAYER_KEYS) - {"theta_deg"}:
+        if arrays[key].shape != (n_rows,):
+            raise ValueError("Unexpected shape for %s/%s: %s" % (ds_key, key, arrays[key].shape))
+
+    group_key = "stim_idx" if is_rotation else "image_idx"
+    group = np.asarray(arrays[group_key])
+    trial = np.asarray(arrays["trial_idx"])
+    labels = np.asarray(arrays["labels"])
+    unique, first, inverse = np.unique(group, return_index=True, return_inverse=True)
+    if len(unique) != n_groups or not np.array_equal(labels, labels[first][inverse]):
+        raise ValueError("Inconsistent stimuli or labels in " + ds_key)
+    if trial.min() < 0 or trial.max() >= trials:
+        raise ValueError("Trial index outside expected range in " + ds_key)
+    if not np.array_equal(np.sort(inverse * trials + trial), np.arange(n_rows)):
+        raise ValueError("Missing or duplicate stimulus/trial rows in " + ds_key)
+    expected_images = np.asarray(meta["splits"][info["split"]], dtype=np.int64)
+    if not np.array_equal(np.unique(arrays["image_idx"]), expected_images):
+        raise ValueError("Image split mismatch in " + ds_key)
+    if is_rotation and not np.allclose(arrays["theta_deg"], info["angles_deg"], rtol=0.0, atol=0.0):
+        raise ValueError("Rotation angle grid mismatch in " + ds_key)
+    return info
 
 
 def load_dataset(meta, ds_key):

@@ -9,7 +9,7 @@ from sklearn.linear_model import LogisticRegression
 from sklearn.model_selection import GroupKFold
 from sklearn.preprocessing import StandardScaler
 
-from config import ACT_DIR, MIN_MEAN_ACTIVE
+from config import ACT_DIR, LR_C_SHUFFLE, MIN_MEAN_ACTIVE
 from data_utils import aligned_labels, load_dataset, load_meta, to_aligned, trial_shuffle
 from spawn_cv import run_spawn_cv_jobs
 from stats_utils import (
@@ -139,7 +139,7 @@ def main():
         jid_s = '%s__%s' % (jid_t[0], jid_t[1])
         flat_tasks.append((jid_s, ck, N, d_i, u))
     collected, n_nonconv_total = run_spawn_cv_jobs(
-        cond_arrays, y_rep, n_img, T1, flat_tasks, method='logreg', C=0.5, n_splits=CV_FOLDS_SHUF,
+        cond_arrays, y_rep, n_img, T1, flat_tasks, method='logreg', C=LR_C_SHUFFLE, n_splits=CV_FOLDS_SHUF,
         max_workers=6, cache_dir=ACT_DIR / '_work', cache_tag='noise_shuffle')
 
     shuf_res = {}
@@ -167,7 +167,8 @@ def main():
     res = {
         "sc_nc": nc_json,
         "shuffle_cv": {
-            "metric": "10-class single-trial cross-validated LogReg accuracy (C=1.0, StandardScaler fit within training fold, fixed fold partitions shared across original and all shuffles)",
+            "C": LR_C_SHUFFLE,
+            "metric": "10-class single-trial cross-validated LogReg accuracy (C=%.1f, StandardScaler fit within training fold, fixed fold partitions shared across original and all shuffles)" % LR_C_SHUFFLE,
             "shuffle_definition": "Within each base image, permute trial indices independently per unit (preserves each unit's exact conditional distribution given that image, breaks cross-unit co-fluctuation)",
             "training_protocol": "Decoders are trained and tested on corresponding distributions: original data trained/tested on original; shuffled data trained/tested on trial-shuffled data (averaged over %d independent shuffle replicates)" % R_SHUF_REPS,
             "cv_folds": CV_FOLDS_SHUF, "n_unit_draws": N_DRAWS_SHUF, "n_shuffle_replicates": R_SHUF_REPS,

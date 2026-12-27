@@ -1,7 +1,7 @@
 {
   "pptx_filename": "L4_Project_汇报_原生可编辑.pptx",
-  "pptx_sha256": "f6dfcf6df35ce3acb1f8fbed0c8764282cfbf25c14bef9a229fbbc592f4eb15f",
-  "pptx_bytes": 264311,
+  "pptx_sha256": "e2a61e5d92965fc066b554ee87a0a781a497ecfb85e8de6f5f4250ce47089e44",
+  "pptx_bytes": 264541,
   "native_inventory": {
     "slide_count": 28,
     "total_shapes": 626,
@@ -128,11 +128,11 @@
     },
     {
       "page": 15,
-      "title": "关键转折：噪声增强训练把抗噪瓶颈定位到训练分布",
+      "title": "关键转折：同架构经噪声训练后实现强抗噪",
       "speaker": "成员 3",
       "kind": "必讲",
       "duration_sec": 65,
-      "notes_chars": 399
+      "notes_chars": 440
     },
     {
       "page": 16,
@@ -140,7 +140,7 @@
       "speaker": "成员 3",
       "kind": "必讲",
       "duration_sec": 60,
-      "notes_chars": 360
+      "notes_chars": 411
     },
     {
       "page": 17,
@@ -200,11 +200,11 @@
     },
     {
       "page": 24,
-      "title": "总结：抗噪能力由“噪声几何”与“训练分布”共同决定",
+      "title": "总结：抗噪表现取决于噪声几何与训练所得表征",
       "speaker": "成员 4（收尾）",
       "kind": "总结必讲",
       "duration_sec": 50,
-      "notes_chars": 318
+      "notes_chars": 327
     },
     {
       "page": 25,
@@ -271,6 +271,6 @@
     "overflow_count": 0,
     "overflows": []
   },
-  "pdf_sha256": "9bbe0aad4cd74b355ac2c3a30d98f75ebd07cc1723e0a466988d696653dbde6a",
-  "pdf_bytes": 781896
+  "pdf_sha256": "99792275339b744593f1e2c2d58a5c29fffff3eca948b9b9bfe5ff00ae5bd369",
+  "pdf_bytes": 782018
 }

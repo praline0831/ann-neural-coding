@@ -122,6 +122,24 @@ def format_value(val, fmt):
     raise ValueError("Unknown format '%s'" % fmt)
 
 
+def validate_provenance(ctx):
+    import config as cfg
+
+    if ctx["meta"].get("model_revision") != cfg.MODEL_REVISION:
+        raise ValueError("meta.json model revision does not match src/config.py")
+    if ctx["meta"].get("weight_sha256") != cfg.PRETRAINED_WEIGHT_SHA256:
+        raise ValueError("meta.json pretrained weight hash does not match src/config.py")
+    if ctx["noise"]["shuffle_cv"].get("C") != cfg.LR_C_SHUFFLE:
+        raise ValueError("noise_results.json LogReg C does not match src/config.py")
+    for layer, result in ctx["cs"]["layers"].items():
+        if result.get("cv_folds") != cfg.CORR_CV_FOLDS:
+            raise ValueError("corr_sweep_results.json CV folds mismatch for " + layer)
+    for layer in ("pool", "layer3"):
+        available = set(ctx["rob"]["main_gaussian_reference"][layer])
+        if not {"0.05", "0.1", "0.2"}.issubset(available):
+            raise ValueError("Missing same-image Gaussian references for Fig 20B in " + layer)
+
+
 def build_context(act_dir, repo_root):
     import config as cfg_mod
 
@@ -163,6 +181,8 @@ def build_context(act_dir, repo_root):
         "ROT_PER_CLASS": cfg_mod.ROT_PER_CLASS,
         "LR_C_CLEAN": cfg_mod.LR_C_CLEAN,
         "LR_C_NOISY": cfg_mod.LR_C_NOISY,
+        "CORR_CV_FOLDS": cfg_mod.CORR_CV_FOLDS,
+        "MODEL_REVISION": cfg_mod.MODEL_REVISION,
         "N_BOOTSTRAP": cfg_mod.N_BOOTSTRAP,
         "MIN_MEAN_ACTIVE": cfg_mod.MIN_MEAN_ACTIVE,
         "PAIR_CAT_DOG": list(cfg_mod.PAIR_CAT_DOG),
@@ -239,6 +259,7 @@ def build_context(act_dir, repo_root):
             sum(ctx["info"]["per_unit"]["clean"][l]["mi_median"] for l in ("relu", "layer1", "layer2")) / 3.0
         ) / ctx["info"]["per_unit"]["clean"]["layer3"]["mi_median"],
     }
+    validate_provenance(ctx)
     return ctx
 
 

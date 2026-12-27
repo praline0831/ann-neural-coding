@@ -182,6 +182,7 @@
       },
       "ridge_added_to_cov": 1.0385865718126296e-07,
       "n_nonconverged_folds": 0,
+      "cv_folds": 3,
       "method_note": "Moment-matched Gaussian noise simulation around each base image's trial mean (preserves image-specific signal); decoders trained/tested via 3-fold GroupKFold by base image (C=0.1 LogReg, first 4 trials per training image for fitting, all 30 test trials per held-out image). Real and real-shuffled (2 permutations) anchors evaluated on identical CV folds and the same 4 random unit draws per N.",
       "appendix_gaussian_bound_bits": {
         "N": [
@@ -458,6 +459,7 @@
       },
       "ridge_added_to_cov": 2.688019536435604e-08,
       "n_nonconverged_folds": 0,
+      "cv_folds": 3,
       "method_note": "Moment-matched Gaussian noise simulation around each base image's trial mean (preserves image-specific signal); decoders trained/tested via 3-fold GroupKFold by base image (C=0.1 LogReg, first 4 trials per training image for fitting, all 30 test trials per held-out image). Real and real-shuffled (2 permutations) anchors evaluated on identical CV folds and the same 4 random unit draws per N.",
       "appendix_gaussian_bound_bits": {
         "N": [

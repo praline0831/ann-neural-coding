@@ -20,13 +20,13 @@ from torchvision.transforms.functional import gaussian_blur
 
 from config import (
     ACT_DIR, CLASSES, CONV_LAYERS, MASK_PS, MASK_SEED_BASE, MASK_TRIALS, MEAN,
-    N_CLEAN_PER_CLASS, N_NOISY_PER_CLASS, N_ROB_PER_CLASS, NOISE_SEED_BASE,
-    PIXEL_SIGMAS, ROB_SIGMAS, ROB_TRIALS, ROOT, ROT_PER_CLASS, SPLIT_SEED, STD,
-    TRIALS_NOISY, UNIF_SIGMAS, UNIF_TRIALS,
+    MODEL_REVISION, N_CLEAN_PER_CLASS, N_NOISY_PER_CLASS, N_ROB_PER_CLASS,
+    NOISE_SEED_BASE, PIXEL_SIGMAS, ROB_SIGMAS, ROB_TRIALS, ROOT, ROT_PER_CLASS,
+    SPLIT_SEED, STD, TRIALS_NOISY, UNIF_SIGMAS, UNIF_TRIALS,
 )
 from data_utils import (
     LAYER_KEYS, Recorder, build_model, run_image_pass, sample_unit_indices,
-    save_npz, weight_sha256,
+    save_npz, validate_dataset_bundle, weight_sha256,
 )
 
 ROT_ANGLES_DEG = np.linspace(0.0, 350.0, 36).tolist()
@@ -246,15 +246,32 @@ def main():
         jobs = [j for j in jobs if j[0] in only_keys]
         print("Running subset of jobs (%d): %s" % (len(jobs), sorted(only_keys)), flush=True)
 
+    # Reuse only bundles produced by the same model, unit sample, splits and exact dataset settings.
+    reusable_meta = None
+    if args.resume and meta_path.exists():
+        prev = json.loads(meta_path.read_text(encoding="utf-8"))
+        if (prev.get("model_revision") == MODEL_REVISION
+                and prev.get("weight_sha256") == weight_sha256()
+                and prev.get("splits") == splits
+                and prev.get("unit_idx") == unit_idx
+                and prev.get("shapes") == shapes):
+            reusable_meta = prev
+        else:
+            print("Existing metadata is incompatible; previously saved datasets will not be skipped.", flush=True)
+
     # clean accuracy from clean pass
     clean_acc = None
     for idx, (key, desc, maker) in enumerate(jobs):
         out_path = ACT_DIR / desc["file"]
-        if args.resume and out_path.exists() and meta_path.exists():
-            prev = json.loads(meta_path.read_text(encoding="utf-8"))
-            if key in prev.get("datasets", {}) and prev["datasets"][key]["file"] == desc["file"]:
+        if (reusable_meta is not None
+                and reusable_meta.get("datasets", {}).get(key) == desc):
+            try:
+                validate_dataset_bundle(reusable_meta, key)
+            except (ValueError, TypeError, KeyError, OSError, EOFError) as exc:
+                print("[%d/%d] regenerate invalid bundle %s: %s" % (idx + 1, len(jobs), key, exc), flush=True)
+            else:
                 datasets_meta[key] = desc
-                print("[%d/%d] skip existing %s" % (idx + 1, len(jobs), key), flush=True)
+                print("[%d/%d] skip validated %s" % (idx + 1, len(jobs), key), flush=True)
                 continue
         ts = time.time()
         d = maker()
@@ -296,6 +313,7 @@ def _write_meta(meta_path, unit_idx, shapes, splits, datasets_meta, args, dev, t
     import data_utils as du
     meta = {
         "model": "cifar10_resnet20 (chenyaofo/pytorch-cifar-models, local cache)",
+        "model_revision": MODEL_REVISION,
         "weight_sha256": weight_sha256() if Path_exists_ckpt() else None,
         "classes": CLASSES,
         "mean": MEAN, "std": STD,
