@@ -8,7 +8,7 @@ template matching; deck p39-47), applied to the CIFAR-10 ResNet-20 activations.
   Fig 13: decoding accuracy vs input noise — layer3 (512u)
   Fig 14: MLE decoding accuracy by layer, at sigma=0.01 and sigma=0.1
 
-Decoders (templates f_i(s) estimated on the clean pass, evaluated on noisy trials):
+Decoders (fit on independent clean images, score on the same held-out images as SDT):
   * WTA : argmax unit -> its preferred class
   * COM : center-of-mass  shat = sum_i r_i * onehot(pref_i)        (deck p44)
   * MLE : template matching  argmax_s sum_i r_i log f_i(s)         (deck p45-46)
@@ -22,19 +22,15 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
 
-from analyze_basics import align_trials
-from analyze_sdt import SIGMA_FILES, SIGMAS, image_labels
-
-CLASSES = ["airplane", "automobile", "bird", "cat", "deer",
-           "dog", "frog", "horse", "ship", "truck"]
-LAYERS = ["relu", "layer1", "layer2", "layer3", "pool"]
-MIN_MEAN = 1e-4
+from analyze_basics import LAYERS, MIN_MEAN
+from analyze_sdt import SIGMA_FILES, SIGMAS, evaluation_split
 
 
-def build_templates(clean, name):
-    """Class tuning curves f_i(s) from the clean pass, plus each unit's preferred class."""
-    A = clean[name]
-    y = clean["labels"]
+def build_templates(clean, name, clean_fit):
+    """Fit class tuning, preferred class and activity filter on independent clean images."""
+    # Accumulate class means and template scores in float64 to resolve close class scores.
+    A = clean[name][clean_fit].astype(np.float64)
+    y = clean["labels"][clean_fit]
     T = np.stack([A[y == c].mean(0) for c in range(10)], axis=1)   # (units, classes)
     pref = T.argmax(1)
     active = A.mean(0) > MIN_MEAN
@@ -60,20 +56,18 @@ def main():
     clean = np.load(root / "activations" / "clean.npz")
     data = {s: np.load(root / "activations" / SIGMA_FILES[s]) for s in SIGMAS}
 
-    templates = {name: build_templates(clean, name) for name in LAYERS}
+    clean_fit, test, split = evaluation_split(clean, data)
+    templates = {name: build_templates(clean, name, clean_fit) for name in LAYERS}
     res = {"decoders": ["wta", "com", "mle"], "sigma_grid": SIGMAS,
-           "net_acc": {}, "by_layer": {}}
+           "split": split, "net_acc": {}, "by_layer": {}}
 
     for s in SIGMAS:
         d = data[s]
-        res["net_acc"][str(s)] = float((d["logits"].argmax(1) == d["labels"]).mean())
-        yimg = image_labels(d)
-        labels_rep = np.repeat(yimg, int(d["trial_idx"].max()) + 1)
+        labels = d["labels"][test]
+        res["net_acc"][str(s)] = float((d["logits"][test].argmax(1) == labels).mean())
         for name in LAYERS:
-            arr = align_trials(d, name)
-            R = arr.reshape(-1, arr.shape[2])
             T, pref, active = templates[name]
-            wta, com, mle = decode_all(R, labels_rep, T, pref, active)
+            wta, com, mle = decode_all(d[name][test], labels, T, pref, active)
             res["by_layer"].setdefault(name, {})[str(s)] = {"wta": wta, "com": com, "mle": mle}
         print(f"sigma={s:.2f}  net10={res['net_acc'][str(s)]:.3f}  " +
               "  ".join(f"{n}: wta={res['by_layer'][n][str(s)]['wta']:.3f} "
@@ -96,9 +90,10 @@ def main():
         ax.set_xticks(SIGMAS, labels=[f"{s:g}" for s in SIGMAS], fontsize=8)
         ax.set_ylim(0.05, 1.02)
         ax.set_xlabel("input noise σ")
-        ax.set_ylabel("10-class accuracy")
+        ax.set_ylabel("Held-out 10-class accuracy")
         ax.set_title(f"Fig {fig_no}. Population decoding of stimulus class — {name}\n"
-                     "(templates fit on clean pass)")
+                     f"{split['clean_fit']:,} clean images for templates   ·   "
+                     f"{split['noisy_test']} separate test images")
         ax.legend(fontsize=8, loc="lower left")
         ax.grid(alpha=0.3, which="both")
         fig.tight_layout()
@@ -116,16 +111,16 @@ def main():
         ax.text(len(LAYERS) - 0.5, res["net_acc"][str(s)], f" net σ={s:g}",
                 va="bottom", ha="right", fontsize=7, color="gray")
     ax.set_xticks(x, LAYERS)
-    ax.set_ylabel("10-class accuracy (MLE decoder)")
+    ax.set_ylabel("Held-out 10-class accuracy (MLE decoder)")
     ax.set_ylim(0, 1.0)
-    ax.set_title("Fig 14. MLE population decoding accuracy by layer")
+    ax.set_title(f"Fig 14. MLE template matching on {split['noisy_test']} held-out images")
     ax.legend()
     ax.grid(axis="y", alpha=0.3)
     fig.tight_layout()
     fig.savefig(root / "figures" / "fig14_decoding_by_layer.png", dpi=150)
     plt.close(fig)
 
-    (root / "activations" / "decode_results.json").write_text(json.dumps(res, indent=2))
+    (root / "activations" / "decode_results.json").write_text(json.dumps(res, indent=2, allow_nan=False))
     print("figures -> fig12/13/14, stats -> activations/decode_results.json")
 
 

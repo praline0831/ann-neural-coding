@@ -53,8 +53,8 @@ python src/analyze_corr_sweep.py
 |---|---|
 | Tuning curve ⟨r\|s⟩=f(s)（Basics） | Fig 1：逐单元类别调谐曲线 |
 | 响应变异性（方差与均值、Fano factor） | Fig 3 的虚线标出方差与均值相等的位置，Fig 4 比较 FF 与相对变异性 CV² |
-| SDT / ROC / d′（Encoding，Britten 1992） | 下周：逐单元 d′ → neurometric vs 网络 psychometric |
-| WTA / MLE template matching 解码（Decoding） | 第 3 周：群体解码 vs 层深 |
+| SDT / ROC / d′（Encoding，Britten 1992） | Fig 5–7 的留出图片二分类表现与耐噪阈值 |
+| WTA / MLE template matching 解码（Decoding） | Fig 12–14 的十分类解码与层间比较 |
 | Spike train information 直接法（HW: SpikeTrainInfo） | Fig 8–9 的单元和群体互信息及标签置换对照 |
 | Signal/Noise correlation、shuffle 对照、I vs N | Fig 10–11 的输入噪声相关、图内打乱与留出图片解码 |
 
@@ -82,37 +82,29 @@ python src/analyze_corr_sweep.py
 额外排除均值不超过该单元同档跨图均值 1% 的组合后，pooled 与 layer3 的相对次序不变。
 各档统计见 [results.json](activations/results.json) 的 `variability_by_sigma`。
 
-## 第 2 周结果：SDT / neurometric vs psychometric（复刻 Britten 1992）
+## 第 2 周结果　单元、群体与网络的二分类表现
 
-数据：σ ∈ {0.01, 0.02, 0.03, 0.05, 0.1, 0.2, 0.3, 0.4}（每档 100 图/类 × 20 trials，图像子集与噪声种子跨档一致）。
-示例轴：**cat vs dog**；"最佳单元" = layer3 中偏好 cat/dog 的 108 个单元里 AUC@σ=0.02 最高者（unit #121，AUC=0.894）。
+**图 5–7 和图 12–14 共用按原图编号划分的数据。** 原始文件中，干净图与加噪原图重合 224 张。拟合单元偏好和解码模板时排除重合图片，保留 1,776 张独立干净图。加噪图按类别分层随机等分（种子 42），每类 50 张训练、50 张测试。同图的 20 次试验和 8 档噪声始终属于同一组。其他图按各自的实验设计使用原始数据。
 
-| σ | 网络整体 acc | 网络 cat-vs-dog | 最佳单元 | 群体 layer3(512u) | 群体 pooled(64d) |
-|---|---|---|---|---|---|
-| 0.01 | 0.907 | 0.915 | 0.847 | 0.920 | 0.914 |
-| 0.02 | 0.870 | 0.900 | 0.813 | 0.908 | 0.900 |
-| 0.03 | 0.802 | 0.862 | 0.761 | 0.897 | 0.890 |
-| 0.05 | 0.587 | 0.754 | 0.642 | 0.844 | 0.827 |
-| 0.10 | 0.197 | 0.528 | 0.500 | 0.661 | 0.601 |
-| 0.20 | 0.120 | 0.499 | 0.500 | 0.586 | 0.577 |
+- [图 5](figures/fig5_roc_by_noise.png) 以猫为阳性类，偏好狗的单元将激活值取反后评分。按 σ=0.02 的训练集 AUC（ROC 曲线下的面积）从 107 个偏好猫或狗的 layer3 单元中选出 **#411**，该单元偏好狗。训练集 AUC 为 0.950，测试集为 0.939。
+- [图 6](figures/fig6_neurometric_psychometric.png) 在每档噪声的训练图上拟合判据和群体线性权重，网络保持原有输出层。四种方法在相同的 100 张猫狗测试图上比较，每档 2,000 次试验。
 
-关键图与结论：
+| σ | 网络 | 单元 #411 | layer3 群体（512 个单元） | pooled 群体（64 维） |
+|---:|---:|---:|---:|---:|
+| 0.01 | 89.20% | 91.10% | 90.70% | 88.95% |
+| 0.02 | 89.70% | 85.20% | 90.15% | 89.70% |
+| 0.03 | 86.50% | 82.25% | 90.05% | 89.80% |
+| 0.05 | 74.50% | 76.10% | 86.20% | 82.00% |
+| 0.10 | 52.90% | 56.95% | 63.50% | 60.45% |
+| 0.20 | 50.15% | 50.10% | 56.40% | 55.15% |
+| 0.30 | 50.75% | 49.30% | 54.40% | 52.90% |
+| 0.40 | 51.25% | 48.60% | 52.25% | 50.05% |
 
-- **Fig 5**（[fig5_roc_by_noise.png](figures/fig5_roc_by_noise.png)）：单元 #121 的 ROC 随 σ 逐步退化到对角线。
-  注意 σ≥0.3 时 ROC **低于对角线**——该单元在重噪声下发生"反调谐"（dog 响应反而更高），重噪声/
-  clamp 饱和伪影都有可能，值得在讨论里交代。
-- **Fig 6**（[fig6_neurometric_psychometric.png](figures/fig6_neurometric_psychometric.png)）：
-  - 耐噪阈值 σ\* 是正确率降至 75% 时的噪声强度，**阈值越高，耐噪能力越强**。
-    在猫狗二分类中，单元 #121 的阈值约为 0.0314，低于网络的 0.0506。
-  - 按噪声强度分别拟合的群体线性读出阈值更高，pooled 约为 0.0634，layer3 约为 0.0713。
-    群体读出与网络使用的测试图片范围不同，这些数值仅作描述性比较。
-  - 另作参照，网络的十分类准确率从无噪声时的 92.45% 降至 σ=0.1 时的 19.7%，不参与上述二分类阈值计算。
-- **Fig 7**（[单元与网络的阈值散点图](figures/fig7_thresholds_scatter.png)）按每个 layer3 单元
-  最偏好和最不偏好的两个类别分别比较。在 489 个可测单元中，**418 个（85.5%）比网络更早降至 75%**，
-  其余 71 个阈值高于网络。另有 23 个单元在最低噪声下已低于 75%，未计入比较。
+耐噪阈值 σ\* 表示正确率首次降至 75% 时的噪声强度，越高表示越耐噪。这次划分下，网络（0.0489）和 #411（0.0520）接近。按噪声档拟合的两种群体读出阈值更高，pooled 为 0.0626，layer3 为 0.0704。
 
-复现：`python src/extract_activations.py --tag sXXX --sigma <σ>`（0.01/0.02/0.03/0.05/0.2/0.3/0.4 已跑），
-`python src/analyze_sdt.py`。统计见 `activations/sdt_results.json`。
+[图 7](figures/fig7_thresholds_scatter.png) 按各单元在独立干净图上最偏好和最不偏好的两个类别比较。**474 个可测单元中，413 个（87.1%）的阈值低于网络**，61 个高于网络。另有 38 个单元在最低噪声档已低于 75%。这里的类别对随单元改变，例如 #411 对应狗和汽车。
+
+运行 `python src/analyze_sdt.py` 可复现。分组信息、训练判据、测试正确率与阈值见 [sdt_results.json](activations/sdt_results.json) 的 `split`、`train_criteria`、`unit_curve`、`pair_thresholds` 和 `threshold_counts`。
 
 ## 第 3 周结果　单元与群体的类别互信息
 
@@ -142,24 +134,21 @@ python src/analyze_corr_sweep.py
 
 运行 `python src/analyze_info.py` 和 `python src/analyze_noise.py` 可复现图 8–11。统计见 [info_results.json](activations/info_results.json) 与 [noise_results.json](activations/noise_results.json)。后者的 `heldout_s01` 按比例存储准确率和变化量，乘以 100 可分别得到百分数和百分点。
 
-## 第 5 周结果：群体解码（WTA / Center-of-Mass / MLE 模板匹配）
+## 第 5 周结果　群体十分类解码
 
-课件 Decoding 模块（p39-47）的迁移。模板 f_i(s) = clean pass 的类均值；三种读出作用于 noisy trials：
-WTA（取激活最大单元的偏好类）、Center-of-Mass（`ŝ ∝ Σ r_i·onehot(pref_i)`，p44）、
-MLE 模板匹配（`argmax_s Σ r_i log f_i(s)`，p45-46）。基准 = 网络自带 logits。
+[图 12（pool）](figures/fig12_decoding_accuracy_pool.png) 和 [图 13（layer3）](figures/fig13_decoding_accuracy_layer3.png) 比较三种读出。WTA 取激活最强单元的偏好类别，COM 按偏好类别加总激活值，MLE 模板匹配取分数 `Σᵢ rᵢ log(fᵢ(s) + 0.001)` 最大的类别。fᵢ(s) 是单元 i 在类别 s 上的平均响应。
 
-| σ | 网络 logits | pool MLE | pool COM | layer3 MLE | layer3 COM |
-|---|---|---|---|---|---|
-| 0.01 | 0.907 | 0.902 | 0.873 | 0.899 | 0.881 |
-| 0.05 | 0.587 | 0.580 | 0.627 | 0.595 | 0.600 |
-| 0.10 | 0.197 | 0.199 | 0.259 | 0.222 | 0.233 |
+用 1,776 张独立干净图确定活跃单元、偏好和模板，八档噪声共用一套模板。各读出与网络都在相同的 500 张留出图片上评估，每档 10,000 次试验。下表列出其中三档。
 
-- **Fig 12–13**（[fig12](figures/fig12_decoding_accuracy_pool.png)、[fig13](figures/fig13_decoding_accuracy_layer3.png)）：
-  这里评估的是十分类，Fig 6 的耐噪阈值针对猫狗二分类。σ=0.01 时，MLE（约 90%）接近网络（90.7%），
-  COM 略低（约 87–88%），WTA 约为 73%。σ=0.1 时，网络准确率降至 19.7%，pool 的 COM（25.9%）高于 MLE（19.9%）。
-- **Fig 14**（[fig14](figures/fig14_decoding_by_layer.png)）：MLE 解码准确率按层对比（σ=0.01 vs 0.1）。
+| σ | 网络 | pool WTA | pool COM | pool MLE | layer3 WTA | layer3 COM | layer3 MLE |
+|---:|---:|---:|---:|---:|---:|---:|---:|
+| 0.01 | 91.10% | 73.92% | 87.08% | 90.99% | 71.04% | 87.66% | 90.53% |
+| 0.05 | 58.05% | 47.11% | 64.69% | 56.93% | 47.30% | 60.15% | 58.62% |
+| 0.10 | 20.00% | 16.43% | 27.26% | 20.34% | 21.10% | 24.19% | 22.76% |
 
-复现：`python src/analyze_decoding.py`。统计见 `activations/decode_results.json`。
+σ=0.01 时，layer3 和 pool 的模板匹配准确率接近网络。σ=0.10 时，pool 的 COM 比网络高 7.26 个百分点。[图 14](figures/fig14_decoding_by_layer.png) 展示这两档噪声下五层的模板匹配准确率。这里的十分类正确率与图 6 的猫狗二分类阈值分开报告。
+
+运行 `python src/analyze_decoding.py` 可复现。完整结果见 [decode_results.json](activations/decode_results.json)。
 
 ## 第 6 周结果：噪声相关强度 c 扫描（复现课件 Fig 68 思路）
 
@@ -185,9 +174,9 @@ p64-65）；`I(N,c) = ½ log det(S_sig+Cov_noise)/det(Cov_noise)`；real 曲线�
 | Fig 1 | 逐单元类别调谐曲线（浅层宽带 → 深层尖峰） | Tuning curve |
 | Fig 2 | 稀疏度随层深 0.013→0.49 | Tuning / V1→IT 选择性 |
 | Fig 3–4 | 方差与均值、FF 的层间分布、CV² 随输入噪声的变化 | 响应变异性 |
-| Fig 5 | 单单元 ROC 随输入噪声退化（重噪声下反调谐） | SDT/ROC（Britten 4B） |
-| Fig 6 | 猫狗二分类的耐噪阈值从低到高依次为单元 #121、网络、pooled 群体、layer3 群体 | Britten 4C |
-| Fig 7 | 在各自的类别对上，418/489 个单元的耐噪阈值低于网络 | 阈值散点 |
+| Fig 5 | 单元 #411 在留出猫狗图片上的 ROC 随输入噪声变化 | SDT/ROC（Britten 4B） |
+| Fig 6 | 猫狗二分类中，网络和 #411 的阈值接近，两种群体读出阈值更高 | Britten 4C |
+| Fig 7 | 在各自的类别对上，413/474 个可测单元的耐噪阈值低于网络 | 阈值散点 |
 | Fig 8–9 | 单元及群体互信息与随机标签基线 | Spike train information（Reinagel & Reid） |
 | Fig 10 | SC–NC 关系随层深增强 | Signal vs Noise Correlation |
 | Fig 11 | 图内打乱前后互信息估计与留出图片准确率的配对比较 | Noise Structure Affects Neural Coding + I vs N |
