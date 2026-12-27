@@ -8,6 +8,7 @@ Pass B (noisy):  100 images/class x N trials,      -> Fano factor / noise correl
                  (same image + fresh noise each trial == same stimulus, repeated presentation)
 
 Usage:
+  python src/extract_activations.py --all                # clean + all eight noise levels
   python src/extract_activations.py                      # clean + noisy(0.1) full run
   python src/extract_activations.py --tag s02 --sigma 0.2   # extra noisy pass only -> activations/noisy_s02.npz
 
@@ -16,6 +17,7 @@ files are directly comparable (same images, same noise realizations).
 """
 import argparse
 import json
+import os
 import time
 from pathlib import Path
 
@@ -23,6 +25,7 @@ import numpy as np
 import torch
 import torchvision
 from torchvision import transforms
+from experiment import NOISE_RUNS, noisy_filename
 
 MEAN = (0.4914, 0.4822, 0.4465)
 STD = (0.2470, 0.2435, 0.2616)
@@ -31,23 +34,19 @@ CLASSES = ["airplane", "automobile", "bird", "cat", "deer",
 CONV_LAYERS = ["relu", "layer1", "layer2", "layer3"]
 N_UNITS_PER_LAYER = 512
 BATCH = 512
+MODEL_REVISION = "786c16252c0fc58ee9adac063f8337cc4a7a497a"
+UNIT_SEED = 1234
 
 
 def build_model():
-    try:
-        model = torch.hub.load("chenyaofo/pytorch-cifar-models",
-                               "cifar10_resnet20", pretrained=True, trust_repo=True)
-    except Exception:
-        # offline fallback: load from the local torch.hub cache
-        import os
-        repo = os.path.expanduser("~/.cache/torch/hub/chenyaofo_pytorch-cifar-models_master")
-        model = torch.hub.load(repo, "cifar10_resnet20", source="local",
-                               pretrained=True, trust_repo=True)
+    # An explicit revision lets Torch Hub reuse the cache without probing the default branch.
+    model = torch.hub.load(f"chenyaofo/pytorch-cifar-models:{MODEL_REVISION}",
+                           "cifar10_resnet20", pretrained=True, trust_repo=True)
     model.eval()
     return model
 
 
-def sample_unit_indices(model, seed=1234):
+def sample_unit_indices(model, seed=UNIT_SEED):
     """Deterministic subsample of (channel, position) units per conv layer."""
     named = dict(model.named_modules())
     rng = np.random.default_rng(seed)
@@ -60,7 +59,8 @@ def sample_unit_indices(model, seed=1234):
         for name in CONV_LAYERS:
             hooks.append(named[name].register_forward_hook(
                 lambda m, i, o, k=name: feats.__setitem__(k, o.shape[1:])))
-        named["fc"].register_forward_hook(lambda m, i, o: feats.__setitem__("fc", (i[0].shape[1],)))
+        hooks.append(named["fc"].register_forward_hook(
+            lambda m, i, o: feats.__setitem__("fc", (i[0].shape[1],))))
         model(dummy)
         for h in hooks:
             h.remove()
@@ -145,19 +145,55 @@ def run_pass(model, rec, dataset, img_idx, normalize, sigma, trials, seed):
     return out
 
 
+def save_pass(path, arrays):
+    # A partial write must not replace an earlier, usable run.
+    temp = path.with_suffix(".tmp.npz")
+    np.savez_compressed(temp, **arrays)
+    temp.replace(path)
+
+
+def record_run(meta_path, meta, tag, sigma):
+    """Publish the run only after its NPZ was successfully written."""
+    runs = {r["tag"]: r for r in meta.get("runs", [])}
+    runs[None] = {"tag": None, "sigma": meta["sigma"], "trials": meta["trials"]}
+    runs[tag] = {"tag": tag, "sigma": sigma, "trials": meta["trials"]}
+    meta["runs"] = sorted(runs.values(), key=lambda r: r["sigma"])
+    tmp = meta_path.with_suffix(".json.tmp")
+    tmp.write_text(json.dumps(meta, indent=2, allow_nan=False), encoding="utf-8")
+    tmp.replace(meta_path)
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--n-clean-per-class", type=int, default=200)
     ap.add_argument("--n-noisy-per-class", type=int, default=100)
     ap.add_argument("--trials", type=int, default=20)
-    ap.add_argument("--sigma", type=float, default=0.1)
+    ap.add_argument("--sigma", type=float, help="noise level for a single pass")
     ap.add_argument("--seed", type=int, default=0)
-    ap.add_argument("--tag", type=str, default=None,
-                    help="extra noisy-only run -> activations/noisy_<tag>.npz")
+    mode = ap.add_mutually_exclusive_group()
+    mode.add_argument("--all", action="store_true", help="extract clean and all eight standard noise levels")
+    mode.add_argument("--tag", help="extra noisy-only run -> activations/noisy_<tag>.npz")
     args = ap.parse_args()
+    if args.all and args.sigma is not None:
+        ap.error("--sigma is for a single pass only")
+    if args.tag is not None and not args.tag.replace("_", "").replace("-", "").isalnum():
+        ap.error("--tag must contain a name without path separators")
+    sigma = args.sigma if args.sigma is not None else NOISE_RUNS.get(args.tag, 0.1)
+    if not np.isfinite(sigma) or sigma <= 0 or min(args.trials, args.n_noisy_per_class, args.n_clean_per_class) < 1:
+        ap.error("sigma, trials and per-class sample counts must be positive")
 
     root = Path(__file__).resolve().parents[1]
-    (root / "activations").mkdir(exist_ok=True)
+    os.environ.setdefault("TORCH_HOME", str(root / "data" / "torch"))
+    output = root / "activations"
+    output.mkdir(exist_ok=True)
+    meta_path = output / "meta.json"
+    if args.tag is not None:
+        if not meta_path.exists() or not (output / "noisy.npz").exists():
+            ap.error("extract the default pass before adding a tag")
+        meta = json.loads(meta_path.read_text(encoding="utf-8"))
+        for key in ("seed", "trials", "n_noisy_per_class"):
+            if meta[key] != getattr(args, key):
+                ap.error(f"{key} must match the default pass ({meta[key]})")
 
     model = build_model()
     unit_idx, shapes = sample_unit_indices(model)
@@ -180,10 +216,10 @@ def main():
         clean = run_pass(model, rec, dataset, clean_idx, norm, sigma=0.0, trials=1, seed=args.seed)
         acc = float((clean["logits"].argmax(1) == clean["labels"]).mean())
         print(f"[clean] n={len(clean_idx)}  model accuracy on subset = {acc:.3f}  ({time.time()-t0:.0f}s)")
-        np.savez_compressed(root / "activations" / "clean.npz", **clean)
-        out_name = "noisy.npz"
+        save_pass(output / "clean.npz", clean)
         meta = {
             "model": "cifar10_resnet20 (chenyaofo/pytorch-cifar-models)",
+            "model_revision": MODEL_REVISION, "unit_seed": UNIT_SEED,
             "classes": CLASSES,
             "mean": MEAN, "std": STD,
             "conv_layers": CONV_LAYERS,
@@ -192,26 +228,27 @@ def main():
             "n_clean_per_class": args.n_clean_per_class,
             "n_noisy_per_class": args.n_noisy_per_class,
             "trials": args.trials,
-            "sigma": args.sigma,
+            "sigma": sigma,
             "seed": args.seed,
             "clean_subset_accuracy": acc,
-            "runs": [{"tag": None, "sigma": args.sigma, "trials": args.trials}],
         }
-        (root / "activations" / "meta.json").write_text(json.dumps(meta, indent=2))
-    else:
-        out_name = f"noisy_{args.tag}.npz"
-        meta_path = root / "activations" / "meta.json"
-        meta = json.loads(meta_path.read_text())
-        meta.setdefault("runs", []).append({"tag": args.tag, "sigma": args.sigma,
-                                            "trials": args.trials})
-        meta_path.write_text(json.dumps(meta, indent=2))
+        if not args.all and meta_path.exists():
+            previous = json.loads(meta_path.read_text(encoding="utf-8"))
+            keys = ("seed", "trials", "n_noisy_per_class", "unit_idx", "model_revision")
+            if all(previous.get(k) == meta[k] for k in keys):
+                meta["runs"] = [r for r in previous["runs"] if (output / noisy_filename(r["tag"])).exists()]
 
     # ---- noisy pass (same subset/seeds in every run) ----
-    noisy = run_pass(model, rec, dataset, noisy_idx, norm, sigma=args.sigma,
-                     trials=args.trials, seed=args.seed + 7)
-    print(f"[noisy sigma={args.sigma}] n={len(noisy_idx)} x {args.trials} trials"
-          f"  -> {out_name}  ({time.time()-t0:.0f}s)")
-    np.savez_compressed(root / "activations" / out_name, **noisy)
+    runs = NOISE_RUNS if args.all else {args.tag: sigma}
+    for tag, level in runs.items():
+        noisy = run_pass(model, rec, dataset, noisy_idx, norm, sigma=level,
+                         trials=args.trials, seed=args.seed + 7)
+        path = output / noisy_filename(tag)
+        save_pass(path, noisy)
+        record_run(meta_path, meta, tag, level)
+        del noisy
+        print(f"[noisy sigma={level}] n={len(noisy_idx)} x {args.trials} trials"
+              f"  -> {path.name}  ({time.time()-t0:.0f}s)", flush=True)
     rec.remove()
     print("done.")
 

@@ -6,11 +6,18 @@
 我们在预训练的 CIFAR-10 ResNet-20 中记录隐藏单元的连续激活值，作为神经响应的模拟指标。
 每次给同一张原图加入独立的高斯噪声，记录一次响应，再用课件 L4 的方法逐层分析编码、解码和类别信息。
 
+[阅读课程报告](报告.md) · [查看 15 张结果图](figures/) · [查看统计结果](activations/)
+
 ## 目录结构
 
 ```
 ann-neural-coding/
+├── README.md
+├── 报告.md
+├── requirements.txt            # 已验证的 CPU 环境依赖
 ├── src/
+│   ├── run_all.py               # 完整复现或复用已有激活
+│   ├── experiment.py            # 噪声档与文件名
 │   ├── extract_activations.py   # 第一步：前向 hook 提取各层激活（clean + noisy trials）
 │   ├── analyze_basics.py        # 调谐曲线、稀疏度、Fano factor 与跨噪声档的 CV²
 │   ├── analyze_sdt.py           # SDT：ROC / d′ / neurometric vs psychometric
@@ -18,34 +25,44 @@ ann-neural-coding/
 │   ├── analyze_noise.py         # 信号与噪声相关、配对打乱对照、按图交叉验证
 │   ├── analyze_decoding.py      # 群体解码：WTA / Center-of-Mass / MLE 模板匹配
 │   └── analyze_corr_sweep.py    # 高斯模型的噪声协方差扫描与经验对照
-├── data/                        # CIFAR-10（torchvision 自动下载，gitignore）
-├── activations/                 # clean.npz / noisy*.npz / meta.json / *_results.json
+├── data/                        # 本地数据集和模型缓存
+├── activations/                 # 激活文件、meta.json、6 份统计结果
 └── figures/                     # 产出图 fig1-fig15
 ```
 
-## 运行（纯 CPU）
+## 在 CPU 上复现
+
+在项目根目录执行以下命令。已验证的环境为 Windows x64、Python 3.11.16 和 PyTorch 2.14.1 CPU 版。若本机还没有 `NS` 环境，先执行 `conda create -n NS python=3.11 pip`。
 
 ```bash
-# 依赖：Python 3 + torch(cpu) + torchvision + numpy + matplotlib + scikit-learn（开发机：Python 3.13 / torch 2.14.1）
-python src/extract_activations.py    # ~30 秒（首次含 CIFAR-10 下载 170MB）
-# 生成其余七档噪声数据，供图 4B 和后续分析使用
-python src/extract_activations.py --tag s001 --sigma 0.01
-python src/extract_activations.py --tag s002 --sigma 0.02
-python src/extract_activations.py --tag s003 --sigma 0.03
-python src/extract_activations.py --tag s005 --sigma 0.05
-python src/extract_activations.py --tag s02 --sigma 0.2
-python src/extract_activations.py --tag s03 --sigma 0.3
-python src/extract_activations.py --tag s04 --sigma 0.4
-python src/analyze_basics.py
-python src/analyze_sdt.py
-python src/analyze_info.py
-python src/analyze_noise.py
-python src/analyze_decoding.py
-python src/analyze_corr_sweep.py
+conda activate NS
+python -m pip install -r requirements.txt
+python src/run_all.py
 ```
 
-默认参数：clean 200 张/类（2000 张），noisy 100 张/类 × 20 trials，输入噪声 σ=0.1（[0,1] 像素空间），
-每层随机抽 512 个 (channel, position) 单元 + 64 维 pooled 特征全保留。
+完整运行会重新提取激活、校验输入并依次运行六组分析。首次运行需联网下载 CIFAR-10、模型源码和预训练权重。CIFAR-10 保存在 `data/`，Torch Hub 默认使用项目的 `data/torch/`，也可通过环境变量 `TORCH_HOME` 指定缓存位置。已有完整缓存时可离线运行。所用模型来自 [chenyaofo/pytorch-cifar-models 的固定版本](https://github.com/chenyaofo/pytorch-cifar-models/tree/786c16252c0fc58ee9adac063f8337cc4a7a497a)。
+
+本机已有数据与模型缓存时，完整运行约 205 秒，只重跑分析约 79 秒。9 个激活文件共约 937 MB。耗时随硬件和线程配置而变。
+
+### 复用已有数据
+
+| 目的 | 在根目录执行的命令 | 写入内容 |
+|---|---|---|
+| 完整重跑 | `python src/run_all.py` | 更新 9 个 NPZ 文件、实验元数据、6 份统计结果和 15 张图 |
+| 只提取激活 | `python src/extract_activations.py --all` | 更新 9 个 NPZ 文件和 `activations/meta.json` |
+| 只重跑分析 | `python src/run_all.py --analysis-only` | 校验本地元数据和 NPZ，更新统计结果和图 |
+| 单独补跑 σ=0.01 | `python src/extract_activations.py --tag s001 --sigma 0.01` | 更新 `noisy_s001.npz` 及对应记录，需已有默认档 |
+
+原始数据缓存和激活文件按 `.gitignore` 保留在本地。新克隆的仓库可以直接查看报告、图片和统计文件。要重新分析，请先完整运行，或准备好同一次实验的 9 个 NPZ 文件和 `meta.json`。只重跑分析时，脚本会先核对噪声档、图片编号、类别标签、试验编号和数组形状。
+
+### 输入与输出
+
+- 干净图每类 200 张，合计 2,000 次呈现。加噪图每类 100 张，每张图在每档噪声下重复 20 次，8 档共 160,000 次呈现。输入像素范围为 [0, 1]。
+- [experiment.py](src/experiment.py) 统一维护 8 档噪声强度和文件名。默认 σ=0.1 对应 `noisy.npz`，其余文件按标签命名。重复运行同一标签会更新对应记录。
+- 四个卷积阶段各固定抽取 512 个通道与空间位置的组合，保留全部 64 个池化特征。图片抽样的基础种子为 0，单元抽样种子为 1234。各噪声档复用相同图片与噪声随机数，按 σ 缩放扰动。
+- 每个 NPZ 的一行对应一次呈现。`image_idx` 标识原图，`trial_idx` 标识重复试验，`labels` 是类别编号。`relu`、`layer1`、`layer2`、`layer3`、`pool` 保存响应，`logits` 保存网络的十类别输出分数。
+- [meta.json](activations/meta.json) 保存类别顺序、归一化参数、模型版本、单元索引和各档试验配置。各分析结果见 [activations](activations/) 中的 `results.json` 和五个 `*_results.json`，图见 [figures](figures/)。
+
 
 ## 课件 → 项目的对应
 
@@ -57,6 +74,7 @@ python src/analyze_corr_sweep.py
 | WTA / MLE template matching 解码（Decoding） | Fig 12–14 的十分类解码与层间比较 |
 | Spike train information 直接法（HW: SpikeTrainInfo） | Fig 8–9 的单元和群体互信息及标签置换对照 |
 | Signal/Noise correlation、shuffle 对照、I vs N | Fig 10–11 的输入噪声相关、图内打乱与留出图片解码 |
+| Noise structure affects neural coding | Fig 15 的高斯模型与经验噪声协方差对照 |
 
 ## 基本响应特性（干净图像测稀疏度，σ=0.1 时测响应波动）
 
@@ -68,11 +86,10 @@ python src/analyze_corr_sweep.py
 | layer3 | **0.473** | 0.256 [0.18, 0.34] | 1.708 |
 | pooled | **0.492** | 0.062 [0.05, 0.08] | 0.254 |
 
-模型在 2000 张干净子集上准确率 **92.4%**（与官方 ~92% 一致，验证流水线）。
+模型在 2,000 张干净图片中正确分类 1,849 张，准确率为 **92.45%**。
 
-**发现 1（调谐）**：稀疏度随深度单调上升（0.013 → 0.49）。浅层单元对多数类别都有响应
-（边缘/纹理类的宽带调谐），深层单元呈现尖锐的单类峰（Fig 1 中 layer3/pool 的例子 S≈0.7）——
-对应课件"调谐曲线"与 V1→IT 选择性增强的叙事。
+**发现 1（调谐）**　[图 1](figures/fig1_tuning_examples.png) 每层展示三个稀疏度最高的抽样单元。
+[图 2](figures/fig2_sparseness.png) 给出活跃单元的分布，稀疏度中位数从 stem 的 0.013 增至 pool 的 0.492。
 
 **发现 2（变异性）**　在 8 档输入噪声下，pooled 的相对波动均低于 layer3，但各层的波动并未随深度逐层下降。
 将同一批激活值乘以 8，方差与均值之比（FF）也会增至 8 倍。因此，FF 小于 1 不能证明人工单元比生物神经元更稳定。
@@ -184,17 +201,11 @@ python src/analyze_corr_sweep.py
 | Fig 14 | MLE 解码准确率按层 | Decoding |
 | Fig 15 | 高斯模型中模拟与经验噪声协方差对信息量的影响 | Noise Structure + I vs N（p66-68） |
 
-## 剩余可选项（报告加分项，非必需）
+## 可进一步研究的问题
 
 1. 编码模型（encoding 半边，p33-36）：反向相关估线性感受野 + GLM，需重提前向取图像 patch。
 2. Fisher 信息 + Cramér-Rao 下界（p48-49）。
 3. 生物对照：Stringer 2019 公开数据做维度/相关结构对比图。
 4. MC dropout 作为第二种变异性来源与输入噪声对比（引 Pan 2024）。
 
-## 需要在报告里引用的先例
-
-- Pan, Coen-Cagli & Schwartz, *Neural Computation* 2024（dropout 变异性 + CIFAR-10；本文用输入噪声
-  并扩展到全套 L4 工具箱）
-- Alain & Bengio 2016（线性 probe，解码基线）
-- Shwartz-Ziv & Tishby 2017 / Saxe et al. 2018（逐层 MI 的先例与争议）
-- Stringer et al., *Nature* 2019（生物对照讨论素材，可选）
+实验局限性、与前人工作的关系和参考文献见[课程报告](报告.md)第 5–7 节。

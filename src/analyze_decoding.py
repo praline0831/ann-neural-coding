@@ -23,7 +23,8 @@ import matplotlib.pyplot as plt
 import numpy as np
 
 from analyze_basics import LAYERS, MIN_MEAN
-from analyze_sdt import SIGMA_FILES, SIGMAS, evaluation_split
+from analyze_sdt import evaluation_split
+from experiment import SIGMA_FILES, SIGMAS
 
 
 def build_templates(clean, name, clean_fit):

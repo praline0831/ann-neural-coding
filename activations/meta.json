@@ -1,5 +1,7 @@
 {
   "model": "cifar10_resnet20 (chenyaofo/pytorch-cifar-models)",
+  "model_revision": "786c16252c0fc58ee9adac063f8337cc4a7a497a",
+  "unit_seed": 1234,
   "classes": [
     "airplane",
     "automobile",
@@ -2185,8 +2187,28 @@
   "clean_subset_accuracy": 0.9245,
   "runs": [
     {
+      "tag": "s001",
+      "sigma": 0.01,
+      "trials": 20
+    },
+    {
+      "tag": "s002",
+      "sigma": 0.02,
+      "trials": 20
+    },
+    {
+      "tag": "s003",
+      "sigma": 0.03,
+      "trials": 20
+    },
+    {
       "tag": "s005",
       "sigma": 0.05,
+      "trials": 20
+    },
+    {
+      "tag": null,
+      "sigma": 0.1,
       "trials": 20
     },
     {
@@ -2202,21 +2224,6 @@
     {
       "tag": "s04",
       "sigma": 0.4,
-      "trials": 20
-    },
-    {
-      "tag": "s001",
-      "sigma": 0.01,
-      "trials": 20
-    },
-    {
-      "tag": "s002",
-      "sigma": 0.02,
-      "trials": 20
-    },
-    {
-      "tag": "s003",
-      "sigma": 0.03,
       "trials": 20
     }
   ]

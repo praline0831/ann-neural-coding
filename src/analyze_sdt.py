@@ -27,12 +27,9 @@ from sklearn.metrics import roc_curve
 from sklearn.model_selection import train_test_split
 
 from analyze_basics import CLASSES
+from experiment import SIGMA_FILES, SIGMAS
 
 PAIR = (3, 5)                       # cat vs dog: the classic CIFAR-10 confusion pair
-SIGMA_FILES = {0.01: "noisy_s001.npz", 0.02: "noisy_s002.npz", 0.03: "noisy_s003.npz",
-               0.05: "noisy_s005.npz", 0.1: "noisy.npz",
-               0.2: "noisy_s02.npz", 0.3: "noisy_s03.npz", 0.4: "noisy_s04.npz"}
-SIGMAS = sorted(SIGMA_FILES)
 SIGMA_SEL = 0.02                    # anchor for best-unit selection
 CRIT = 0.75
 SPLIT_SEED = 42

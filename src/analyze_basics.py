@@ -66,13 +66,9 @@ def tuning_and_sparseness(root, clean, results):
             ax.plot(range(10), T[u], marker="o", ms=4, lw=1.5)
             ax.set_xticks(range(10))
             ax.set_xticklabels(CLASSES, rotation=45, ha="right", fontsize=7)
-            if r == 0:
-                ax.set_title(f"top-selective units", fontsize=9)
-            ax.set_ylabel(f"{name} #{u}\nrate", fontsize=8)
-            ax.text(0.97, 0.92, f"pref={CLASSES[pref]}\nS={S[u]:.2f}",
-                    transform=ax.transAxes, ha="right", va="top", fontsize=8,
-                    bbox=dict(fc="lemonchiffon", ec="none", alpha=0.8))
-    fig.suptitle("Fig 1. Class tuning curves of example artificial neurons (clean pass)", y=1.0)
+            ax.set_title(f"{name} #{u}  ·  {CLASSES[pref]}  ·  S={S[u]:.2f}", fontsize=9)
+            ax.set_ylabel("Mean activation", fontsize=8)
+    fig.suptitle("Fig 1. Class tuning of the three most selective sampled units per layer (clean images)")
     fig.tight_layout()
     fig.savefig(root / "figures" / "fig1_tuning_examples.png", dpi=150, bbox_inches="tight")
     plt.close(fig)
