@@ -3,8 +3,8 @@
 > Project Idea（课件 L4 末页原文）：*Apply some of the analyses you learned today to an artificial neural network,
 > and examine the encoding/decoding/information of its artificial neurons.*
 
-**思路**：把预训练 CIFAR-10 ResNet-20 的隐藏单元当作"神经元"——激活 = 发放率；同一张图加高斯噪声重复呈现 =
-同一刺激的重复 trial；然后用课件 L4 的方法逐层检查这些人工神经元的编码/解码/信息性质。
+我们在预训练的 CIFAR-10 ResNet-20 中记录隐藏单元的连续激活值，作为神经响应的模拟指标。
+每次给同一张原图加入独立的高斯噪声，记录一次响应，再用课件 L4 的方法逐层分析编码、解码和类别信息。
 
 ## 目录结构
 
@@ -12,7 +12,7 @@
 ann-neural-coding/
 ├── src/
 │   ├── extract_activations.py   # 第一步：前向 hook 提取各层激活（clean + noisy trials）
-│   ├── analyze_basics.py        # Basics：调谐曲线 + 稀疏度 + Fano factor
+│   ├── analyze_basics.py        # 调谐曲线、稀疏度、Fano factor 与跨噪声档的 CV²
 │   ├── analyze_sdt.py           # SDT：ROC / d′ / neurometric vs psychometric
 │   ├── analyze_info.py          # 互信息：单单元 + 群体（直接法 + Miller-Madow）
 │   ├── analyze_noise.py         # 噪声结构：SC/NC + shuffle 对照 + I vs N
@@ -28,6 +28,14 @@ ann-neural-coding/
 ```bash
 # 依赖：Python 3 + torch(cpu) + torchvision + numpy + matplotlib + scikit-learn（开发机：Python 3.13 / torch 2.14.1）
 python src/extract_activations.py    # ~30 秒（首次含 CIFAR-10 下载 170MB）
+# 生成其余七档噪声数据，供图 4B 和后续分析使用
+python src/extract_activations.py --tag s001 --sigma 0.01
+python src/extract_activations.py --tag s002 --sigma 0.02
+python src/extract_activations.py --tag s003 --sigma 0.03
+python src/extract_activations.py --tag s005 --sigma 0.05
+python src/extract_activations.py --tag s02 --sigma 0.2
+python src/extract_activations.py --tag s03 --sigma 0.3
+python src/extract_activations.py --tag s04 --sigma 0.4
 python src/analyze_basics.py
 python src/analyze_sdt.py
 python src/analyze_info.py
@@ -44,21 +52,21 @@ python src/analyze_corr_sweep.py
 | 课件内容 | 项目实现 |
 |---|---|
 | Tuning curve ⟨r\|s⟩=f(s)（Basics） | Fig 1：逐单元类别调谐曲线 |
-| Fano factor / variance-vs-mean（O'Keefe 1997 MT 散点图） | Fig 3 + Fig 4（虚线 = Poisson） |
+| 响应变异性（方差与均值、Fano factor） | Fig 3 的虚线标出方差与均值相等的位置，Fig 4 比较 FF 与相对变异性 CV² |
 | SDT / ROC / d′（Encoding，Britten 1992） | 下周：逐单元 d′ → neurometric vs 网络 psychometric |
 | WTA / MLE template matching 解码（Decoding） | 第 3 周：群体解码 vs 层深 |
 | Spike train information 直接法（HW: SpikeTrainInfo） | 第 3 周：ActivationInfo 逐层互信息 |
 | Signal/Noise correlation、shuffle 对照、I vs N | 第 4 周：dropout 与输入噪声两种变异性来源 |
 
-## 本周结果（σ=0.1，20 trials，n=1000 图）
+## 基本响应特性（干净图像测稀疏度，σ=0.1 时测响应波动）
 
-| 层 | 稀疏度 S 中位数 | Fano factor 中位数 [IQR] |
-|---|---|---|
-| stem (relu) | 0.013 | 0.023 [0.01, 0.05] |
-| layer1 | 0.022 | 0.230 [0.14, 0.32] |
-| layer2 | 0.057 | 0.194 [0.15, 0.27] |
-| layer3 | **0.473** | 0.256 [0.18, 0.34] |
-| pooled | **0.492** | 0.062 [0.05, 0.08] |
+| 层 | 稀疏度 S 中位数 | Fano factor 中位数 [Q1, Q3] | CV² 中位数 |
+|---|---|---|---|
+| stem (relu) | 0.013 | 0.023 [0.01, 0.05] | 0.120 |
+| layer1 | 0.022 | 0.230 [0.14, 0.32] | 0.481 |
+| layer2 | 0.057 | 0.194 [0.15, 0.27] | 1.741 |
+| layer3 | **0.473** | 0.256 [0.18, 0.34] | 1.708 |
+| pooled | **0.492** | 0.062 [0.05, 0.08] | 0.254 |
 
 模型在 2000 张干净子集上准确率 **92.4%**（与官方 ~92% 一致，验证流水线）。
 
@@ -66,13 +74,13 @@ python src/analyze_corr_sweep.py
 （边缘/纹理类的宽带调谐），深层单元呈现尖锐的单类峰（Fig 1 中 layer3/pool 的例子 S≈0.7）——
 对应课件"调谐曲线"与 V1→IT 选择性增强的叙事。
 
-**发现 2（变异性）**：所有层的人工神经元都是**强亚 Poisson**（FF ≈ 0.02–0.26，全部 < 1）。
-课件里"Real neurons < 1"，而 ANN 单元比生物神经元**可靠得多**——噪声经由输入端注入后，
-深层表征反而更稳定。这一对比本身就是报告里的一个好论点（人工码比生物码更"干净"，
-暗示生物变异性不是计算必需品，呼应 Preble et al. 2026 的方向）。
+**发现 2（变异性）**　在 8 档输入噪声下，pooled 的相对波动均低于 layer3，但各层的波动并未随深度逐层下降。
+将同一批激活值乘以 8，方差与均值之比（FF）也会增至 8 倍。因此，FF 小于 1 不能证明人工单元比生物神经元更稳定。
 
-**注意**：ReLU 单元均值接近 0 时 FF 估计不稳（分析中已过滤活跃单元；`relu` 层 FF 极低主要
-因为该层激活值整体很小、且多数单元对多数输入恒为 0）。
+[图 4B](figures/fig4_fano_by_layer.png) 用变异系数的平方（CV²）衡量相对波动。对每张图和每个单元，
+用 20 次响应的样本方差除以均值的平方，跳过均值为零的组合，先跨图片、再跨单元取中位数。
+额外排除均值不超过该单元同档跨图均值 1% 的组合后，pooled 与 layer3 的相对次序不变。
+各档统计见 [results.json](activations/results.json) 的 `variability_by_sigma`。
 
 ## 第 2 周结果：SDT / neurometric vs psychometric（复刻 Britten 1992）
 
@@ -180,7 +188,7 @@ p64-65）；`I(N,c) = ½ log det(S_sig+Cov_noise)/det(Cov_noise)`；real 曲线�
 |---|---|---|
 | Fig 1 | 逐单元类别调谐曲线（浅层宽带 → 深层尖峰） | Tuning curve |
 | Fig 2 | 稀疏度随层深 0.013→0.49 | Tuning / V1→IT 选择性 |
-| Fig 3–4 | variance-vs-mean、Fano factor 0.02–0.26（强亚 Poisson） | Poisson/Fano（O'Keefe 1997 图） |
+| Fig 3–4 | 方差与均值、FF 的层间分布、CV² 随输入噪声的变化 | 响应变异性 |
 | Fig 5 | 单单元 ROC 随输入噪声退化（重噪声下反调谐） | SDT/ROC（Britten 4B） |
 | Fig 6 | 猫狗二分类的耐噪阈值从低到高依次为单元 #121、网络、pooled 群体、layer3 群体 | Britten 4C |
 | Fig 7 | 在各自的类别对上，418/489 个单元的耐噪阈值低于网络 | 阈值散点 |
