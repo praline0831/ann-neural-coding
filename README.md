@@ -17,7 +17,7 @@ ann-neural-coding/
 │   ├── analyze_info.py          # 单元与群体互信息、图片标签置换基线
 │   ├── analyze_noise.py         # 信号与噪声相关、配对打乱对照、按图交叉验证
 │   ├── analyze_decoding.py      # 群体解码：WTA / Center-of-Mass / MLE 模板匹配
-│   └── analyze_corr_sweep.py    # 噪声相关强度 c 扫描 vs 群体信息
+│   └── analyze_corr_sweep.py    # 高斯模型的噪声协方差扫描与经验对照
 ├── data/                        # CIFAR-10（torchvision 自动下载，gitignore）
 ├── activations/                 # clean.npz / noisy*.npz / meta.json / *_results.json
 └── figures/                     # 产出图 fig1-fig15
@@ -150,22 +150,22 @@ python src/analyze_corr_sweep.py
 
 运行 `python src/analyze_decoding.py` 可复现。完整结果见 [decode_results.json](activations/decode_results.json)。
 
-## 第 6 周结果：噪声相关强度 c 扫描（复现课件 Fig 68 思路）
+## 第 6 周结果　高斯模型中的共享噪声与群体信息量
 
-课件 p66-68 的 ANN 版。方法为**高斯矩匹配近似**：信号 = noisy σ=0.1 pass 的类均值协方差
-S_sig（与 real 曲线同基准）；噪声 = `diag(σ_i²) + c·S_sig`，即共享噪声**沿信号流形**（bad noise，
-p64-65）；`I(N,c) = ½ log det(S_sig+Cov_noise)/det(Cov_noise)`；real 曲线用经验 trial 协方差。
-（注：这是连续高斯近似，不受 log2(10) 上限约束，与 Fig 8/9/11 的离散 word bits 不同。）
+[图 15](figures/fig15_info_vs_N_corr.png) 使用 σ=0.1 的全部 1,000 张图片。S 是十个类别平均响应的样本协方差矩阵，E 是在每张图内用 20 次试验估计、再跨图平均的噪声协方差矩阵，D 只保留 E 的对角线。每层随机排列单元 10 次，各条件共用相同的单元组合。
 
-- **Fig 15**（[fig15](figures/fig15_info_vs_N_corr.png)）：信息 vs 群体规模 N，c ∈ {-0.005, 0, 0.01, 0.1, 0.3, 0.8} + real。
-  - layer3（N=512）：c=-0.005 时 11.15 bits → c=0.8 时 3.15 bits，曲线随 c 单调下降；
-    **real = 4.06 bits，落在 c ≈ 0.5–0.6**。
-  - pool（N=64）：c=0 时 7.24 → c=0.8 时 2.64；**real = 3.03，落在 c ≈ 0.7**。
-  - 结论：真实 ANN 的噪声相关相当于**沿信号流形的强 bad noise（c≈0.5–0.8）**，远超课本弱相关
-    模型（c≤0.1）。c=0.01 时信息几乎不受影响（layer3 N=512：10.72→10.08 bits，−6%）；c=0.1 时
-    中大型群体已下降 15–30%（layer3 N=512：10.72→7.43；pool N=64：7.24→5.55），仍明显好于真实曲线。
+对噪声协方差 C，计算 `G = ½ log₂[det(S + C) / det(C)]`，单位为 bit。这是连续高斯模型中的信号与响应互信息，可以超过十个离散类别的熵上限 3.322 bit，不能直接与图 8、9、11 的类别互信息比较。
 
-复现：`python src/analyze_corr_sweep.py`。统计见 `activations/corr_sweep_results.json`。
+| 层 | N | c=0（D） | c=0.1 | c=0.8 | 经验协方差 E |
+|---|---:|---:|---:|---:|---:|
+| layer3 | 64 | 4.337 | 3.859 | 2.391 | 3.021 |
+| layer3 | 512 | 12.964 | 9.576 | 4.303 | 5.740 |
+| pool | 64 | 9.008 | 7.176 | 3.575 | 4.450 |
+
+- **固定各单元方差时**，比较 E 和 D 可以考察单元间协方差的影响。N=64 时，两层使用 E 得到的指标均低于使用 D 的结果。N=1 时两者相同。
+- **模拟噪声时**，使用 `C(c) = D + cS`。系数 c 同时改变各单元的方差和单元间协方差。曲线位置无法直接给出真实网络的噪声相关系数。两层共 14 个噪声矩阵均通过正定性检查，包括 c=−0.005 的条件。
+
+运行 `python src/analyze_corr_sweep.py` 可复现。见 [corr_sweep_results.json](activations/corr_sweep_results.json) 的 `corr`（模拟曲线）、`real`（代入 E 的曲线）和 `min_noise_eigenvalue`（噪声矩阵最小特征值）。pool 只有 64 个单元，更大群体规模的结果记为 `null`。
 
 ## 全项目图表总览（15 张，对应课件章节）
 
@@ -182,7 +182,7 @@ p64-65）；`I(N,c) = ½ log det(S_sig+Cov_noise)/det(Cov_noise)`；real 曲线�
 | Fig 11 | 图内打乱前后互信息估计与留出图片准确率的配对比较 | Noise Structure Affects Neural Coding + I vs N |
 | Fig 12–13 | 群体解码准确率随噪声（WTA/COM/MLE vs 网络） | Decoding（WTA/MLE，p39-47） |
 | Fig 14 | MLE 解码准确率按层 | Decoding |
-| Fig 15 | 噪声相关强度 c 扫描 vs 群体信息（real 落在 c≈0.5–0.8） | Noise Structure + I vs N（p66-68） |
+| Fig 15 | 高斯模型中模拟与经验噪声协方差对信息量的影响 | Noise Structure + I vs N（p66-68） |
 
 ## 剩余可选项（报告加分项，非必需）
 

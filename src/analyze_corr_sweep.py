@@ -1,24 +1,12 @@
 # -*- coding: utf-8 -*-
 """
-L4 project, step 7: noise-correlation strength vs population information —
-the ANN analogue of the deck's "Noise structure affects neural coding"
-(deck p66-68, Zohary et al. 1994 style sweep).
+Fig 15: Gaussian information proxy for signal-aligned noise (deck pp. 66-68).
 
-  Fig 15: population information vs population size N, for imposed noise
-          correlation strengths c, with the real sigma=0.1 ANN data overlaid.
-
-Method (Gaussian moment-matching approximation):
-  * signal covariance  S_sig = Cov over the 10 class means, estimated from the
-    SAME noisy sigma=0.1 pass (so constructed and real curves share one signal);
-  * response scale sigma_i = mean trial-to-trial std of unit i (real);
-  * imposed noise covariance  Cov(eta_i, eta_j) = sigma_i^2 delta_ij + c * [S_sig]_ij,
-    i.e. the shared noise is proportional to the signal covariance — the "bad
-    noise" case, noise lying along the signal manifold (deck p64-65);
-  * I(N, c) = 0.5 * log det(S_sig + Cov_noise) / det(Cov_noise)   (continuous,
-    Gaussian approximation — note this is NOT bounded by log2(10), unlike the
-    discrete word-bits of Fig 8/9/11);
-  * c in {-0.005, 0, 0.01, 0.1, 0.3, 0.8} (the deck's values plus a strong-c case);
-  * "real" curve: same formula with the empirical trial covariance at sigma=0.1.
+S is the sample covariance of the ten class means at input sigma=0.1.
+E is the average within-image trial covariance, D its diagonal part.
+Compare E with C(c) = D + c*S. The scale c changes variances as well as
+cross-covariances. Only E vs D holds each unit's variance fixed.
+The continuous Gaussian proxy can exceed the entropy of the class labels.
 """
 import json
 from pathlib import Path
@@ -28,92 +16,128 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
 
-from analyze_basics import align_trials
+from analyze_basics import CLASSES, MIN_MEAN, align_trials
+from analyze_sdt import image_labels
 
-MIN_MEAN = 1e-4
 N_GRID = [1, 2, 4, 8, 16, 32, 64, 128, 256, 512]
 N_DRAWS = 10
 C_VALUES = [-0.005, 0.0, 0.01, 0.1, 0.3, 0.8]
-N_IMG_SUB = 400
+SEED = 3
 
 
-def info_curve(rng, Ssig, cov_noise, n_units):
-    """I(N) = 0.5 log det(Ssig+Cov)/det(Cov) for random unit subsets."""
-    vals = []
-    for N in N_GRID:
-        if N > n_units:
-            vals.append(float("nan"))
-            continue
-        xs = []
-        for _ in range(N_DRAWS):
-            idx = rng.choice(n_units, N, replace=False)
-            T = Ssig[np.ix_(idx, idx)] + cov_noise[np.ix_(idx, idx)]
-            xs.append(0.5 * (np.linalg.slogdet(T)[1] - np.linalg.slogdet(cov_noise[np.ix_(idx, idx)])[1]))
-        vals.append(float(np.mean(xs)))
-    return vals
+def covariances(arr, labels):
+    """Use all images for both the class means and the within-image residuals."""
+    n_images, trials, n_units = arr.shape
+    if trials < 2:
+        raise ValueError("Estimating trial covariance requires repeated presentations")
+    if not np.isfinite(arr).all():
+        raise ValueError("Trial responses must be finite")
+    if len(labels) != n_images or not np.array_equal(np.unique(labels), np.arange(len(CLASSES))):
+        raise ValueError("Expected one label per image and all ten classes")
+    arr = arr.astype(np.float64)
+    means = arr.mean(axis=1)
+    tuning = np.stack([means[labels == c].mean(0) for c in range(len(CLASSES))])
+    keep = tuning.mean(axis=0) > MIN_MEAN
+    if not keep.any():
+        raise ValueError("No active units in this layer")
+    centered = tuning[:, keep]
+    centered -= centered.mean(0)
+    signal = centered.T @ centered / (len(CLASSES) - 1)
+
+    arr -= means[:, None, :]
+    residuals = arr.reshape(-1, n_units)[:, keep]
+    empirical = residuals.T @ residuals / (n_images * (trials - 1))
+    return signal, empirical
+
+
+def spectrum(matrix, label, *, positive_definite):
+    """Signal may be low rank. Noise must have positive variance in every direction."""
+    if not np.isfinite(matrix).all() or not np.allclose(matrix, matrix.T, rtol=1e-12, atol=1e-14):
+        raise ValueError(f"{label} must be finite and symmetric")
+    eig = np.linalg.eigvalsh(matrix)
+    tol = len(eig) * np.finfo(eig.dtype).eps * np.max(np.abs(eig))
+    if positive_definite and eig[0] <= 0:
+        raise ValueError(f"{label} is not positive definite (min eigenvalue {eig[0]:.3g})")
+    if eig[0] < -tol:
+        raise ValueError(f"{label} is not positive semidefinite (min eigenvalue {eig[0]:.3g})")
+    return eig
+
+
+def info_curve(signal, noise, orders):
+    """Mean 0.5 log2(det(signal + noise) / det(noise)) for matched unit subsets."""
+    curves = []
+    for order in orders:
+        # Each leading block of a Cholesky factor is the factor for that unit prefix.
+        # det(L @ L.T) = prod(diag(L))**2, so the 0.5 cancels the exponent.
+        idx = np.ix_(order, order)
+        cov = noise[idx]
+        L_noise = np.linalg.cholesky(cov)
+        L_total = np.linalg.cholesky(signal[idx] + cov)
+        gains = np.log2(L_total.diagonal()) - np.log2(L_noise.diagonal())
+        curves.append(np.cumsum(gains))
+    mean = np.mean(curves, axis=0)
+    return [float(mean[n - 1]) if n <= len(mean) else None for n in N_GRID]
 
 
 def main():
     root = Path(__file__).resolve().parents[1]
-    rng = np.random.default_rng(3)
-    d01 = np.load(root / "activations" / "noisy.npz")          # sigma = 0.1
-    res = {"c_values": C_VALUES, "N": N_GRID, "layers": {}}
+    rng = np.random.default_rng(SEED)
+    d01 = np.load(root / "activations" / "noisy.npz")
+    labels = image_labels(d01)
+    res = {"metric": "Gaussian information proxy", "units": "bits", "log_base": 2,
+           "sigma": 0.1, "n_images": len(labels), "trials_per_image": int(d01["trial_idx"].max()) + 1,
+           "model": "C(c) = diag(diag(E)) + c*S", "seed": SEED, "n_draws": N_DRAWS,
+           "c_values": C_VALUES, "N": N_GRID, "layers": {}}
 
-    tr, img, lab = d01["trial_idx"], d01["image_idx"], d01["labels"]
-    i0 = np.flatnonzero(tr == 0)
-    yimg = lab[i0][np.argsort(img[i0], kind="stable")]
-
-    fig, axes = plt.subplots(1, 2, figsize=(12.5, 4.8))
+    fig, axes = plt.subplots(1, 2, figsize=(12, 5.1))
     for ax, name in zip(axes, ["layer3", "pool"]):
-        arr = align_trials(d01, name)                           # (n_img, trials, units)
-        # signal: class means of the SAME noisy pass (self-consistent with "real")
-        f = np.stack([arr[yimg == c].mean(0).mean(0) for c in range(10)], axis=1)
-        fc = f - f.mean(1, keepdims=True)
-        Ssig = fc @ fc.T / 9.0
-        # response scale: per-unit trial std
-        sig = arr.std(axis=1).mean(axis=0)
-        # real noise covariance (subsample of images)
-        sub = arr[:N_IMG_SUB]
-        dm = sub - sub.mean(axis=1, keepdims=True)
-        Sreal = np.einsum("itj,itk->jk", dm, dm) / (N_IMG_SUB * (sub.shape[1] - 1))
+        signal, empirical = covariances(align_trials(d01, name), labels)
+        n_units = len(signal)
+        spectrum(signal, name + " signal", positive_definite=False)
+        base = np.diag(empirical.diagonal())
+        orders = [rng.permutation(n_units) for _ in range(N_DRAWS)]
+        layer = {"n_units": n_units, "corr": {}, "min_noise_eigenvalue": {}}
+        # Retain the original JSON keys: "corr" is the model sweep, "real" uses E.
+        conditions = {str(c): base + c * signal for c in C_VALUES}
+        conditions["real"] = empirical
+        sizes = [n for n in N_GRID if n <= n_units]
+        for key, noise in conditions.items():
+            eig = spectrum(noise, f"{name} noise ({key})", positive_definite=True)
+            layer["min_noise_eigenvalue"][key] = float(eig[0])
+            vals = info_curve(signal, noise, orders)
+            visible = vals[:len(sizes)]
+            if key == "real":
+                layer["real"] = vals
+                ax.plot(sizes, visible, "s-", color="black", lw=2.2, zorder=3,
+                        ms=4.5, label="Empirical covariance")
+            else:
+                layer["corr"][key] = vals
+                if key == "0.0":
+                    ax.plot(sizes, visible, "D--", lw=2, ms=4, zorder=2.1, label="c=0 (diagonal)")
+                else:
+                    ax.plot(sizes, visible, "o-", ms=4, lw=1.6, label=f"c={key}")
+            print(f"[fig15] {name} {key}: min eigenvalue={eig[0]:.4g}   "
+                  f"N={sizes[-1]}: {visible[-1]:.3f} bits")
 
-        keep = f.mean(1) > MIN_MEAN
-        Ssig, Sreal, sig = Ssig[np.ix_(keep, keep)], Sreal[np.ix_(keep, keep)], sig[keep]
-        U = int(keep.sum())
-        base = np.diag(sig ** 2)
-
-        layer_res = {"n_units": U, "corr": {}, "real": {}}
-        for c in C_VALUES:
-            cov = base + c * Ssig
-            vals = info_curve(rng, Ssig, cov, U)
-            layer_res["corr"][str(c)] = vals
-            ax.plot(N_GRID, vals, "o-", lw=1.4, label=f"c={c:g}")
-            print(f"[fig15] {name} c={c:>6}: " + "  ".join(
-                f"N={N}:{v:.2f}" for N, v in zip(N_GRID, vals) if not np.isnan(v)))
-
-        vals = info_curve(rng, Ssig, Sreal, U)
-        layer_res["real"] = vals
-        ax.plot(N_GRID, vals, "s-", color="k", lw=2.4, label="real σ=0.1")
-        print(f"[fig15] {name} REAL : " + "  ".join(
-            f"N={N}:{v:.2f}" for N, v in zip(N_GRID, vals) if not np.isnan(v)))
-
-        res["layers"][name] = layer_res
-        ax.set_title(f"{name} ({U} units)")
-        ax.set_xlabel("population size N (random units)")
-        ax.set_ylabel("population information  [bits, Gaussian approx]")
+        res["layers"][name] = layer
+        ax.set_title(f"{name} ({n_units} units)")
+        ax.set_xscale("log", base=2)
+        ax.set_xticks(sizes, labels=sizes)
+        ax.set_xlabel("Population size N")
+        ax.set_ylabel("Gaussian information proxy (bits)")
         ax.set_ylim(bottom=0)
-        ax.legend(fontsize=7.5)
-        ax.grid(alpha=0.3)
+        ax.grid(alpha=0.25)
 
-    fig.suptitle("Fig 15. Noise-correlation strength vs population information\n"
-                 "(signal = noisy class means; shared noise ∝ signal covariance; "
-                 "Gaussian moment-matching)", y=1.03)
-    fig.tight_layout()
+    fig.suptitle("Fig 15. Signal-aligned noise in a Gaussian model   ·   σ = 0.1\n"
+                 f"C(c) = D + cS   ·   Mean over {N_DRAWS} matched draws of units", fontsize=12)
+    fig.legend(*axes[0].get_legend_handles_labels(), loc="lower center", ncol=7,
+               fontsize=9, frameon=False)
+    fig.tight_layout(rect=(0, 0.08, 1, 1))
     fig.savefig(root / "figures" / "fig15_info_vs_N_corr.png", dpi=150, bbox_inches="tight")
     plt.close(fig)
 
-    (root / "activations" / "corr_sweep_results.json").write_text(json.dumps(res, indent=2))
-    print("figures -> fig15, stats -> activations/corr_sweep_results.json")
+    (root / "activations" / "corr_sweep_results.json").write_text(json.dumps(res, indent=2, allow_nan=False))
+    print("figure -> fig15, stats -> activations/corr_sweep_results.json")
 
 
 if __name__ == "__main__":
