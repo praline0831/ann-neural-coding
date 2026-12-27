@@ -94,14 +94,14 @@ python src/analyze_corr_sweep.py
   注意 σ≥0.3 时 ROC **低于对角线**——该单元在重噪声下发生"反调谐"（dog 响应反而更高），重噪声/
   clamp 饱和伪影都有可能，值得在讨论里交代。
 - **Fig 6**（[fig6_neurometric_psychometric.png](figures/fig6_neurometric_psychometric.png)）：
-  - 单元 neurometric 阈值 σ*≈0.031，网络行为阈值 σ*≈0.05——**单单元在自己的偏好轴上比网络行为更鲁棒**，
-    与课件 "Single Neuron's Performance Matches Behaviour" 的方向一致（Britten 中 MT 神经元也与行为相当）。
-  - **群体重拟合线性读出（σ*≈0.07）在 σ≥0.03 后全面超过网络自带的固定 fc 读出**：
-    信息在 layer3 里存活得比固定解码器更久——"固定读出先脆、表征信息仍在"，呼应对抗鲁棒性文献。
-  - 网络整体 acc 从 92%@σ=0 崩到 20%@σ=0.1：用 SDT 把 CNN 的噪声脆弱性量化成了完整心理测量曲线。
-- **Fig 7**（[fig7_thresholds_scatter.png](figures/fig7_thresholds_scatter.png)）：489/512 个 layer3 单元
-  在各自 preferred-null 轴上测得阈值（仅 23 个太弱）。散点云整体位于对角线下方 → **多数单元阈值低于
-  网络在该轴上的行为阈值**。
+  - 耐噪阈值 σ\* 是正确率降至 75% 时的噪声强度，**阈值越高，耐噪能力越强**。
+    在猫狗二分类中，单元 #121 的阈值约为 0.0314，低于网络的 0.0506。
+  - 按噪声强度分别拟合的群体线性读出阈值更高，pooled 约为 0.0634，layer3 约为 0.0713。
+    群体读出与网络使用的测试图片范围不同，这些数值仅作描述性比较。
+  - 另作参照，网络的十分类准确率从无噪声时的 92.45% 降至 σ=0.1 时的 19.7%，不参与上述二分类阈值计算。
+- **Fig 7**（[单元与网络的阈值散点图](figures/fig7_thresholds_scatter.png)）按每个 layer3 单元
+  最偏好和最不偏好的两个类别分别比较。在 489 个可测单元中，**418 个（85.5%）比网络更早降至 75%**，
+  其余 71 个阈值高于网络。另有 23 个单元在最低噪声下已低于 75%，未计入比较。
 
 复现：`python src/extract_activations.py --tag sXXX --sigma <σ>`（0.01/0.02/0.03/0.05/0.2/0.3/0.4 已跑），
 `python src/analyze_sdt.py`。统计见 `activations/sdt_results.json`。
@@ -151,9 +151,8 @@ MLE 模板匹配（`argmax_s Σ r_i log f_i(s)`，p45-46）。基准 = 网络自
 | 0.10 | 0.197 | 0.199 | 0.259 | 0.222 | 0.233 |
 
 - **Fig 12–13**（[fig12](figures/fig12_decoding_accuracy_pool.png)、[fig13](figures/fig13_decoding_accuracy_layer3.png)）：
-  干净输入下群体 MLE（≈90%）几乎追平网络（90.7%），COM 略低（≈87–88%）；σ=0.1 网络崩到 19.7% 时，
-  群体读出仍保持约 20–26%——**再次印证"信息还在、固定 fc 读出先失效"**（与 Fig 6 一致）。
-  WTA 明显最差（单单元信息少）；σ≤0.02 时 MLE 最好，σ≥0.05 后 COM 在 pool 上反超 MLE（σ=0.1：25.9% vs 19.9%）。
+  这里评估的是十分类，Fig 6 的耐噪阈值针对猫狗二分类。σ=0.01 时，MLE（约 90%）接近网络（90.7%），
+  COM 略低（约 87–88%），WTA 约为 73%。σ=0.1 时，网络准确率降至 19.7%，pool 的 COM（25.9%）高于 MLE（19.9%）。
 - **Fig 14**（[fig14](figures/fig14_decoding_by_layer.png)）：MLE 解码准确率按层对比（σ=0.01 vs 0.1）。
 
 复现：`python src/analyze_decoding.py`。统计见 `activations/decode_results.json`。
@@ -183,8 +182,8 @@ p64-65）；`I(N,c) = ½ log det(S_sig+Cov_noise)/det(Cov_noise)`；real 曲线�
 | Fig 2 | 稀疏度随层深 0.013→0.49 | Tuning / V1→IT 选择性 |
 | Fig 3–4 | variance-vs-mean、Fano factor 0.02–0.26（强亚 Poisson） | Poisson/Fano（O'Keefe 1997 图） |
 | Fig 5 | 单单元 ROC 随输入噪声退化（重噪声下反调谐） | SDT/ROC（Britten 4B） |
-| Fig 6 | neurometric vs psychometric：单单元 σ*≈0.031 < 网络 ≈0.05；群体重拟合读出反超 fc | Britten 4C + "Single Neuron Matches Behaviour" |
-| Fig 7 | 489 个单元阈值 vs 网络阈值散点（云在对角线下方） | 阈值散点 |
+| Fig 6 | 猫狗二分类的耐噪阈值从低到高依次为单元 #121、网络、pooled 群体、layer3 群体 | Britten 4C |
+| Fig 7 | 在各自的类别对上，418/489 个单元的耐噪阈值低于网络 | 阈值散点 |
 | Fig 8–9 | 逐单元/群体 MI 沿层深 | Spike train information（Reinagel & Reid） |
 | Fig 10 | SC–NC 关系随层深增强 | Signal vs Noise Correlation |
 | Fig 11 | 噪声相关限制群体信息（shuffle 解除） | Noise Structure Affects Neural Coding + I vs N |
