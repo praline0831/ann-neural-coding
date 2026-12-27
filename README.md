@@ -14,8 +14,8 @@ ann-neural-coding/
 │   ├── extract_activations.py   # 第一步：前向 hook 提取各层激活（clean + noisy trials）
 │   ├── analyze_basics.py        # 调谐曲线、稀疏度、Fano factor 与跨噪声档的 CV²
 │   ├── analyze_sdt.py           # SDT：ROC / d′ / neurometric vs psychometric
-│   ├── analyze_info.py          # 互信息：单单元 + 群体（直接法 + Miller-Madow）
-│   ├── analyze_noise.py         # 噪声结构：SC/NC + shuffle 对照 + I vs N
+│   ├── analyze_info.py          # 单元与群体互信息、图片标签置换基线
+│   ├── analyze_noise.py         # 信号与噪声相关、配对打乱对照、按图交叉验证
 │   ├── analyze_decoding.py      # 群体解码：WTA / Center-of-Mass / MLE 模板匹配
 │   └── analyze_corr_sweep.py    # 噪声相关强度 c 扫描 vs 群体信息
 ├── data/                        # CIFAR-10（torchvision 自动下载，gitignore）
@@ -55,8 +55,8 @@ python src/analyze_corr_sweep.py
 | 响应变异性（方差与均值、Fano factor） | Fig 3 的虚线标出方差与均值相等的位置，Fig 4 比较 FF 与相对变异性 CV² |
 | SDT / ROC / d′（Encoding，Britten 1992） | 下周：逐单元 d′ → neurometric vs 网络 psychometric |
 | WTA / MLE template matching 解码（Decoding） | 第 3 周：群体解码 vs 层深 |
-| Spike train information 直接法（HW: SpikeTrainInfo） | 第 3 周：ActivationInfo 逐层互信息 |
-| Signal/Noise correlation、shuffle 对照、I vs N | 第 4 周：dropout 与输入噪声两种变异性来源 |
+| Spike train information 直接法（HW: SpikeTrainInfo） | Fig 8–9 的单元和群体互信息及标签置换对照 |
+| Signal/Noise correlation、shuffle 对照、I vs N | Fig 10–11 的输入噪声相关、图内打乱与留出图片解码 |
 
 ## 基本响应特性（干净图像测稀疏度，σ=0.1 时测响应波动）
 
@@ -114,37 +114,33 @@ python src/analyze_corr_sweep.py
 复现：`python src/extract_activations.py --tag sXXX --sigma <σ>`（0.01/0.02/0.03/0.05/0.2/0.3/0.4 已跑），
 `python src/analyze_sdt.py`。统计见 `activations/sdt_results.json`。
 
-## 第 3 周结果：互信息（直接法的"激活版"）
+## 第 3 周结果　单元与群体的类别互信息
 
-实现：HW 的 SpikeTrainInfo 直接法迁移——把"时间上的 spike 词"换成"**激活词**"：单单元 = 激活按分位数
-离散成 4 档；群体 = 每单元按中位数二值化、拼成 m-bit 词。I = H(word) − ⟨H(word|class)⟩，Miller-Madow
-有限样本校正，label-shuffle 对照 ≈ 0 bits（估计器有效）。
+互信息（MI）表示知道响应后，图片类别的不确定性平均减少多少，单位为 bit。直接法根据离散响应的频数估计总熵和各类别的条件熵，再取两者之差。Miller–Madow 校正可减小熵估计的偏差，群体互信息仍可能偏高。
 
-- **Fig 8**（[fig8_perunit_mi.png](figures/fig8_perunit_mi.png)）：单单元类别信息沿层深暴涨——
-  中位数 relu/layer1/layer2 ≈ 0.03 bits，layer3 = 0.25，pool = 0.52；最佳单元 0.57–0.68 bits
-  （浅层 ≤0.19）。与第 1 周稀疏度结果互为印证。
-- **Fig 9**（[fig9_population_mi_by_layer.png](figures/fig9_population_mi_by_layer.png)）：
-  群体 I(类别;N 个单元) 随 N 增长，pool > layer3 > 其余；N=10 时 pool≈2.3 bits。
-  浅层单元在 N 增大后加速增长（分布式宽调谐码），深层单元单个就携带大量信息。
+- [图 8](figures/fig8_perunit_mi.png) 将每个单元在干净图片上的激活按四分位数分档。单元互信息的中位数在前三层约为 0.03 bit，在 layer3 和 pool 分别为 0.253 和 0.522 bit。随机打乱类别标签后，中位数接近零。
+- [图 9](figures/fig9_population_mi_by_layer.png) 在 σ=0.01 下将每个单元的响应按中位数二值化，N 个单元组成一个响应词。将 1,000 张原图的类别标签随机置换 50 次，同图的 20 次试验始终共用一个标签。置换后的平均估计值作为基线。
 
-## 第 4 周结果：噪声结构对群体信息的限制
+每个 N 抽取 20 组单元。以 N=8 为例，单位均为 bit。差值按未舍入的数值计算。
 
-- **Fig 10**（[fig10_signal_vs_noise_corr.png](figures/fig10_signal_vs_noise_corr.png)，σ=0.1）：
-  SC–NC 关系随层深增强：layer2 无关联（r=0.05，输入噪声在单元间近似独立）→ layer3 r=0.49 →
-  pool r=0.80、mean|NC|=0.212。**调谐相似的单元共享噪声**，且在网络自己的读出特征里噪声相关
-  最强——与皮层中"信号相关预测噪声相关"的规律一致。
-- **Fig 11**（[fig11_information_vs_population.png](figures/fig11_information_vs_population.png)）：
-  I vs N，原始 trial vs trial-shuffle（逐单元、图内打乱，断开跨单元噪声相关、保留刺激条件化）：
-  - layer3：shuffle 仅带来 ~6% 提升（N=16：2.48→2.64 bits）——单元间噪声相关弱；
-  - **pool：shuffle 带来 ~33%–48% 提升（N=12：1.00→1.33；N=16：1.72→2.55 bits）——
-    网络读出特征的相关是信息限制性的（"bad noise"）**，复现了课件最后一张图（c>0 曲线饱和、
-    shuffle 解除饱和）与 Pan et al. 2024 的结论。
-  - σ=0.01 参考线远高于 σ=0.1：信息损失的主因仍是噪声本身（信号退化），相关是二阶因素。
-- **方法学警示**：N≥12 时 binary 词空间（2^16）相对样本数（2 万）已稀疏，Miller-Madow 校正
-  偏大、曲线上翘，N=16 的绝对值仅供参考；**N≤12 的原始 vs shuffle 差距是可靠结论**。
+| 指标 | relu | layer1 | layer2 | layer3 | pool |
+|---|---:|---:|---:|---:|---:|
+| 真实标签估计值 | 0.971 | 0.647 | 0.779 | 1.573 | 1.937 |
+| 置换标签基线 | 0.807 | 0.512 | 0.612 | 0.641 | 0.544 |
+| 估计值减基线 | 0.164 | 0.136 | 0.167 | 0.932 | 1.393 |
 
-复现：`python src/analyze_info.py`、`python src/analyze_noise.py`。统计见
-`activations/info_results.json`、`activations/noise_results.json`。
+深层群体的估计值超出基线更多。差值保留正负号，仍可能有偏差。图 9 和图 11 只在 N≤8 时比较该差值，较大群体的直接法结果仅用于检查估计偏差。
+
+## 第 4 周结果　噪声相关与图内打乱对照
+
+- [图 10](figures/fig10_signal_vs_noise_corr.png) 在 σ=0.1 下比较单元对的信号相关（类别调谐曲线的相关）和噪声相关（同图重复试验中响应波动的相关）。两种相关系数之间的相关从 layer2 的 0.05 增至 layer3 的 0.49 和 pool 的 0.80。
+- [图 11](figures/fig11_information_vs_population.png) 对同一组单元做配对比较。在每张原图内，各单元独立打乱 20 次试验的顺序，保留单个单元的响应分布。每种条件都用相同的 50 组置换标签单独计算基线。
+
+在 σ=0.1、N=8 时，扣除各自基线后，打乱前后的配对差（打乱后减打乱前）为 layer3 **+0.001 ± 0.008 bit**、pool **+0.024 ± 0.015 bit**。± 表示 20 次单元抽样间的标准差。N=16 时，pool 的估计值从 1.671 升至 2.534 bit，随机标签基线也从 1.229 升至 2.270 bit，无法据此量化真实信息增幅。
+
+作为补充，按原图做五折交叉验证，只用训练图拟合二值化阈值和伯努利朴素贝叶斯分类器。N=16 时，pool 的十分类准确率从 31.49% 升至 34.67%，平均提高 **3.19 个百分点**。该结果仅描述这一解码器在留出图片上的表现。
+
+运行 `python src/analyze_info.py` 和 `python src/analyze_noise.py` 可复现图 8–11。统计见 [info_results.json](activations/info_results.json) 与 [noise_results.json](activations/noise_results.json)。后者的 `heldout_s01` 按比例存储准确率和变化量，乘以 100 可分别得到百分数和百分点。
 
 ## 第 5 周结果：群体解码（WTA / Center-of-Mass / MLE 模板匹配）
 
@@ -192,9 +188,9 @@ p64-65）；`I(N,c) = ½ log det(S_sig+Cov_noise)/det(Cov_noise)`；real 曲线�
 | Fig 5 | 单单元 ROC 随输入噪声退化（重噪声下反调谐） | SDT/ROC（Britten 4B） |
 | Fig 6 | 猫狗二分类的耐噪阈值从低到高依次为单元 #121、网络、pooled 群体、layer3 群体 | Britten 4C |
 | Fig 7 | 在各自的类别对上，418/489 个单元的耐噪阈值低于网络 | 阈值散点 |
-| Fig 8–9 | 逐单元/群体 MI 沿层深 | Spike train information（Reinagel & Reid） |
+| Fig 8–9 | 单元及群体互信息与随机标签基线 | Spike train information（Reinagel & Reid） |
 | Fig 10 | SC–NC 关系随层深增强 | Signal vs Noise Correlation |
-| Fig 11 | 噪声相关限制群体信息（shuffle 解除） | Noise Structure Affects Neural Coding + I vs N |
+| Fig 11 | 图内打乱前后互信息估计与留出图片准确率的配对比较 | Noise Structure Affects Neural Coding + I vs N |
 | Fig 12–13 | 群体解码准确率随噪声（WTA/COM/MLE vs 网络） | Decoding（WTA/MLE，p39-47） |
 | Fig 14 | MLE 解码准确率按层 | Decoding |
 | Fig 15 | 噪声相关强度 c 扫描 vs 群体信息（real 落在 c≈0.5–0.8） | Noise Structure + I vs N（p66-68） |
