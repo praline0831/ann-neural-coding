@@ -51,8 +51,8 @@ def build_model(pretrained=True, device=None):
     return model
 
 
-def weight_sha256():
-    p = get_checkpoint_path()
+def weight_sha256(path=None):
+    p = get_checkpoint_path() if path is None else path
     h = hashlib.sha256()
     with open(p, "rb") as f:
         for chunk in iter(lambda: f.read(1 << 20), b""):
@@ -254,14 +254,11 @@ def aligned_labels(d):
     return A_lab[:, 0].astype(np.int64)
 
 
-_DS_MMAP_CACHE = {}
-
-
-def save_npz(path, d):
+def save_npz(path, d, *, cache_key=None):
     """Save activation dictionary as an uncompressed .npy bundle directory for fast mmap loading.
 
     Accepts legacy path ending in .npz; writes bundle directory at path.with_suffix('') containing
-    <key>.npy and manifest.json, atomically swapped into place. Never writes .npz zip archives.
+    <key>.npy and manifest.json. The sibling .npz belongs to the baseline audit.
     """
     import os
     import shutil
@@ -277,7 +274,10 @@ def save_npz(path, d):
         arr = np.asarray(d[k])
         shapes[k] = list(arr.shape)
         np.save(str(tmp_dir / (k + ".npy")), arr)
-    (tmp_dir / "manifest.json").write_text(json.dumps({"keys": keys, "shapes": shapes}), encoding="utf-8")
+    manifest = {"keys": keys, "shapes": shapes}
+    if cache_key is not None:
+        manifest["cache_key"] = cache_key
+    (tmp_dir / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
     backup_old = None
     if bundle_dir.exists():
         backup_old = bundle_dir.with_name(bundle_dir.name + "_old_tmp")
@@ -287,18 +287,18 @@ def save_npz(path, d):
     os.rename(str(tmp_dir), str(bundle_dir))
     if backup_old is not None and backup_old.exists():
         shutil.rmtree(backup_old)
-    # Remove legacy .npz file if present at `path` to avoid duplicate disk usage on server
-    if path.exists() and path.is_file():
-        path.unlink()
 
 
-def validate_dataset_bundle(meta, ds_key, act_dir=ACT_DIR):
-    """Validate one committed bundle description against its on-disk arrays without modifying it."""
+def load_dataset(meta, ds_key, act_dir=ACT_DIR, *, bundle_name=None, cache_key=None):
+    """Validate and memory-map the NPY bundle. Never convert a baseline NPZ on read."""
     info = meta["datasets"][ds_key]
-    bundle_dir = (Path(act_dir) / info["file"]).with_suffix("")
+    bundle_dir = (Path(act_dir) / (bundle_name or info["file"])).with_suffix("")
     if not bundle_dir.is_dir():
-        raise ValueError("Missing activation bundle for %s: %s" % (ds_key, bundle_dir))
+        raise ValueError("Missing activation bundle for %s: %s. Run src/extract_activations.py --resume."
+                         % (ds_key, bundle_dir))
     man = json.loads((bundle_dir / "manifest.json").read_text(encoding="utf-8"))
+    if cache_key is not None and man.get("cache_key") != cache_key:
+        raise ValueError("Activation cache does not match the model or settings for " + ds_key)
     keys, shapes = man["keys"], man["shapes"]
     if len(keys) != len(set(keys)):
         raise ValueError("Duplicate manifest keys in " + ds_key)
@@ -354,32 +354,12 @@ def validate_dataset_bundle(meta, ds_key, act_dir=ACT_DIR):
         raise ValueError("Image split mismatch in " + ds_key)
     if is_rotation and not np.allclose(arrays["theta_deg"], info["angles_deg"], rtol=0.0, atol=0.0):
         raise ValueError("Rotation angle grid mismatch in " + ds_key)
-    return info
+    return arrays, info
 
 
-def load_dataset(meta, ds_key):
-    """Load dataset as dict of numpy arrays / memmaps (mmap_mode='r' on bundle dirs).
-
-    Cached per process by (ds_key, directory mtime). Works with bundle dirs and legacy .npz fallback.
-    """
-    info = meta["datasets"][ds_key]
-    p = ACT_DIR / info["file"]
-    bundle_dir = p.with_suffix("")
-    if bundle_dir.is_dir():
-        mtime = bundle_dir.stat().st_mtime
-        ck = (str(bundle_dir), mtime)
-        if ck in _DS_MMAP_CACHE:
-            return _DS_MMAP_CACHE[ck], info
-        man = json.loads((bundle_dir / "manifest.json").read_text(encoding="utf-8"))
-        d = {k: np.load(str(bundle_dir / (k + ".npy")), mmap_mode="r") for k in man["keys"]}
-        _DS_MMAP_CACHE.clear()  # keep only latest dataset mmaps in cache (small metadata, OS page cache holds data)
-        _DS_MMAP_CACHE[ck] = d
-        return d, info
-    # Legacy fallback: convert once to bundle dir then mmap
-    with np.load(p) as zf:
-        raw = {k: zf[k] for k in zf.files}
-    save_npz(p, raw)
-    return load_dataset(meta, ds_key)
+def validate_dataset_bundle(meta, ds_key, act_dir=ACT_DIR):
+    """Use the same checks for resume, full runs and individual analyses."""
+    return load_dataset(meta, ds_key, act_dir)[1]
 
 
 def load_meta():
@@ -393,10 +373,3 @@ def trial_shuffle(arr, seed):
     perm = torch.argsort(torch.rand(arr.shape, generator=gen, dtype=torch.float32), dim=1)
     out = torch.gather(t, 1, perm).numpy()
     return out
-
-
-def load_bundle_from_dir(bundle_dir):
-    """Load a saved .npy bundle directory into a plain dict of ndarrays."""
-    bundle_dir = Path(bundle_dir)
-    man = json.loads((bundle_dir / "manifest.json").read_text(encoding="utf-8"))
-    return {k: np.load(str(bundle_dir / (k + ".npy"))) for k in man["keys"]}

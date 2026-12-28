@@ -26,7 +26,7 @@ from config import (
 )
 from data_utils import (
     LAYER_KEYS, Recorder, build_model, run_image_pass, sample_unit_indices,
-    save_npz, validate_dataset_bundle, weight_sha256,
+    load_dataset, save_npz, weight_sha256,
 )
 
 ROT_ANGLES_DEG = np.linspace(0.0, 350.0, 36).tolist()
@@ -243,12 +243,14 @@ def main():
             only_keys = {j[0] for j in jobs if j[1]["noise_type"] == "internal_mask"}
         else:
             only_keys = set(parts)
-        jobs = [j for j in jobs if j[0] in only_keys]
-        print("Running subset of jobs (%d): %s" % (len(jobs), sorted(only_keys)), flush=True)
+        unknown = only_keys - {j[0] for j in jobs}
+        if unknown or not only_keys:
+            ap.error("Unknown or empty dataset selection: %s" % args.only)
+        print("Running subset of jobs (%d): %s" % (len(only_keys), sorted(only_keys)), flush=True)
 
     # Reuse only bundles produced by the same model, unit sample, splits and exact dataset settings.
     reusable_meta = None
-    if args.resume and meta_path.exists():
+    if (args.resume or only_keys is not None) and meta_path.exists():
         prev = json.loads(meta_path.read_text(encoding="utf-8"))
         if (prev.get("model_revision") == MODEL_REVISION
                 and prev.get("weight_sha256") == weight_sha256()
@@ -259,17 +261,29 @@ def main():
         else:
             print("Existing metadata is incompatible; previously saved datasets will not be skipped.", flush=True)
 
-    # clean accuracy from clean pass
+    # A partial run must not inherit an accuracy or dataset list from another experiment.
     clean_acc = None
+    if only_keys is not None:
+        if reusable_meta is not None:
+            datasets_meta = {k: desc for k, desc, _ in jobs
+                             if k not in only_keys and reusable_meta["datasets"].get(k) == desc}
+            if "clean" in datasets_meta and (ACT_DIR / "clean").is_dir():
+                clean, _ = load_dataset(reusable_meta, "clean")
+                clean_acc = float((clean["logits"].argmax(1) == clean["labels"]).mean())
+            else:
+                datasets_meta.pop("clean", None)
+        jobs = [j for j in jobs if j[0] in only_keys]
     for idx, (key, desc, maker) in enumerate(jobs):
         out_path = ACT_DIR / desc["file"]
-        if (reusable_meta is not None
+        if (args.resume and reusable_meta is not None
                 and reusable_meta.get("datasets", {}).get(key) == desc):
             try:
-                validate_dataset_bundle(reusable_meta, key)
+                cached, _ = load_dataset(reusable_meta, key)
             except (ValueError, TypeError, KeyError, OSError, EOFError) as exc:
                 print("[%d/%d] regenerate invalid bundle %s: %s" % (idx + 1, len(jobs), key, exc), flush=True)
             else:
+                if key == "clean":
+                    clean_acc = float((cached["logits"].argmax(1) == cached["labels"]).mean())
                 datasets_meta[key] = desc
                 print("[%d/%d] skip validated %s" % (idx + 1, len(jobs), key), flush=True)
                 continue
@@ -280,33 +294,14 @@ def main():
         if key == "clean":
             clean_acc = float((d["logits"].argmax(1) == d["labels"]).mean())
         print("[%d/%d] %-20s n_rows=%d sigma=%s -> %s (%.1fs, total %.0fs)" % (
-            idx + 1, len(jobs), key, len(d["labels"]), desc["sigma"], desc["file"],
+            idx + 1, len(jobs), key, len(d["labels"]), desc["sigma"], out_path.stem,
             time.time() - ts, time.time() - t0), flush=True)
         # persist partial meta for crash-safe --resume
-        if only_keys is not None and meta_path.exists():
-            prev_m = json.loads(meta_path.read_text(encoding="utf-8"))
-            mds = dict(prev_m.get("datasets", {}))
-            mds.update(datasets_meta)
-            _write_meta(meta_path, unit_idx, shapes, splits, mds, args, dev, ts, clean_acc=clean_acc)
-        else:
-            _write_meta(meta_path, unit_idx, shapes, splits, datasets_meta, args, dev, ts, clean_acc=clean_acc)
+        _write_meta(meta_path, unit_idx, shapes, splits, datasets_meta, args, dev, ts, clean_acc=clean_acc)
 
-    # compute clean accuracy from saved clean bundle or npz
-    if (ACT_DIR / "clean").exists():
-        from data_utils import load_bundle_from_dir
-        cd = load_bundle_from_dir(ACT_DIR / "clean")
-        clean_acc = float((cd["logits"].argmax(1) == cd["labels"]).mean())
-    else:
-        with np.load(ACT_DIR / "clean.npz") as zf:
-            clean_acc = float((zf["logits"].argmax(1) == zf["labels"]).mean())
-    if only_keys is not None and meta_path.exists():
-        prev_meta = json.loads(meta_path.read_text(encoding="utf-8"))
-        merged_ds = dict(prev_meta.get("datasets", {}))
-        merged_ds.update(datasets_meta)
-        _write_meta(meta_path, unit_idx, shapes, splits, merged_ds, args, dev, t0, clean_acc=clean_acc)
-    else:
-        _write_meta(meta_path, unit_idx, shapes, splits, datasets_meta, args, dev, t0, clean_acc=clean_acc)
-    print("ALL EXTRACTION DONE. clean subset accuracy = %.4f, total %.1fs" % (clean_acc, time.time() - t0), flush=True)
+    _write_meta(meta_path, unit_idx, shapes, splits, datasets_meta, args, dev, t0, clean_acc=clean_acc)
+    accuracy = "not extracted" if clean_acc is None else "%.4f" % clean_acc
+    print("ALL EXTRACTION DONE. clean subset accuracy = %s, total %.1fs" % (accuracy, time.time() - t0), flush=True)
 
 
 def _write_meta(meta_path, unit_idx, shapes, splits, datasets_meta, args, dev, t_start, clean_acc=None):
@@ -333,21 +328,12 @@ def _write_meta(meta_path, unit_idx, shapes, splits, datasets_meta, args, dev, t
         "sklearn_version": sklearn.__version__,
         "python_version": platform.python_version(),
         "datasets": datasets_meta,
-        "clean_subset_accuracy": clean_acc if clean_acc is not None else meta_clean(meta_path),
+        "clean_subset_accuracy": clean_acc,
         "rotation_angles_deg": ROT_ANGLES_DEG,
     }
     tmp = meta_path.with_suffix(".json.tmp")
     tmp.write_text(json.dumps(meta, indent=2), encoding="utf-8")
     tmp.replace(meta_path)
-
-
-def meta_clean(meta_path):
-    if meta_path.exists():
-        try:
-            return json.loads(meta_path.read_text(encoding="utf-8")).get("clean_subset_accuracy")
-        except Exception:
-            return None
-    return None
 
 
 def Path_exists_ckpt():

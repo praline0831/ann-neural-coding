@@ -5,6 +5,7 @@ Reuses already-saved noise-augmented activation bundles on server disk (m10d_cle
 when present and complete; otherwise extracts them from checkpoints/m10d_final.pt and saves bundles.
 All CV refit probes run on the shared spawn-based parallel engine (fork-safe).
 """
+import hashlib
 import json
 import time
 from pathlib import Path
@@ -19,8 +20,8 @@ from config import (
     PAIR_CAT_DOG, PIXEL_SIGMAS, ROOT, STD,
 )
 from data_utils import (
-    aligned_labels, build_model, load_bundle_from_dir, load_dataset, load_meta,
-    run_image_pass, save_npz, to_aligned,
+    aligned_labels, build_model, load_dataset, load_meta,
+    run_image_pass, save_npz, to_aligned, weight_sha256,
 )
 from spawn_cv import run_spawn_cv_jobs
 from stats_utils import (fit_scaler_lr, paired_t_ci, save_fig, setup_matplotlib, save_json)
@@ -41,17 +42,17 @@ def forward_clean_only(model, imgs_tensor, device, batch_size=512):
     return np.concatenate(preds)
 
 
-def load_saved_bundle_if_complete(bundle_name):
-    bdir = ACT_DIR / bundle_name
-    man_p = bdir / "manifest.json"
-    if not man_p.exists():
-        return None
+def augmented_cache_key(meta, key, checkpoint_hash):
+    inputs = [checkpoint_hash, meta["model_revision"], meta["unit_idx"], meta["datasets"][key],
+              MEAN, STD, NOISE_SEED_BASE]
+    return hashlib.sha256(json.dumps(inputs, sort_keys=True).encode()).hexdigest()
+
+
+def load_saved_bundle_if_complete(meta, key, cache_key):
     try:
-        d = load_bundle_from_dir(bdir)
-        if "layer3" not in d or "logits" not in d or "labels" not in d:
-            return None
-        return d
-    except Exception:
+        return load_dataset(meta, key, ACT_DIR, bundle_name="m10d_" + key, cache_key=cache_key)[0]
+    except (ValueError, TypeError, KeyError, OSError, EOFError) as exc:
+        print("Regenerating m10d_%s: %s" % (key, exc), flush=True)
         return None
 
 
@@ -84,12 +85,14 @@ def main():
     m_ct_clean = np.isin(clean_base_ids, clean_ct_ids)
 
     unit_idx = {k: [int(x) for x in v] for k, v in meta["unit_idx"].items()}
-    clean_aug = load_saved_bundle_if_complete("m10d_clean")
+    checkpoint_hash = weight_sha256(final_ckpt)
+    cache_key = augmented_cache_key(meta, "clean", checkpoint_hash)
+    clean_aug = load_saved_bundle_if_complete(meta, "clean", cache_key)
     if clean_aug is None:
         clean_aug = run_image_pass(model_aug, unit_idx, test_imgs, list(test_labels), meta["splits"]["clean"],
                                    sigma=0.0, trials=1, noise_type="pixel_gauss", noise_seed=NOISE_SEED_BASE,
                                    batch_size=int(meta.get("batch_size", 256)), device=dev)
-        save_npz(ACT_DIR / "m10d_clean.npz", clean_aug)
+        save_npz(ACT_DIR / "m10d_clean.npz", clean_aug, cache_key=cache_key)
     y_clean_aug = aligned_labels(clean_aug)
     assert np.array_equal(y_clean_base, y_clean_aug)
 
@@ -99,12 +102,13 @@ def main():
         key = "pix_s%03d" % int(round(s * 100))
         ds_b, info = load_dataset(meta, key)
         bname = "m10d_pix_s%03d" % int(round(s * 100))
-        ds_a = load_saved_bundle_if_complete(bname)
+        cache_key = augmented_cache_key(meta, key, checkpoint_hash)
+        ds_a = load_saved_bundle_if_complete(meta, key, cache_key)
         if ds_a is None:
             ds_a = run_image_pass(model_aug, unit_idx, test_imgs, list(test_labels), meta["splits"]["noisy"],
                                   sigma=s, trials=int(info["trials"]), noise_type="pixel_gauss",
                                   noise_seed=NOISE_SEED_BASE + 1000, batch_size=int(meta.get("batch_size", 256)), device=dev)
-            save_npz(ACT_DIR / (bname + ".npz"), ds_a)
+            save_npz(ACT_DIR / (bname + ".npz"), ds_a, cache_key=cache_key)
         else:
             reused_count += 1
         assert len(aligned_labels(ds_a)) == len(aligned_labels(ds_b))
