@@ -1,7 +1,7 @@
 {
   "pptx_filename": "L4_Project_汇报_原生可编辑.pptx",
-  "pptx_sha256": "ea0e2044587269cd1958e66a3594bbf3845387a8eeb1d7c87c103e38ee87a5d5",
-  "pptx_bytes": 262535,
+  "pptx_sha256": "8601e5c5cdb6e6f33f51339af7aaa98038bf4c2363d61fd7bdbd35471ce33b01",
+  "pptx_bytes": 262464,
   "native_inventory": {
     "slide_count": 28,
     "total_shapes": 626,
@@ -120,11 +120,11 @@
     },
     {
       "page": 14,
-      "title": "互信息  ｜  零值单独分箱，按底图置换类别标签",
+      "title": "互信息  ｜  四个单元的响应中也能检测到类别信息",
       "speaker": "成员 3",
       "kind": "必讲",
       "duration_sec": 55,
-      "notes_chars": 389
+      "notes_chars": 325
     },
     {
       "page": 15,
@@ -242,7 +242,7 @@
   "com_export": {
     "pdf_path": "slides/L4_Project_汇报.pdf",
     "pdf_pages": 28,
-    "pdf_text_chars_extracted": 12871,
+    "pdf_text_chars_extracted": 12879,
     "pdf_raster_image_objects": 0,
     "pdf_first_page_fonts_sample": [
       {
@@ -266,11 +266,11 @@
         "basefont": "BCDHEE+MicrosoftYaHei"
       }
     ],
-    "qa_png_dir": "data/integrated-sdt-check/qa4",
+    "qa_png_dir": "data/integrated-sdt-check/qa5",
     "qa_png_count": 28,
     "overflow_count": 0,
     "overflows": []
   },
-  "pdf_sha256": "8b7c6c4ce1b4ab1dcc9f329fd301a42e06fcbd7f4170f0c80eddac9111f28a59",
-  "pdf_bytes": 770160
+  "pdf_sha256": "fac2973aaedc8c9d60efe956c04eb9b52177fcb3db0e581b88312902d1bb8b6c",
+  "pdf_bytes": 768150
 }

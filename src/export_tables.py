@@ -226,19 +226,25 @@ def build_all_tables(act_dir):
         for l in LAYERS_S:
             c = info["per_unit"]["clean"][l]
             n = info["per_unit"]["noisy_s01"][l]
-            rows.append([l, fnum(c["mi_median"], 4), fnum(c["null_mean_across_units"], 4), pct(c["frac_units_above_null95"], 1),
-                         fnum(n["mi_median"], 4), fnum(n["null_mean_subsample"], 4)])
+            rows.append([l, fnum(c["mi_median"], 4), fnum(c["null_mean"], 4),
+                         fnum(c["p_empirical"], 3), fnum(c["p_bonferroni"], 3),
+                         fnum(n["mi_median"], 4), fnum(n["null_mean"], 4),
+                         fnum(n["p_empirical"], 3), fnum(n["p_bonferroni"], 3)])
         T["info_perunit_table"] = md_table(
-            ["层", "clean 单单元 MI 中位 (bit)", "clean 标签打乱零假设均值 (bit)", "clean 超过自身零假设 95% 分位比例", "σ=0.1 带噪单单元 MI 中位 (bit)", "带噪底图块置换零假设均值 (bit，120 单元子样)"], rows)
+            ["层", "干净 MI 中位数 (bit)", "干净置换均值", "干净 p", "校正 p",
+             "σ=0.1 MI 中位数 (bit)", "块置换均值", "带噪 p", "校正 p"], rows)
 
         srows = []
         for layer in ["layer3", "pool"]:
             L = info["small_word"]["layers"][layer]
             for i, N in enumerate(L["class"]["N"]):
-                srows.append([layer, str(N), fnum(L["class"]["mean"][i], 3), fnum(L["class"]["null_mean"][i], 4),
-                              fnum(L["image_stim"]["mean"][i], 3), fnum(L["image_stim"]["null_mean"][i], 4)])
+                srows.append([layer, str(N), fnum(L["class"]["mean"][i], 4), fnum(L["class"]["null_mean"][i], 4),
+                              fnum(L["class"]["p_empirical"][i], 3), fnum(L["class"]["p_bonferroni"][i], 3),
+                              fnum(L["image_stim"]["mean"][i], 4), fnum(L["image_stim"]["null_mean"][i], 4),
+                              fnum(L["image_stim"]["p_empirical"][i], 3), fnum(L["image_stim"]["p_bonferroni"][i], 3)])
         T["info_smallword"] = md_table(
-            ["层（σ=0.1 带噪试次）", "词长 N（单元数，每单元中位数二分）", "I(class; word) (bit)", "底图块标签置换零假设均值 (bit)", "I(底图刺激身份; word) (bit)", "试次标签独立打乱零假设均值 (bit)"], srows)
+            ["层", "单元数 N", "类别 MI (bit)", "块置换均值", "类别 p", "校正 p",
+             "底图身份 MI (bit)", "试次置换均值", "身份 p", "校正 p"], srows)
 
     nz = load_json(act_dir, "noise_results.json")
     if nz:

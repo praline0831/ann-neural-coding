@@ -85,7 +85,7 @@ python src/build_slides.py
 python src/build_slides.py --export-pdf
 ```
 
-在服务器上实测的参考耗时（RTX 5090 前向/训练 + CPU 单线程 BLAS 分析）：
+以下为服务器历史运行耗时（RTX 5090 前向与训练，CPU 单线程 BLAS 分析）。互信息检验增加置换次数后，原耗时仅供参考。
 - 噪声增强训练（160 epoch，`batch_size=128`）：{{get:traindone.total_seconds|num:1}} 秒；
 - 激活全量提取（干净 + 8 档高斯 + 3 档均匀 + 6 组掩码 + 4 档稳健性池 + 2 档旋转共 20 余组前向，T=20–30）：GPU 前向分钟级完成（掩码子集单独重提 6 组实测约 20 秒）；
 - 10 个正式分析脚本 + 表格导出串行合计：{{get:runall.total_seconds|num:1}} 秒（其中 `analyze_decoding.py` {{get:runall.steps.analyze_decoding.py|num:1}} 秒、`analyze_internal_noise.py` {{get:runall.steps.analyze_internal_noise.py|num:1}} 秒、`analyze_info.py` {{get:runall.steps.analyze_info.py|num:1}} 秒、`analyze_noise_aug.py` {{get:runall.steps.analyze_noise_aug.py|num:1}} 秒）。
@@ -99,7 +99,7 @@ python src/build_slides.py --export-pdf
 | 第 4 节（RQ1） | 类别调谐、类均值稀疏度 vs 单图零激活、CV² 与跨底图方差比 | `analyze_basics.py` | `basics_results.json` | `fig01`–`fig04` | `basics_sparseness_cv`、`basics_gap_cv` |
 | 第 5 节（RQ2） | SDT、ROC/AUC/$d'$、固定判据下的预测偏向、半 A/B 阈值 $\sigma^*$、全层配对类别阈值比 | `analyze_sdt.py` | `sdt_results.json` | `fig05`–`fig07` | `sdt_sigma_thresholds`、`sdt_pc_table`、`sdt_allunits_threshold`、`sdt_aucs` |
 | 第 6 节（RQ3 解码） | 干净固定 vs 噪声重拟合 LogReg、WTA/投票/泊松（±`-f`）/高斯 MLE | `analyze_decoding.py` | `decoding_results.json` | `fig08`–`fig10` | `dec_probe_key_sigma`、`dec_poisson_f_term`、`dec_templates` |
-| 第 6.4 节（RQ3 信息） | 零值独立成箱 MM 互信息、块置换零假设、小词空间 class/image 信息 | `analyze_info.py` | `info_results.json` | `fig11`–`fig12` | `info_perunit_table`、`info_smallword` |
+| 第 6.4 节（RQ3 信息） | MM 互信息、{{get:info.permutation.n_perm|int}} 次置换、经验 p 值与 Bonferroni 校正 | `analyze_info.py` | `info_results.json` | `fig11`–`fig12` | `info_perunit_table`、`info_smallword` |
 | 第 7 节（RQ4） | SC/NC、控制空间距离偏相关、试次打乱后固定解码器与重训解码器的配对比较 | `analyze_noise.py` | `noise_results.json` | `fig13`–`fig14` | `noise_nc_summary`、`noise_spatial_bins`、`noise_shuffle_cv` |
 | 第 8.1 节（E1） | 相关强度插值模拟 $\Sigma(\rho)$ 与真实/打乱锚点；高斯上界警示图 | `analyze_corr_sweep.py` | `corr_sweep_results.json` | `fig15`、`figA1` | `corr_sweep_table` |
 | 第 8.2–8.3 节（E1） | 逐元素/通道共享内部掩码；等迹激活噪声协方差注入探针（Preble 对照） | `analyze_internal_noise.py` | `internal_noise_results.json` | `fig16`–`fig17` | `internal_cv_nc`、`internal_shuffle_table`、`preble_probe_table` |
@@ -111,7 +111,8 @@ python src/build_slides.py --export-pdf
 - `src/config.py`：路径、层名、抽样种子、划分数量、噪声档位、正则化系数与配色（深青 `#1F6E6C`、柿色 `#B8563F`、冷灰）；
 - `src/data_utils.py`：离线权重加载、带掩码下游传播的前向 hook 记录器、跨 σ 配对噪声生成、按 ID/trial 快速对齐（`to_aligned`）、`.npy` 目录包原子写入与 `mmap` 读取、`trial_shuffle`；
 - `src/spawn_cv.py`：基于 `spawn` 的交叉验证执行器（支持 `logreg` 与 `gauss`，可复用原始训练折的标准化参数与分类器评估打乱测试集）；
-- `src/stats_utils.py`：MM 互信息（未截断）、零值分离分箱、配对区间、阈值训练与统一 `save_fig`（同步输出 PNG/PDF/SVG）、严格 JSON 序列化（非有限值显式转 `None`）；
+- `src/info_word_draws.json` 保存原实验抽取的单元索引。改变置换次数时，群体互信息仍比较相同的 {{get:info.small_word.n_draws|int}} 组单元。
+- `src/stats_utils.py` 实现未截断的 MM 互信息、零值比例达到 20% 时的单独分箱、置换检验、配对区间、阈值训练、统一 `save_fig`（同步输出 PNG/PDF/SVG）和严格 JSON 序列化（非有限值显式转 `None`）。
 - `src/export_tables.py` + `src/build_report.py`：从 JSON 生成 24 张 Markdown 表，再填充 `report_src/报告_template.md` 和 `report_src/README_template.md` 生成 `报告.md` 与 `README.md`（`report_src/` 下的模板才是编辑入口）；
 - `src/build_slides.py`：从同一份 JSON 和 `figures/` 生成原生可编辑幻灯片（所有数值直接从 JSON 读取，不手敲）。
 

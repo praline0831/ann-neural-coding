@@ -48,36 +48,42 @@ def build_b(ctx):
              size=12, color=DARK)
 
     # ---- Slide 14: Mutual information ----
+    sw = info["small_word"]["layers"]["pool"]["class"]
+    perm = info["permutation"]
     s = ctx.add_slide(
-        "互信息  ｜  零值单独分箱，按底图置换类别标签",
+        "互信息  ｜  四个单元的响应中也能检测到类别信息",
         "RQ3 信息论  ·  MUTUAL INFORMATION",
-        "数据：info_results.json  |  未截断双侧 Miller–Madow 校正；小词在 σ=0.1 试次上以中位数二分",
-        "【口头讲稿】信息论指标看互信息。这里有两个技术坑我们专门处理了：第一，ReLU 精确零很多，普通分位数分箱会把 0 和正值并到一箱，我们给精确 0 单独设箱；第二，互信息估计不能 max(0) 截断掩盖偏差，而是保留未截断的 Miller–Madow 校正，并配经验置换零假设。"
-        "右边表最重要的一点是零假设怎么做：在带噪试次里同一底图的 30 个试次高度相关，如果把试次标签逐个随机打乱，会破坏这种聚类、造出过窄的假零假设。所以我们用底图块置换——把整张图 30 个试次绑在一起换标签。结果显示，即使在 σ=0.1 强噪声下，4 个单元组成的二值词在 pool 里仍携带 0.272 bits 类别信息，而块置换零假设均值只有 0.010 bits。观察值高于置换均值。置换次数有限，这里只作描述性比较。",
+        f"数据来自 info_results.json  |  未截断 Miller–Madow 估计  |  {perm['n_tests']} 项汇总检验统一做 Bonferroni 校正",
+        "【口头讲稿】互信息衡量单元响应能提供多少类别信息。左图给出每层活跃单元的中位数。零值比例至少为 20% 时，我们把零单独分箱，并保留偏差校正后的负估计。"
+        "右表把每个单元的响应按中位数分成高低两种状态。每个规模固定 30 组单元，每次置换后都重新计算这 30 组的平均互信息。"
+        f"每张底图的 30 个试次共用一个类别标签，整组交换标签 {perm['n_perm']} 次。"
+        f"以 pool 的四单元组合为例，均值为 {fnum(sw['mean'][3], 4)} bit，块置换均值为 {fnum(sw['null_mean'][3], 4)} bit。"
+        f"单侧经验 p 为 {fnum(sw['p_empirical'][3], 3)}，多重比较校正后为 {fnum(sw['p_bonferroni'][3], 3)}。"
+        "这项检验针对抽样组合的均值，不能据此断定每个单元都显著，也没有检验层间差异。",
         speaker="成员 3", duration_sec=55, kind="必讲",
     )
     layers_m = ["layer3", "pool"]
     mi_c = [info["per_unit"]["clean"][l]["mi_median"] for l in layers_m]
     mi_n = [info["per_unit"]["noisy_s01"][l]["mi_median"] for l in layers_m]
-    add_text(s, 0.6, 1.22, 5.2, 0.34, "单单元类别 MI 中位 (bits)：clean vs σ=0.1", size=13, bold=True, color=DARK)
+    add_text(s, 0.6, 1.22, 5.2, 0.34, "各层单元的类别互信息中位数（bit）", size=13, bold=True, color=DARK)
     add_bar_chart(s, 0.55, 1.62, 5.2, 5.15, ["layer3", "pool"],
                   [("干净前向", mi_c, TEAL), ("σ=0.1 带噪试次", mi_n, PERSIMMON)],
                   y_min=0, y_max=0.62, y_num_fmt="0.0", label_fmt="0.000", label_size=10)
 
-    sw = info["small_word"]["layers"]["pool"]
     rows_mi = []
-    for i, N in enumerate(sw["class"]["N"]):
-        rows_mi.append([str(N), fnum(sw["class"]["mean"][i], 3), fnum(sw["class"]["null_mean"][i], 4)])
-    add_text(s, 6.1, 1.22, 6.6, 0.34, "pool 小词 I(class; word) 与底图块置换零假设（σ=0.1）", size=13, bold=True, color=DARK)
+    for i, N in enumerate(sw["N"]):
+        rows_mi.append([str(N), fnum(sw["mean"][i], 4), fnum(sw["null_mean"][i], 4),
+                        fnum(sw["p_empirical"][i], 3), fnum(sw["p_bonferroni"][i], 3)])
+    add_text(s, 6.1, 1.22, 6.6, 0.34, "pool 层二值响应组合的类别互信息（σ=0.1）", size=13, bold=True, color=DARK)
     add_table(s, 6.1, 1.65, 6.68, 2.95,
-              ["单元数 N", "观察 I(class; word) (bit)", "块置换零假设均值 (bit)"],
-              rows_mi, col_widths=[0.8, 1.6, 1.6], font_size=12, header_size=11.5,
+              ["单元数", "实测均值 (bit)", "置换均值 (bit)", "经验 p", "校正 p"],
+              rows_mi, col_widths=[0.9, 1.5, 1.5, 1.0, 1.0], font_size=12, header_size=11.5,
               highlight_rows={3: TEAL_BG}, row_height=0.58)
 
-    add_card(s, 6.1, 4.85, 6.68, 1.95, title="为什么用“底图块置换”？", accent=TEAL, fill=BG_LIGHT)
+    add_card(s, 6.1, 4.85, 6.68, 1.95, title="如何保留同一张图内的试次相关性？", accent=TEAL, fill=BG_LIGHT)
     add_bullets(s, 6.28, 5.35, 6.35, 1.4, [
-        f"同底图 30 个试次高度相关，逐行打乱标签会破坏聚类、伪造过窄零假设",
-        f"N=4 时观察值是零假设均值的 {fnum(sw['class']['mean'][3] / sw['class']['null_mean'][3], 1)} 倍；clean 零假设均值约 1e-4 bit",
+        f"同一底图的 30 个试次一起交换类别标签，共置换 {perm['n_perm']} 次。",
+        f"每次都对同样的 {info['small_word']['n_draws']} 组单元取平均，再与实测均值比较。",
     ], size=12.3, space_after_pt=6)
 
     # ---- Slide 15: ACE noise augmentation curve (member 3 E3 begins) ----

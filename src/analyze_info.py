@@ -1,150 +1,138 @@
 # -*- coding: utf-8 -*-
-"""Information theory (RQs): per-unit MI with zero-safe bins and small-word population MI with null bands.
-
-Fixes relative to baseline:
-  * Zero activations are never merged with positive activations (zero-separated binning).
-  * Miller-Madow estimates are NOT clipped at 0; negative estimates can be seen and reported.
-  * Every MI curve is plotted with its permutation-null band so estimator bias is directly visible.
-  * Explicitly distinguishes I(class; word) from I(image_stimulus_identity; word), with the
-    correct entropy ceiling for each (log2(10) vs log2(n_images)).
-  * Single-unit MI is reported on both clean pass and noisy trials (different data regimes labeled).
-"""
+"""Signed Miller–Madow MI with shared label permutations for each reported statistic."""
 import json
 import math
+from pathlib import Path
 
 import numpy as np
 
-from config import ACT_DIR, MIN_MEAN_ACTIVE, SINGLE_LAYERS
+from config import ACT_DIR, COLORS, MIN_MEAN_ACTIVE, SINGLE_LAYERS
 from data_utils import aligned_labels, load_dataset, load_meta, to_aligned
-from stats_utils import (mi_mm_words, mi_permutation_null, save_fig, setup_matplotlib, zero_separated_4bin_ids, save_json)
+from stats_utils import (class_mi_permutations, image_mi_permutations, permutation_p,
+                         save_fig, save_json, setup_matplotlib, zero_separated_4bin_ids)
+
+N_PERM = 999
+SEED = 20261226
+WORD_LAYERS = ("layer3", "pool")
+N_GRID = [1, 2, 3, 4]
+N_DRAWS = 30
+# One family of layer medians (clean/noisy) and word means (class/identity).
+N_TESTS = 2 * len(SINGLE_LAYERS) + 2 * len(WORD_LAYERS) * len(N_GRID)
+
+
+def summarize_test(statistics):
+    """Compare like with like: first aggregate across columns within each permutation."""
+    null = statistics[1:]
+    p = float(permutation_p(statistics))
+    return {"null_mean": float(null.mean()), "null_q05": float(np.quantile(null, 0.05)),
+            "null_q95": float(np.quantile(null, 0.95)), "p_empirical": p,
+            "p_bonferroni": min(1.0, N_TESTS * p)}
+
+
+def per_unit_mi(activations, labels, rng):
+    n_images, trials, n_units = activations.shape
+    X = activations.reshape(-1, n_units)
+    active = np.flatnonzero(X.mean(axis=0) > MIN_MEAN_ACTIVE)
+    bins = np.empty((len(active), n_images, trials), dtype=np.uint8)
+    for j, u in enumerate(active):
+        ids, _ = zero_separated_4bin_ids(X[:, u])
+        bins[j] = ids.reshape(n_images, trials)
+    values = class_mi_permutations(bins, labels, 4, rng, N_PERM)
+    observed = values[0]
+    unit_p = np.full(n_units, np.nan)
+    unit_p[active] = permutation_p(values)
+    result = {
+        "n_active": int(len(active)), "mi_median": float(np.median(observed)),
+        "mi_q1": float(np.quantile(observed, 0.25)), "mi_q3": float(np.quantile(observed, 0.75)),
+        "mi_max": float(observed.max()),
+        "unit_p_empirical": unit_p.tolist(),
+        **summarize_test(np.median(values, axis=1)),
+    }
+    return result, observed
+
+
+def encode_words(X, medians, active, draws, size):
+    units = np.asarray(draws, dtype=np.int64)
+    if (units.shape != (N_DRAWS, size) or not np.isin(units, active).all()
+            or np.any(np.diff(np.sort(units, axis=1), axis=1) == 0)):
+        raise ValueError("Expected fixed draws of distinct active units for each word")
+    return np.stack([(X[:, u] > medians[u]) @ (1 << np.arange(size)) for u in units])
 
 
 def main():
     plt = setup_matplotlib()
-    from config import COLORS
-
     meta = load_meta()
     clean, _ = load_dataset(meta, "clean")
+    noisy, _ = load_dataset(meta, "pix_s010")
     y_clean = aligned_labels(clean)
-    rng = np.random.default_rng(20261226)
-
-    # ---------------- Per-unit MI: clean pass and sigma=0.1 noisy trials ----------------
-    d01, info01 = load_dataset(meta, "pix_s010")
-    Tn = int(info01["trials"])
-    yimg1 = aligned_labels(d01)
-    y_rep1 = np.repeat(yimg1, Tn)
-    img_groups1 = np.repeat(np.arange(len(yimg1)), Tn)
-    n_img1 = len(yimg1)
-
-    per_unit_res = {"binning_rule": "exact 0 gets its own bin when zero-fraction >= 0.2 (positive values split into 3 positive-quantile bins); otherwise standard 4 quantile bins with side='left'", "clean": {}, "noisy_s01": {}}
+    y_noisy = aligned_labels(noisy)
+    n_img1 = len(y_noisy)
+    # Reset the relevant stream for every layer/size to share each label shuffle.
+    clean_seed, noisy_seed, identity_seed = np.random.SeedSequence(SEED).spawn(3)
+    per_unit_res = {
+        "binning_rule": "Separate zero at zero fraction >= 0.2, otherwise marginal quartiles.",
+        "unit_p_note": "Unadjusted p by activation column, null for inactive units. "
+                       "Layer tests use the median across all active units.",
+        "clean": {}, "noisy_s01": {},
+    }
     box_clean, box_noisy = [], []
-
     for layer in SINGLE_LAYERS:
-        Ac = to_aligned(clean, layer)[0][:, 0, :]
-        act = np.flatnonzero(Ac.mean(axis=0) > MIN_MEAN_ACTIVE)
-        mis_c, above95_c, null_means_c = [], [], []
-        for u in act:
-            ids, npat = zero_separated_4bin_ids(Ac[:, u])
-            m_u = mi_mm_words(ids, y_clean, 10, npat, clip=False)
-            null_arr = mi_permutation_null(ids, y_clean, 10, npat, rng, n_perm=15, mode="label")
-            mis_c.append(m_u)
-            null_means_c.append(float(np.mean(null_arr)))
-            above95_c.append(bool(m_u > np.quantile(null_arr, 0.95)))
-        # Noisy trials MI on sigma=0.1 (subsample 150 units or all active up to 200 for null speed)
-        A1 = to_aligned(d01, layer)[0]
-        X1 = A1.reshape(-1, A1.shape[2])
-        act1 = np.flatnonzero(X1.mean(axis=0) > MIN_MEAN_ACTIVE)
-        mis_n = []
-        above95_n = []
-        null_means_n = []
-        sub_n = rng.choice(act1, size=min(120, len(act1)), replace=False)
-        null_n_sample = []
-        for u in act1:
-            ids, npat = zero_separated_4bin_ids(X1[:, u])
-            mis_n.append(mi_mm_words(ids, y_rep1, 10, npat, clip=False))
-        for u in sub_n:
-            ids, npat = zero_separated_4bin_ids(X1[:, u])
-            m_u = mi_mm_words(ids, y_rep1, 10, npat, clip=False)
-            null_arr = mi_permutation_null(ids, y_rep1, 10, npat, rng, n_perm=10, mode="block", groups_for_block=img_groups1)
-            null_means_n.append(float(np.mean(null_arr)))
-            null_n_sample.extend(null_arr.tolist())
-            above95_n.append(bool(m_u > np.quantile(null_arr, 0.95)))
+        for key, dataset, labels, seed, box in [
+            ("clean", clean, y_clean, clean_seed, box_clean),
+            ("noisy_s01", noisy, y_noisy, noisy_seed, box_noisy),
+        ]:
+            res, observed = per_unit_mi(to_aligned(dataset, layer)[0], labels, np.random.default_rng(seed))
+            per_unit_res[key][layer] = res
+            box.append(observed)
+        print("Single-unit MI complete:", layer, flush=True)
 
-        per_unit_res["clean"][layer] = {
-            "n_active": int(len(act)),
-            "mi_median": float(np.median(mis_c)), "mi_q1": float(np.quantile(mis_c, 0.25)), "mi_q3": float(np.quantile(mis_c, 0.75)),
-            "mi_max": float(np.max(mis_c)), "null_mean_across_units": float(np.mean(null_means_c)),
-            "frac_units_above_null95": float(np.mean(above95_c)),
-        }
-        per_unit_res["noisy_s01"][layer] = {
-            "n_active": int(len(act1)),
-            "mi_median": float(np.median(mis_n)), "mi_q1": float(np.quantile(mis_n, 0.25)), "mi_q3": float(np.quantile(mis_n, 0.75)),
-            "mi_max": float(np.max(mis_n)), "null_mean_subsample": float(np.mean(null_means_n)),
-            "frac_units_above_null95_subsample": float(np.mean(above95_n)),
-            "null_note": "Block label permutation at base-image level (permutes class labels among images, keeping 30 trials of each image together); null estimated on 120 random active units per layer",
-        }
-        box_clean.append(mis_c)
-        box_noisy.append(mis_n)
-
-    # ---------------- Small-word population MI on sigma=0.1 with null bands ----------------
-    small_word = {"N_grid": [1, 2, 3, 4], "n_draws": 30, "n_null_permutations_per_draw": 8, "layers": {}}
-    curve_cache = {}
-    for layer in ["layer3", "pool"]:
-        arr = to_aligned(d01, layer)[0]
+    # Freeze the original draws independently of the permutation budget.
+    draws = json.loads(Path(__file__).with_name("info_word_draws.json").read_text(encoding="utf8"))
+    small_word = {"N_grid": N_GRID, "n_draws": N_DRAWS, "draw_source": draws["source"], "layers": {}}
+    for layer in WORD_LAYERS:
+        arr = to_aligned(noisy, layer)[0]
         X = arr.reshape(-1, arr.shape[2])
         active = np.flatnonzero(X.mean(axis=0) > MIN_MEAN_ACTIVE)
         medians = np.median(X, axis=0)
-        L_res = {"class": {"N": [1, 2, 3, 4], "mean": [], "std_over_draws": [], "null_mean": [], "null_q05": [], "null_q95": []},
-                 "image_stim": {"N": [1, 2, 3, 4], "mean": [], "std_over_draws": [], "null_mean": [], "null_q05": [], "null_q95": []},
-                 "ceiling_class_bits": math.log2(10), "ceiling_image_stim_bits": math.log2(n_img1)}
-        for N in [1, 2, 3, 4]:
-            npat = 2 ** N
-            mc_list, nc_means, nc_q05, nc_q95 = [], [], [], []
-            mi_list, ni_means, ni_q05, ni_q95 = [], [], [], []
-            for _ in range(30):
-                u = rng.choice(active, size=N, replace=False)
-                w = (X[:, u] > medians[u]).astype(np.int64) @ (1 << np.arange(N, dtype=np.int64))
-                mc = mi_mm_words(w, y_rep1, 10, npat, clip=False)
-                nmc = mi_permutation_null(w, y_rep1, 10, npat, rng, n_perm=8, mode="block", groups_for_block=img_groups1)
-                mc_list.append(mc)
-                nc_means.append(float(np.mean(nmc)))
-                nc_q05.append(float(np.quantile(nmc, 0.05)))
-                nc_q95.append(float(np.quantile(nmc, 0.95)))
-
-                mi = mi_mm_words(w, img_groups1, n_img1, npat, clip=False)
-                nmi = mi_permutation_null(w, img_groups1, n_img1, npat, rng, n_perm=8, mode="label")
-                mi_list.append(mi)
-                ni_means.append(float(np.mean(nmi)))
-                ni_q05.append(float(np.quantile(nmi, 0.05)))
-                ni_q95.append(float(np.quantile(nmi, 0.95)))
-            for tag_d, arr_list, n_mean, n05, n95 in [
-                ("class", mc_list, nc_means, nc_q05, nc_q95),
-                ("image_stim", mi_list, ni_means, ni_q05, ni_q95),
+        layer_res = {"class": {"N": N_GRID}, "image_stim": {"N": N_GRID},
+                     "ceiling_class_bits": math.log2(10), "ceiling_image_stim_bits": math.log2(n_img1)}
+        for N in N_GRID:
+            words = encode_words(X, medians, active, draws[layer][str(N)], N).reshape(N_DRAWS, n_img1, -1)
+            for tag, values in [
+                ("class", class_mi_permutations(words, y_noisy, 2**N, np.random.default_rng(noisy_seed), N_PERM)),
+                ("image_stim", image_mi_permutations(words, 2**N, np.random.default_rng(identity_seed), N_PERM)),
             ]:
-                L_res[tag_d]["mean"].append(float(np.mean(arr_list)))
-                L_res[tag_d]["std_over_draws"].append(float(np.std(arr_list, ddof=1)))
-                L_res[tag_d]["null_mean"].append(float(np.mean(n_mean)))
-                L_res[tag_d]["null_q05"].append(float(np.mean(n05)))
-                L_res[tag_d]["null_q95"].append(float(np.mean(n95)))
-        small_word["layers"][layer] = L_res
-        curve_cache[layer] = L_res
+                means = values.mean(axis=1)
+                stats = {"mean": float(means[0]), "std_over_draws": float(values[0].std(ddof=1)),
+                         **summarize_test(means)}
+                for metric, value in stats.items():
+                    layer_res[tag].setdefault(metric, []).append(value)
+            print("Word MI complete:", layer, N, flush=True)
+        small_word["layers"][layer] = layer_res
 
     res = {"per_unit": per_unit_res, "small_word": small_word,
-           "interpretation_note": "Unclipped Miller-Madow estimates; small-word N<=4 keeps word spaces (<=16 bins) well within sample support and paired null bands verify estimator behavior."}
+           "permutation": {"n_perm": N_PERM, "seed": SEED, "n_tests": N_TESTS,
+                           "class": "One label per base image, all trials kept together.",
+                           "image_stim": "Shuffle trial IDs across responses, preserving trials per ID.",
+                           "test": "Upper tail including ties, plus-one p. Bonferroni across layer medians and word means."},
+           "activation_device": meta["device"], "torch_version": meta["torch_version"],
+           "numpy_version": np.__version__}
     save_json(ACT_DIR / "info_results.json", res)
 
     # ---------------- Figures ----------------
     fig1, ax1 = plt.subplots(figsize=(10.5, 5.2))
     pos = np.arange(len(SINGLE_LAYERS))
     w = 0.36
-    b1 = ax1.boxplot(box_clean, positions=pos - w / 2 - 0.02, widths=w, showfliers=False, patch_artist=True,
-                     boxprops=dict(facecolor="#9ecae1"), medianprops=dict(color=COLORS["blue"], lw=2), tick_labels=SINGLE_LAYERS)
-    b2 = ax1.boxplot(box_noisy, positions=pos + w / 2 + 0.02, widths=w, showfliers=False, patch_artist=True,
-                     boxprops=dict(facecolor="#fdae61"), medianprops=dict(color=COLORS["vermillion"], lw=2), tick_labels=SINGLE_LAYERS)
-    ax1.axhline(0.0, color="gray", ls="--", lw=1, label="zero MI reference (null means listed in text)")
-    nulls_txt = " ".join(["%s:%.4f" % (k, per_unit_res["clean"][k]["null_mean_across_units"]) for k in SINGLE_LAYERS])
-    ax1.text(0.01, 0.97, "Clean label-shuffle null means (bits):\n" + nulls_txt, transform=ax1.transAxes,
-             va="top", ha="left", fontsize=8, bbox=dict(fc="white", ec="#cccccc", alpha=0.92))
+    ax1.boxplot(box_clean, positions=pos - w / 2 - 0.02, widths=w, showfliers=False, patch_artist=True,
+                boxprops=dict(facecolor="#9ecae1"), medianprops=dict(color=COLORS["blue"], lw=2), tick_labels=SINGLE_LAYERS)
+    ax1.boxplot(box_noisy, positions=pos + w / 2 + 0.02, widths=w, showfliers=False, patch_artist=True,
+                boxprops=dict(facecolor="#fdae61"), medianprops=dict(color=COLORS["vermillion"], lw=2), tick_labels=SINGLE_LAYERS)
+    ax1.axhline(0.0, color="gray", ls="--", lw=1)
+    ax1.set_ylim(top=1.14 * ax1.get_ylim()[1])
+    max_p = max(v["p_bonferroni"] for key in ("clean", "noisy_s01") for v in per_unit_res[key].values())
+    ax1.text(0.01, 0.97, f"{N_PERM} image-label permutations per layer median\n"
+             f"Max. Bonferroni-adjusted p for medians = {max_p:.3f}",
+             transform=ax1.transAxes, va="top", ha="left", fontsize=9)
     from matplotlib.patches import Patch
     ax1.legend(handles=[Patch(facecolor="#9ecae1", label="Clean pass (2000 images, no added noise)"),
                         Patch(facecolor="#fdae61", label="Noisy trials at σ=0.1 (45,000 trials)")],
@@ -158,13 +146,13 @@ def main():
 
     fig2, axes2 = plt.subplots(2, 2, figsize=(11.5, 8.6), sharex=True)
     for col_i, layer in enumerate(["layer3", "pool"]):
-        L = curve_cache[layer]
+        L = small_word["layers"][layer]
         Ns = L["class"]["N"]
         # Top row: class MI
         axc = axes2[0, col_i]
         axc.fill_between(Ns, L["class"]["null_q05"], L["class"]["null_q95"], color="gray", alpha=0.25, label="Block label-shuffle null 5–95%")
         axc.plot(Ns, L["class"]["null_mean"], "--", color="gray", lw=1.5, label="Null mean")
-        axc.errorbar(Ns, L["class"]["mean"], yerr=L["class"]["std_over_draws"], fmt="o-", color=COLORS["green"], lw=2, capsize=4, label="Observed I(class; word)")
+        axc.errorbar(Ns, L["class"]["mean"], yerr=L["class"]["std_over_draws"], fmt="o-", color=COLORS["green"], lw=2, capsize=4, label="Mean ± SD across draws")
         axc.set_ylabel("MI [bits, unclipped MM]")
         axc.set_title("%s: I(class; word), ceiling log2(10)=%.2f bits" % (layer, math.log2(10)))
         axc.legend(fontsize=8, loc="upper left")
@@ -173,26 +161,19 @@ def main():
         axi = axes2[1, col_i]
         axi.fill_between(Ns, L["image_stim"]["null_q05"], L["image_stim"]["null_q95"], color="gray", alpha=0.25, label="Trial-label shuffle null 5–95%")
         axi.plot(Ns, L["image_stim"]["null_mean"], "--", color="gray", lw=1.5, label="Null mean")
-        axi.errorbar(Ns, L["image_stim"]["mean"], yerr=L["image_stim"]["std_over_draws"], fmt="s-", color=COLORS["blue"], lw=2, capsize=4, label="Observed I(image stimulus; word)")
+        axi.errorbar(Ns, L["image_stim"]["mean"], yerr=L["image_stim"]["std_over_draws"], fmt="s-", color=COLORS["blue"], lw=2, capsize=4, label="Mean ± SD across draws")
         axi.set_ylabel("MI [bits, unclipped MM]")
         axi.set_xlabel("Population size N (active units, binary words, small N)")
         axi.set_title("%s: I(image stimulus identity; word), stimuli = %d base images" % (layer, n_img1))
         axi.set_xticks(Ns)
         axi.legend(fontsize=8, loc="upper left")
-    fig2.suptitle("Fig 12. Small-word direct-method mutual information with permutation-null bands (σ=0.1)", y=1.0)
+    max_p = max(max(v[tag]["p_bonferroni"]) for v in small_word["layers"].values()
+                for tag in ("class", "image_stim"))
+    fig2.suptitle(f"Fig 12. Small-word MI at σ=0.1. Null bands for the mean of {N_DRAWS} draws\n"
+                  f"{N_PERM} permutations per mean. Max. Bonferroni-adjusted p for means = {max_p:.3f}", y=1.0)
     fig2.tight_layout()
     save_fig(fig2, "fig12_smallword_mi_null.png")
     plt.close(fig2)
-
-    print("Info analysis done.")
-    for layer in SINGLE_LAYERS:
-        print(" ", layer, "clean MI med=%.4f (null %.4f), noisy MI med=%.4f (null sub %.4f)" % (
-            per_unit_res["clean"][layer]["mi_median"], per_unit_res["clean"][layer]["null_mean_across_units"],
-            per_unit_res["noisy_s01"][layer]["mi_median"], per_unit_res["noisy_s01"][layer]["null_mean_subsample"]))
-    for layer in ["layer3", "pool"]:
-        L = curve_cache[layer]
-        print(" ", layer, "small-word class I vs null at N=1..4:", [round(x, 4) for x in L["class"]["mean"]],
-              "null:", [round(x, 4) for x in L["class"]["null_mean"]])
 
 
 if __name__ == "__main__":

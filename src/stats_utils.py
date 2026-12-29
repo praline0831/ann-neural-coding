@@ -288,8 +288,82 @@ def mi_permutation_null(ids, labels, n_classes, n_patterns, rng, n_perm=20, mode
     return np.asarray(out, dtype=np.float64)
 
 
+def _mm_entropy_from_counts(n):
+    """Precompute count contributions to MM entropy for tables of total size n."""
+    counts = np.arange(n + 1, dtype=np.float64)
+    correction = 1.0 / (2.0 * LN2)
+    terms = counts * np.log2(np.maximum(counts, 1.0)) - correction * (counts > 0)
+
+    def entropy(table, axis=-1):
+        return math.log2(n) - (terms[table].sum(axis=axis) + correction) / n
+
+    return entropy
+
+
+def class_mi_permutations(words, image_labels, n_patterns, rng, n_perm):
+    """Signed MM MI, row 0 observed, then one shared image-label shuffle per row.
+
+    Each column tests one unit or draw. Counts are pooled by image BEFORE
+    changing labels, so repeated trials cannot split across classes.
+    """
+    n_features, n_images, trials = words.shape
+    if np.shape(image_labels) != (n_images,):
+        raise ValueError("Expected one class label per image")
+    _, labels = np.unique(image_labels, return_inverse=True)
+    labels = labels.ravel()
+    n_classes = int(labels.max()) + 1
+    permutations = np.stack([labels] + [rng.permutation(labels) for _ in range(n_perm)])
+    # Matrix multiplication adds only integer counts. Use double above float32's exact range.
+    n = n_images * trials
+    dtype = np.float32 if n <= 2**24 else np.float64
+    design = np.eye(n_classes, dtype=dtype)[permutations].transpose(0, 2, 1).reshape(-1, n_images)
+    entropy = _mm_entropy_from_counts(n)
+    h_label = entropy(np.bincount(labels) * trials)
+    out = np.empty((n_perm + 1, n_features))
+    offsets = np.arange(n_images)[:, None] * n_patterns
+    for start in range(0, n_features, 64):
+        block = words[start:start + 64]
+        hist = np.stack([np.bincount((offsets + w).ravel(), minlength=n_images * n_patterns)
+                         for w in block]).reshape(len(block), n_images, n_patterns)
+        h_word = entropy(hist.sum(axis=1))
+        pooled = design @ hist.transpose(1, 0, 2).reshape(n_images, -1).astype(dtype)
+        joint = pooled.reshape(n_perm + 1, n_classes, len(block), n_patterns).astype(np.intp)
+        out[:, start:start + len(block)] = h_word + h_label - entropy(joint, axis=(1, 3))
+    return out
+
+
+def image_mi_permutations(words, n_patterns, rng, n_perm):
+    """Shared trial-level shuffles of image identity, preserving trials per ID.
+
+    A permutation of entire IDs would only rename the stimuli and leave MI unchanged.
+    As for class MI, row 0 contains the observed values for all draws.
+    """
+    n_draws, n_images, trials = words.shape
+    labels = np.repeat(np.arange(n_images), trials)
+    rows = np.ascontiguousarray(words.reshape(n_draws, -1), dtype=np.intp)
+    entropy = _mm_entropy_from_counts(labels.size)
+    h_label = entropy(np.bincount(labels))
+    h_word = entropy(np.stack([np.bincount(w, minlength=n_patterns) for w in rows]))
+    out = np.empty((n_perm + 1, n_draws))
+    for b in range(n_perm + 1):
+        offsets = (labels if b == 0 else rng.permutation(labels)) * n_patterns
+        for j, w in enumerate(rows):
+            joint = np.bincount(offsets + w, minlength=n_images * n_patterns)
+            out[b, j] = h_word[j] + h_label - entropy(joint)
+    return out
+
+
+def permutation_p(values):
+    """One-sided Monte Carlo p per column, including the observation and ties."""
+    values = np.asarray(values)
+    if len(values) < 2 or not np.all(np.isfinite(values)):
+        raise ValueError("Expected an observation and finite permutation statistics")
+    # A different order of summation may perturb equal entropy estimates.
+    return (1 + np.count_nonzero(values[1:] >= values[0] - 1e-12, axis=0)) / len(values)
+
+
 def zero_separated_4bin_ids(x):
-    """Quantile 4-bin discretization that never merges exact zero with positive values.
+    """Quantile bins separating zero when its fraction is at least 0.20.
 
     If fraction of exact zeros >= 0.20: bin 0 = exact zero, positive values split into 3 quantile
     bins of positive part (or fewer unique edges if ties). Otherwise standard 4 marginal quantile

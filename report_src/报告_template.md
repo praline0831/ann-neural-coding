@@ -121,7 +121,7 @@ CIFAR-10 测试集每类 1,000 张，共 10,000 张。本项目按分层随机�
 
 ### 3.5 计算环境与实测运行耗时
 
-主实验的激活提取、噪声增强训练与高斯协方差前向在共享 GPU 服务器（`{{get:meta.gpu_name|raw}}`）上完成。第 5 节代表单元和第 7 节噪声相关分析的计算环境另在对应章节注明。服务器上的数值分析与交叉验证在 CPU 上以**强制单线程 BLAS**（`OMP_NUM_THREADS=1`、`OPENBLAS_NUM_THREADS=1`、`MKL_NUM_THREADS=1`）运行。采用单线程 BLAS 配合基于 `spawn` 的独立进程池（只向 worker 传递 `.npy` 磁盘路径与 `mmap_mode='r'` 共享内存映射，不传递大数组 pickle、不继承父进程 BLAS 锁）避免了共享服务器上多线程 BLAS 自旋等待和 `fork` 锁继承死锁，同时保证数值归约顺序确定。
+主实验的激活提取、噪声增强训练与高斯协方差前向在共享 GPU 服务器（`{{get:meta.gpu_name|raw}}`）上完成。第 5 节代表单元、第 6.4 节互信息和第 7 节噪声相关分析的计算环境另在对应章节注明。服务器上的数值分析与交叉验证在 CPU 上以**强制单线程 BLAS**（`OMP_NUM_THREADS=1`、`OPENBLAS_NUM_THREADS=1`、`MKL_NUM_THREADS=1`）运行。采用单线程 BLAS 配合基于 `spawn` 的独立进程池（只向 worker 传递 `.npy` 磁盘路径与 `mmap_mode='r'` 共享内存映射，不传递大数组 pickle、不继承父进程 BLAS 锁）避免了共享服务器上多线程 BLAS 自旋等待和 `fork` 锁继承死锁，同时保证数值归约顺序确定。
 
 | 环境或阶段 | 实测值与说明 |
 | --- | --- |
@@ -308,16 +308,17 @@ $$P(\mathbf r \mid s) = \prod_i \frac{e^{-f_i(s)} f_i(s)^{r_i}}{r_i!} \;\propto\
 - **$-\sum f_i(s)$ 项的影响随噪声与分布外偏移改变，方向并不固定**：在低噪 $\sigma=0.01$ 时完整形式优于略去 $-f$ 形式（pool {{get:dec.by_layer.pool.per_sigma.0.01.acc.poisson_mle_full|pct:2}} vs {{get:dec.by_layer.pool.per_sigma.0.01.acc.poisson_no_f_term|pct:2}}；layer3 对比见上表），符合泊松概率模型的理论预期；但到了 $\sigma=0.1$ 强分布外噪声下，所有固定干净模板模型都退化到 {{get:computed.template_pool_01_min_acc|pct:1}}–{{get:computed.template_pool_01_max_acc|pct:1}} 区间（pool 各模板方法），略去 $-f$ 的形式在数值上还略高零点几个到三个百分点（如 `layer3` {{get:dec.by_layer.layer3.per_sigma.0.1.acc.poisson_no_f_term|pct:2}} 对 {{get:dec.by_layer.layer3.per_sigma.0.1.acc.poisson_mle_full|pct:2}}）。这提示高噪下加性像素扰动推高了整体激活均值，保留 $-f$ 项会系统性惩罚高发放模板类别，在分布偏移下改变了类别偏置方向——但它改变的主要是**接近随机水平时的微弱偏置**，两种泊松形式在高噪下都同样失效。
 - **重拟合高斯 MLE 介于干净固定模板和重拟合 LogReg 之间**：在 $\sigma=0.1$ `pool` 上，重拟合高斯 MLE 为 {{get:dec.by_layer.pool.per_sigma.0.1.acc.gauss_refit_cv_mle|pct:2}}，高于所有干净固定模板方法，但仍低于重拟合线性 LogReg（{{get:dec.by_layer.pool.per_sigma.0.1.acc.lr_noise_refit_cv|pct:2}}）。这与高斯 MLE 的假设限制有关：对角高斯假设各单元独立且方差随类别独立缩放，对类间协方差结构和判别方向的利用不如判别式 LogReg 直接优化分类边界有效。
 
-### 6.4 互信息分析：零值分箱处理、未截断偏差校正与置换零假设
+### 6.4 互信息估计与置换检验
 
-互信息（课件 L4 第 56–62 页）$I(S; R) = H(R) - H(R\mid S)$ 衡量刺激变量 $S$ 与神经响应 $R$ 之间共享的不确定性减少量，理论上不受“解码器是否线性”的限制。但把连续 ANN 激活离散化后直接用最大似然插件估计熵，存在有限样本负偏差（插件熵系统性偏小，从而使 $H(R)-H(R\mid S)$ 出现正的伪信息）。本项目在 `src/stats_utils.py` 的 `mi_mm_words` 中采用以下明确规则：
+互信息（MI）$I(S;R)=H(R)-H(R\mid S)$ 表示知道刺激 $S$ 后，响应 $R$ 的不确定性平均减少多少，单位为 bit。本节检验类别标签或底图身份与离散响应之间的关联。激活由 `{{get:info.activation_device|raw}}` 提取，使用 PyTorch {{get:info.torch_version|raw}}，统计分析使用 NumPy {{get:info.numpy_version|raw}}。
 
-1. **零值单独成箱的分位数离散化**：ReLU 激活有大量精确 0（`layer3` 单图精确零激活比例平均达 {{get:basics.clean_sparseness.layer3.zero_fraction_clean_mean|pct:1}}）。当零值比例 $\ge 0.2$ 时，箱 0 专放精确 0，剩余正值按正部分的 $1/3$、$2/3$ 分位点再分最多 3 箱（去重后边距数加 2 为实际箱数）；否则按全部分位数 $\{0.25,0.5,0.75\}$ 切 4 箱（`searchsorted(..., side="left")`）。**分箱边界只由激活值自身的边缘分布计算，函数完全不接收标签参数**，因此不会通过分箱边界泄漏标签信息。
-2. **双侧 Miller–Madow（MM）熵校正且不截断到 0**：采用熵差形式 $H(R)-H(R\mid c)$，对边际熵与每一类的条件熵**同时**施加 MM 一阶校正：$H_{\mathrm{MM}} = H_{\mathrm{ML}} + \frac{K_{\text{occ}}-1}{2 N \ln 2}$（$K_{\text{occ}}$ 为该分布下实际被占据的非空箱数，$N$ 为该分布的样本数，只对 $K_{\text{occ}}>1$ 的非平凡熵加修正项），再计算 $\hat I_{\mathrm{MM}} = H_{\mathrm{MM}}(R) - \sum_{c} \frac{N_c}{N_{\mathrm{tot}}} H_{\mathrm{MM}}(R\mid c)$（单位换算为 bits）。结果**不做 `max(·,0)` 截断**，负估计若出现也如实保留在计算中，避免截断人为抬高零假设均值。
-3. **零假设与数据相关性结构匹配**：置换检验不是装饰，必须保留数据自身的依赖结构才不会得到虚假偏窄的零假设分布——
-   - **干净单单元 MI**：在 2,000 张干净底图（每张 1 个试次）上计算，每个活跃单元配 **15 次独立类别标签打乱**置换零假设（`mode='label'`）。
-   - **带噪单单元 MI（$\sigma=0.1$）**：在 1,500 张带噪底图 × 30 试次（共 45,000 行试次响应）上计算。因为同一底图的 30 个试次高度相关，若把 45,000 行的标签逐行独立打乱，会破坏底图内聚类，给出比真实随机波动窄得多的假零假设。因此这里采用**底图块置换**：把同一底图的 30 个试次绑定在一起，整体交换底图之间的类别标签；零假设在 **120 个随机抽取的活跃单元**子样上估计（每单元 10 次置换），表中最后一列即标明为该子样的零假设均值。
-   - **小词空间群体词 MI（$\sigma=0.1$）**：把 $N$ 个活跃单元各自相对其中位数的二值化状态（高于该单元全部试次中位数记 1，否则记 0）按位编码成一个 $2^N$ 状态的**二值词**（类比课件 L4 第 60 页 spike word），严格限制 $N\in\{1,2,3,4\}$（词空间最多 $2^4=16$ 种词，而样本试次数为 45,000，平均每词上千观测，MM 一阶近似非常可靠）。每个 $N$ 做 30 次无放回随机单元抽取，每次配 8 次置换；其中 `I(class; word)` 的零假设同样用**底图块标签置换**（保护同图相关性），`I(底图刺激身份; word)`（把每张底图看作 1,500 个离散刺激身份之一）的零假设用试次标签独立打乱。误差棒为 30 次随机抽取之间的标准差，灰色带为每次抽取的 8 次置换 5%–95% 分位再跨 30 次抽取平均。对于更大的群体规模，本项目用交叉验证解码准确率评估编码能力，不依赖指数词空间下的插件熵外推。
+1. **单元分箱**。若某个活跃单元的零值比例至少为 20%，则零值单独成箱，正值按三分位点最多分成 3 箱。否则按所有响应的四分位点最多分成 4 箱。分箱只用响应值，不用类别标签。
+2. **偏差校正**。有限样本会使频率估计得到的熵偏低。我们对边际熵和各个条件熵都使用 Miller–Madow 一阶校正 $H_{\mathrm{MM}}=H_{\mathrm{ML}}+(K_{\mathrm{occ}}-1)/(2n\ln 2)$，其中 $K_{\mathrm{occ}}$ 为非空箱数，$n$ 为相应分布的样本数。取熵差得到的负估计也保留，避免抬高置换基线。
+3. **类别标签按底图置换**。干净集有 2,000 张底图，每图一次前向。带噪集（$\sigma=0.1$）有 1,500 张底图，每图 30 个试次。同一底图的试次共用一个类别标签。每次在底图之间交换类别标签，所有单元共享这次置换。图 11 对每层全部活跃单元的 MI 取中位数，表中置换均值为各次置换所得中位数的平均值。
+4. **小群体的二值响应词**。在带噪集上，将 $N=1,2,3,4$ 个单元的响应分别按是否高于各自中位数编码成 0 或 1，组成最多 $2^N$ 种响应词。每层、每个 $N$ 固定原实验随机抽取的 {{get:info.small_word.n_draws|int}} 组单元，组内无重复，索引见 `src/info_word_draws.json`。每次置换对所有组合使用同一套标签，先求各组 MI，再取组间平均。图 12 的误差棒为各组观察值的标准差，灰带为**每次置换所得均值**的第 5 至 95 百分位区间。
+5. **区分类别与底图身份**。类别信息沿用底图块置换。底图身份若整块交换只会重命名底图，MI 不变。因此在检验身份信息时，假设无身份关联时试次可以交换，在全部试次间打乱身份标签，每个身份仍有 30 个试次。这一检验只衡量当前底图集合中的身份关联。
+
+每项统计量 $T$ 做 $B={{get:info.permutation.n_perm|int}}$ 次置换。单侧经验 $p=(1+\#\{T_b\ge T_{\mathrm{obs}}\})/(B+1)$，相等计入上尾，最小可报告值为 $1/(B+1)$。本节将 5 层 × 2 个条件的中位数检验及 2 层 × 4 个群体规模 × 2 种标签的均值检验合为 **{{get:info.permutation.n_tests|int}} 项**，统一用 Bonferroni 法校正，校正后 $p_{\mathrm{adj}}=\min(1,{{get:info.permutation.n_tests|int}}p)$。当所有置换值都低于实测值时，经验 $p$ 达到分辨率下限。相同的 $p$ 值不代表效应大小相同。`info_results.json` 中逐单元的 `unit_p_empirical` 未校正，仅供探索。
 
 ![Fig 11. 干净与 σ=0.1 带噪条件下的单神经元类别互信息箱线图对比](figures/fig11_perunit_mi_clean_vs_noisy.png)
 
@@ -327,12 +328,11 @@ $$P(\mathbf r \mid s) = \prod_i \frac{e^{-f_i(s)} f_i(s)^{r_i}}{r_i!} \;\propto\
 
 {{table:info_smallword}}
 
-结果解读：
+**结果与解释**
 
-- **单元互信息的中位数在深层较高**：干净条件下单单元 MI 中位数从 `relu` 的 {{get:info.per_unit.clean.relu.mi_median|num:4}} bits、`layer1` 的 {{get:info.per_unit.clean.layer1.mi_median|num:4}} bits、`layer2` 的 {{get:info.per_unit.clean.layer2.mi_median|num:4}} bits 上升到 `layer3` 的 **{{get:info.per_unit.clean.layer3.mi_median|num:4}} bits** 和 `pool` 的 **{{get:info.per_unit.clean.pool.mi_median|num:4}} bits**；而 10 类均匀分布标签的最大信息上限为 $\log_2 10 \approx 3.32$ bits。干净置换标签零假设均值只有约 $10^{-4}$ bits（表内第 3 列，图 11 左上角也逐层列出），而 `layer3` 和 `pool` 分别有 {{get:info.per_unit.clean.layer3.frac_units_above_null95|pct:1}} 和 {{get:info.per_unit.clean.pool.frac_units_above_null95|pct:1}} 的活跃单元超过自身零假设分布的 95% 分位。
-- **带噪条件下单元互信息估计较低**。在 $\sigma=0.1$ 像素噪声下，单单元 MI 中位数在 `layer3` 降到 {{get:info.per_unit.noisy_s01.layer3.mi_median|num:4}} bits、`pool` 降到 {{get:info.per_unit.noisy_s01.pool.mi_median|num:4}} bits。带噪零假设均值（块置换子样）在 `layer3` 与 `pool` 分别为 {{get:info.per_unit.noisy_s01.layer3.null_mean_subsample|num:4}} 和 {{get:info.per_unit.noisy_s01.pool.null_mean_subsample|num:4}} bits。两组使用的底图和重复次数不同，不能把估计值之差当作精确的信息损失量。
-- **小群体二值词与置换基线**。在 $N=1\to4$ 范围内，`I(class; word)` 从 `layer3` 的约 {{get:info.small_word.layers.layer3.class.mean.0|num:3}} bits 增长到 $N=4$ 时的 {{get:info.small_word.layers.layer3.class.mean.3|num:3}} bits（`pool` 则从 {{get:info.small_word.layers.pool.class.mean.0|num:3}} bits 增长到 **{{get:info.small_word.layers.pool.class.mean.3|num:3}} bits**），全程远高于块置换零假设均值（$N=4$ 时零假设均值仅 {{get:info.small_word.layers.pool.class.null_mean.3|num:4}} bits，`layer3` 为 {{get:info.small_word.layers.layer3.class.null_mean.3|num:4}} bits）。置换次数有限，本节仅将零假设均值和分位数作为描述性参照，未据此作显著性判断。
-- **底图刺激身份的信息高于类别标签信息，符合信息论层次关系**：`I(底图刺激身份; word)`（刺激集合为 1,500 张不同底图，标签熵上限 $\log_2 1500 \approx 10.55$ bits）在数值上明显高于 `I(class; word)`（如 `pool` 在 $N=4$ 时约 {{get:info.small_word.layers.pool.image_stim.mean.3|num:3}} bits 对 {{get:info.small_word.layers.pool.class.mean.3|num:3}} bits），且同样远高于试次标签打乱的零假设均值（{{get:info.small_word.layers.pool.image_stim.null_mean.3|num:4}} bits）。原因是知道“具体是哪一张底图”（包含类内姿态、颜色、背景等丰富信息）自然比只知道“属于 10 类中哪一类”携带更多比特；即便只有 4 个单元的二值词，其编码也是对具体视觉刺激敏感而非只抽象类别标签。由于这里 `image_stim` 的零假设采用试次独立标签打乱（打破了同底图多试次聚类，其零假设均值随 $N$ 在 $N=4$ 时上升到约 {{get:info.small_word.layers.pool.image_stim.null_mean.3|num:4}} bits），解读时应以观察曲线是否远超灰色带为准，而不必过度解读零假设的绝对零点位置。
+- **单元类别信息**。干净条件下，`layer3` 和 `pool` 的单元 MI 中位数分别为 {{get:info.per_unit.clean.layer3.mi_median|num:4}} 和 {{get:info.per_unit.clean.pool.mi_median|num:4}} bit。带噪条件下分别为 {{get:info.per_unit.noisy_s01.layer3.mi_median|num:4}} 和 {{get:info.per_unit.noisy_s01.pool.mi_median|num:4}} bit。两组的底图和重复次数不同，不能把估计值之差解释为精确的信息损失量。
+- **群体类别信息**。`pool` 层四单元组合的类别 MI 均值为 **{{get:info.small_word.layers.pool.class.mean.3|num:4}} bit**，块置换均值为 {{get:info.small_word.layers.pool.class.null_mean.3|num:4}} bit，单侧经验 $p={{get:info.small_word.layers.pool.class.p_empirical.3|num:3}}$，校正后 $p={{get:info.small_word.layers.pool.class.p_bonferroni.3|num:3}}$。检验针对固定组合的平均值，不能推断每个单元均显著，也没有检验层间或群体规模之间的差异。
+- **底图身份信息**。相同四单元组合的底图身份 MI 均值为 {{get:info.small_word.layers.pool.image_stim.mean.3|num:4}} bit，试次置换均值为 {{get:info.small_word.layers.pool.image_stim.null_mean.3|num:4}} bit，校正后 $p={{get:info.small_word.layers.pool.image_stim.p_bonferroni.3|num:3}}$。每个身份只有 30 个试次，最多对应 16 个响应词，稀疏计数仍可能造成偏差。结果不代表对未见底图的泛化能力。
 
 ---
 
@@ -633,7 +633,7 @@ CRB 等效 RMSE 参考为 $\sqrt{\mathrm{CRB}(\theta)}$（$\theta$ 处局部无�
 
 - **RQ1（编码基础）**：CNN 深层人工单元的类别调谐稀疏度确实沿深度增强（`layer3` $S$ 中位 {{get:basics.clean_sparseness.layer3.s_class_median|num:3}}，`pool` {{get:basics.clean_sparseness.pool.s_class_median|num:3}}，远高于浅层中位水平（`relu` 与 `layer1` 分别为 {{get:basics.clean_sparseness.relu.s_class_median|num:3}} 和 {{get:basics.clean_sparseness.layer1.s_class_median|num:3}}）），这与生物视觉腹侧流从 V1 到 IT 感受野逐渐复杂、类别选择性逐渐集中的经典叙事方向一致（课件 L4 第 9 页调谐概念）。但“稀疏”在 ANN 里有两个不可混同的侧面：单图 ReLU 零激活比例在卷积层处于 {{get:basics.clean_sparseness.layer1.zero_fraction_clean_mean|pct:1}}（`layer1` 最低）到 {{get:basics.clean_sparseness.layer3.zero_fraction_clean_mean|pct:1}}（`layer3`）之间，到空间平均后的 `pool` 则降为 0。同时，单空间位置深层单元的单试次涨落很大（$\sigma=0.1$ 时 `layer2`、`layer3` 单点 $\mathrm{CV}^2$ 中位超过 1），说明外部像素噪声对单个深层空间位置的感受野输入造成了剧烈冲击；空间平均（GAP / `pool`）通过跨位置汇聚把 $\mathrm{CV}^2$ 压到单点的约四分之一（比例 {{get:computed.pool_cv2_at_01_over_layer3_single_cv2|num:3}}）。
 - **RQ2（神经测量与心理测量阈值）**。猫狗任务中，网络 margin（半 A 学判据）的 75% 阈值 $\sigma^*={{get:sdt.thresholds.net_margin_learnA_pc.sigma_star|num:4}}$，代表高 AUC 单神经元 #{{get:sdt.best_unit_selected_on_halfA.unit_index|int}} 为 {{get:sdt.thresholds.unit_rep_learnA_pc.sigma_star|num:4}}，中位表现固定代表单神经元 #{{get:sdt.median_perf_unit_selected_on_halfA.unit_index|int}} 在最小噪声档已低于 75%；在逐单元各自最优-最差类别对上做的 {{get:sdt.all_units_thresholds.halfA_learned.n_measurable_both|int}} 单元配对比较中，{{get:sdt.all_units_thresholds.halfA_learned.frac_unit_sigma_less_than_net|pct:1}} 单元 $\sigma^*$ 低于同一类别对上的网络 $\sigma^*$（比值中位 {{get:sdt.all_units_thresholds.halfA_learned.median_unit_over_net_ratio|num:3}}）。默认判据下的判猫比例从 $\sigma=0.01$ 时的 {{get:sdt.network_default_frac_predict_cat.0|pct:1}} 升至 $\sigma=0.1$ 时的 {{get:sdt.network_default_frac_predict_cat.4|pct:1}}。预测偏向与感受性变化均需考虑。
-- **RQ3（群体解码与互信息）**。$\sigma=0.1$ 时，`pool` 重拟合探针比网络高 {{get:dec.by_layer.pool.per_sigma.0.1.diff_vs_net_ci95.lr_noise_refit_cv.0|pp:2}} 个百分点，比干净固定探针高 {{get:computed.base_pool_01_refit_minus_cf_pp|num:2}} 个百分点。同一重拟合流程的正确率从低噪声时的 {{get:dec.by_layer.pool.per_sigma.0.01.acc.lr_noise_refit_cv|pct:2}} 降至 {{get:dec.by_layer.pool.per_sigma.0.1.acc.lr_noise_refit_cv|pct:2}}。可见在本实验条件下，类别仍可部分线性解码。四单元二值词的类别互信息估计也高于块置换均值。现有结果无法将准确率下降定量拆分为读出失配和表征信息损失。
+- **RQ3（群体解码与互信息）**。$\sigma=0.1$ 时，`pool` 重拟合探针比网络高 {{get:dec.by_layer.pool.per_sigma.0.1.diff_vs_net_ci95.lr_noise_refit_cv.0|pp:2}} 个百分点，比干净固定探针高 {{get:computed.base_pool_01_refit_minus_cf_pp|num:2}} 个百分点。同一重拟合流程的正确率从低噪声时的 {{get:dec.by_layer.pool.per_sigma.0.01.acc.lr_noise_refit_cv|pct:2}} 降至 {{get:dec.by_layer.pool.per_sigma.0.1.acc.lr_noise_refit_cv|pct:2}}。可见在本实验条件下，类别仍可部分线性解码。`pool` 四单元二值词的平均类别互信息高于块置换均值（校正后 $p={{get:info.small_word.layers.pool.class.p_bonferroni.3|num:3}}$）。现有结果无法将准确率下降定量拆分为读出失配和表征信息损失。
 - **RQ4（噪声相关）**。`pool` 取全部 64 个通道时，打乱试次后沿用原始解码器，正确率相对原始组变化 {{get:noise.shuffle_cv.layers.pool.delta_fixed_minus_orig.4|spp:2}} 个百分点。在打乱数据上重训后，差值为 {{get:noise.shuffle_cv.layers.pool.delta_shuf_minus_orig.4|spp:2}} 个百分点。可见，评价试次依赖对解码的影响时，需要明确读出是否允许重新适应。
 
 ### 11.2 扩展分析串起的统一机制链
