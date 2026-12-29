@@ -193,11 +193,13 @@ def build_all_tables(act_dir):
         rows = []
         for l in LAYERS_S:
             for sk in ["0.01", "0.05", "0.1", "0.2"]:
-                a = dec["by_layer"][l]["per_sigma"][sk]["acc"]
+                entry = dec["by_layer"][l]["per_sigma"][sk]
+                a, diff = entry["acc"], entry["diff_vs_net_ci95"]
                 rows.append([l, "σ=" + sk, pct(a["net_logits"]), pct(a["lr_clean_fixed"]), pct(a["lr_noise_refit_cv"]),
-                             diff_ci(dec["by_layer"][l]["per_sigma"][sk]["diff_vs_net_ci95"]["lr_noise_refit_cv"])])
+                             diff_ci(diff["lr_clean_fixed"]), diff_ci(diff["lr_noise_refit_cv"])])
         T["dec_probe_key_sigma"] = md_table(
-            ["层", "噪声档", "网络 logits", "干净固定 LogReg", "重拟合 LogReg（CV）", "重拟合−网络（百分点 [95% CI]）"], rows)
+            ["层", "噪声档", "网络 logits", "干净固定 LogReg", "重拟合 LogReg（CV）",
+             "干净固定−网络（百分点 [95% CI]）", "重拟合−网络（百分点 [95% CI]）"], rows)
 
         trows = []
         for l in ["pool", "layer3"]:

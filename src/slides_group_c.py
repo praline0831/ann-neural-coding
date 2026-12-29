@@ -25,12 +25,12 @@ def build_c(ctx):
         "局限与可检验的下一步：哪些结论还需要再推一步？",
         "讨论  ·  LIMITATIONS",
         "边界说明：所有局限对应的实验扩展均可在同一 GroupKFold 与底图互斥纪律下执行",
-        "【口头讲稿】最后收束之前，把四个最重要的局限主动讲在前面。第一，卷积层只抽了 512 个空间位置单元，shuffle 的置信区间主要反映底图抽样变异，下一步可以在服务器上存全量激活、同时对底图和单元子集两层重抽样。第二，我们的‘信息还剩多少’都是用线性探针和高斯模板测的，所以剩余损失严格说是对线性家族不可恢复，下一步可以加 MLP 非线性探针做对照。第三，像素高斯噪声是分布外人工扰动，不等同于自然视觉噪声或相干度。第四，内部掩码是在未做 dropout 训练的网络上临时注入的，Preble 探针也用的是先验固定协方差、没按原方法优化协方差——所以我们的阴性结果只限定在简化探针条件下，不否定原论文。",
+        "【口头讲稿】最后收束之前，把四个最重要的局限主动讲在前面。第一，卷积层只抽了 512 个空间位置单元，shuffle 的置信区间主要反映底图抽样变异，下一步可以在服务器上存全量激活、同时对底图和单元子集两层重抽样。第二，重拟合后剩余的正确率差只适用于本次实验，其他读出方法可能表现更好。第三，像素高斯噪声是分布外人工扰动，不等同于自然视觉噪声或相干度。第四，内部掩码是在未做 dropout 训练的网络上临时注入的，Preble 探针也用的是先验固定协方差、没按原方法优化协方差——所以我们的阴性结果只限定在简化探针条件下，不否定原论文。",
         speaker="成员 4", duration_sec=40, kind="必讲",
     )
     lims = [
         ("① 抽样与区间口径", "卷积层抽 512 单元；shuffle 区间不含全部子集变异", "后续：全量激活 + 底图×单元双层 bootstrap", SLATE),
-        ("② 线性读出边界", "“恢复约一半”是相对 LogReg / 对角高斯读出而言", "后续：同折同底图隔离下加小型 MLP 探针对照", TEAL),
+        ("② 线性读出边界", "正确率差距无法量化不可逆的信息损失", "后续：同折同底图隔离下加小型 MLP 探针对照", TEAL),
         ("③ 噪声生态性", "独立像素噪声破坏自然图像相关性，属 OOD 扰动", "后续：加入散粒噪声、模糊、对比度等自然退化", TEAL_MID),
         ("④ 掩码与探针设定", "掩码未参与训练；激活噪声协方差未按扰动优化", "后续：训练引入 dropout；按 Preble 原式构造协方差", PERSIMMON),
     ]
@@ -43,23 +43,24 @@ def build_c(ctx):
 
     # ---- Slide 24: Summary ----
     s = ctx.add_slide(
-        "总结：抗噪表现取决于噪声几何与训练所得表征",
+        "总结  ｜  读出方式、群体规模和训练条件均影响解码表现",
         "总结  ·  TAKEAWAYS",
         "全文数字与表格由 src/build_report.py 自动生成并通过 --verify 字节级校验  |  汇报完毕，欢迎提问",
-        "【总结讲稿】用一句话总结整个项目：一个神经网络在噪声下的表现，既不只看单个神经元有多敏感，也不只看噪声有多大，还要看噪声协方差在判别方向上的几何投影，以及训练所得表征是否稳定。"
-        "四个具体结论请大家带走：第一，深层类均值稀疏度上升，但典型单神经元抗噪远低于群体行为，与 MT 的经典模式相反；第二，群体解码损失里既有固定读出失配，也有真实表征退化，两者缺一不可；第三，噪声相关对编码是好是坏取决于椭圆相对判别边界的朝向，并随群体规模转换；第四，同架构经噪声训练后可以达到很强的抗噪表现，内部表征也更稳定，但非匹配对照不能把全部增益唯一归因于噪声。谢谢大家，欢迎批评指正！",
+        "【总结讲稿】本项目用同一架构比较单个单元、线性读出和整体网络在噪声下的表现。"
+        "网络阈值的点估计高于代表单元。重拟合提高了高噪声下的正确率，但仍低于低噪声下的表现。试次打乱的效应随群体规模变化，机制还需直接检验。增强模型的干净固定探针在噪声下仍有较高正确率。训练条件未完全匹配，不能把增益全部归因于噪声增强。",
         speaker="成员 4（收尾）", duration_sec=50, kind="总结必讲",
     )
     add_card(s, 0.55, 1.22, 12.23, 0.92, accent=TEAL, fill=TEAL_BG)
     add_text(s, 0.75, 1.32, 11.85, 0.72,
-             "噪声伤害取决于判别方向上的协方差二次型 wᵀKw，而非总方差 tr(K)；训练所得表征可与噪声解耦",
+             "高噪声下仍可线性解码类别。试次打乱的效应随群体规模变化，具体机制有待检验。",
              size=15.5, bold=True, color=TEAL, align=PP_ALIGN.CENTER, valign=MSO_ANCHOR.MIDDLE)
 
+    pool_acc = dec["by_layer"]["pool"]["per_sigma"]["0.1"]["acc"]
     t_cards = [
         ("1 · 单神经元 vs 群体行为", f"网络 margin σ* = {fnum(sdt['thresholds']['net_margin_learnA_pc']['sigma_star'], 4)}\n代表单元 #{sdt['best_unit_selected_on_halfA']['unit_index']} σ* = {fnum(sdt['thresholds']['unit_rep_learnA_pc']['sigma_star'], 4)}\n同一半 B 上比较阈值点估计", TEAL),
-        ("2 · 读出失配 + 信息退化", f"σ=0.1 pool：网络 {fpct(na['per_sigma']['0.1']['acc10_base'])}\n干净固定探针 {fpct(na['layer_probes_clean_fixed']['base']['pool'][4])}\n重拟合探针恢复至 {fpct(na['layer_probes_noise_refit']['base']['pool'][4])}", SLATE),
-        ("3 · 相关好坏随 N 转换", f"pool 打乱−原始：N=8 时 {fspp(D['noise']['shuffle_cv']['layers']['pool']['delta_shuf_minus_orig'][1])} pp\nN=64 时 {fspp(D['noise']['shuffle_cv']['layers']['pool']['delta_shuf_minus_orig'][4])} pp\n同一网络同时具 p66 与 p67 两种状态", TEAL_MID),
-        ("4 · 噪声训练稳定表征", f"σ=0.1 正确率：{fpct(na['per_sigma']['0.1']['acc10_base'])} → {fpct(na['per_sigma']['0.1']['acc10_aug'])}\n干净精度代价仅 {fnum(100*(na['clean_accuracy']['full_cifar10_test_baseline'] - na['clean_accuracy']['full_cifar10_test_noise_aug']), 2)} pp\n增强模型“干净固定 ≈ 重拟合”", PERSIMMON),
+        ("2 · 固定读出与重拟合", f"σ=0.1 pool 网络 {fpct(pool_acc['net_logits'])}\n干净固定探针 {fpct(pool_acc['lr_clean_fixed'])}\n重拟合探针 {fpct(pool_acc['lr_noise_refit_cv'])}", SLATE),
+        ("3 · 打乱效应随 N 变化", f"pool 打乱−原始：N=8 时 {fspp(D['noise']['shuffle_cv']['layers']['pool']['delta_shuf_minus_orig'][1])} pp\nN=64 时 {fspp(D['noise']['shuffle_cv']['layers']['pool']['delta_shuf_minus_orig'][4])} pp\n两种分布分别训练读出", TEAL_MID),
+        ("4 · 增强模型与基线", f"σ=0.1 正确率：{fpct(na['per_sigma']['0.1']['acc10_base'])} → {fpct(na['per_sigma']['0.1']['acc10_aug'])}\n干净精度代价仅 {fnum(100*(na['clean_accuracy']['full_cifar10_test_baseline'] - na['clean_accuracy']['full_cifar10_test_noise_aug']), 2)} pp\n增强模型“干净固定 ≈ 重拟合”", PERSIMMON),
     ]
     for i, (t_, body_, col_) in enumerate(t_cards):
         xx = 0.55 + (i % 2) * 6.22

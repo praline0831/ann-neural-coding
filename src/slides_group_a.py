@@ -21,7 +21,7 @@ def build_a1(ctx):
         notes_text=(
             "【开场讲稿】各位老师、同学好。我们的项目题目是“把人工神经网络看作神经群体”。"
             "我们选择课件 L4 第 70 页给出的项目建议：把神经科学里研究神经编码、解码和信息的方法，用到卷积神经网络 ResNet-20 的内部单元上。"
-            "我们关心的核心问题是：当输入图像被加上噪声时，这个网络的行为为什么崩得这么快？它的内部表征到底是彻底丢了类别信息，还是读出方式失配？"
+            "输入噪声增强时，原网络的正确率会降低。换用带噪数据重新训练的线性读出，能够改善多少？"
             "（提醒：汇报前请在封面括号处填入四位组员姓名。）"
         ),
         speaker="成员 1",
@@ -51,7 +51,7 @@ def build_a1(ctx):
         "对照：课件 L4 p23–31 Britten et al. (1992) MT 实验  |  结果源：各模块 results.json",
         "【口头讲稿】在生物视觉里有一个经典结论：Britten 等人 1992 年在猕猴 MT 区发现，单神经元的运动方向阈值和心理物理阈值差不多在同一对角线上。"
         "在这项猫狗二选一任务中，网络的抗噪阈值点估计高于半 A 选出的代表单元。后面还会检查其他类别对。"
-        "围绕这个反差，我们按课件四个模块展开 RQ1 到 RQ4，并追问三个机制问题：噪声来源和几何如何决定相关效应、连续变量的估计下界是多少、抗噪瓶颈在架构还是训练分布。",
+        "接下来介绍四个研究问题，并讨论噪声来源、连续变量估计与训练条件。",
         speaker="成员 1", duration_sec=55, kind="必讲",
     )
     add_card(s, 0.55, 1.28, 4.1, 5.55, title="生物参照：Britten MT (1992)", accent=SLATE, fill=BG_LIGHT)
@@ -64,13 +64,13 @@ def build_a1(ctx):
     ], size=13, space_after_pt=9)
 
     cards_q = [
-        ("RQ1 编码基础", "类均值稀疏度随深度上升，但深层单点涨落大，空间汇聚显著降噪。",
+        ("RQ1 编码基础", "类均值稀疏度随深度上升，但深层单点涨落大，空间汇聚后相对涨落较小。",
          f"layer3 CV² {fnum(b['cv2_by_sigma']['single']['layer3']['median'][4], 2)}\npool CV² {fnum(b['cv2_by_sigma']['single']['pool']['median'][4], 2)}", TEAL),
         ("RQ2 信号检测论", "默认判据下预测偏向猫。校准后网络阈值高于代表单元。",
          f"σ=0.1 判猫比例\n{fpct(D['sdt']['network_default_frac_predict_cat'][4], 1)}", TEAL),
-        ("RQ3 解码与信息", "损失含读出失配与表征退化两部分；重拟合能找回一部分。",
+        ("RQ3 解码与信息", "重拟合提高正确率，仍低于同一流程的低噪声结果。",
          f"σ=0.1 pool 重拟合\n{fpct(D['dec']['by_layer']['pool']['per_sigma']['0.1']['acc']['lr_noise_refit_cv'], 1)}", TEAL),
-        ("RQ4 噪声相关", "去相关效应随群体规模转换：小 N 有益，大 N 限制。",
+        ("RQ4 噪声相关", "pool 打乱后分别重训，小群体正确率降低，大群体提高。",
          f"N=8：{fspp(D['noise']['shuffle_cv']['layers']['pool']['delta_shuf_minus_orig'][1])} pp\nN=64：{fspp(D['noise']['shuffle_cv']['layers']['pool']['delta_shuf_minus_orig'][4])} pp", PERSIMMON),
     ]
     for i, (t_, body_, metric_, col_) in enumerate(cards_q):
@@ -129,7 +129,7 @@ def build_a1(ctx):
         "实验设计  ·  DATA DISCIPLINE",
         "数据：CIFAR-10 测试集 10,000 张分层划分  |  四主池两两最大交集 = 0 张（程序断言）  |  split_seed=20261225",
         "【口头讲稿】做神经科学阈值得特别注意选择偏差和底图泄漏。我们把 CIFAR-10 测试集每类 1000 张切成四个互斥主池，代码里强制断言两两交集为零。"
-        "主带噪池 1500 张再平分成两半：半 A 用来挑代表神经元、学阈值和重拟合权重；半 B 完全留出，只用来测曲线、AUC、σ* 和置信区间。"
+        "信号检测实验将主带噪池 1500 张再平分成两半：半 A 用来挑代表神经元、学阈值和重拟合权重；半 B 完全留出，只用来测曲线、AUC、σ* 和置信区间。"
         "所有交叉验证都按底图 GroupKFold 分折，标准差和 scaler 只在训练折拟合；算置信区间时，独立单元是底图而不是同一底图的 30 次重复试次。",
         speaker="成员 1", duration_sec=55, kind="必讲",
     )
@@ -159,7 +159,7 @@ def build_a1(ctx):
     add_bullets(s, 8.68, 1.86, 3.95, 4.85, [
         [("代表单元不挑测试集：", {"bold": True}), (f"#{D['sdt']['best_unit_selected_on_halfA']['unit_index']} 按半 A 定向 AUC 选出", {})],
         [("判据规则写清：", {"bold": True}), ("固定判据与半 A 学阈值两种口径并排报告", {})],
-        [("训练试次去冗余：", {"bold": True}), ("重拟合 LogReg 训练折每图只用前 4 个试次拟合，测试用全部 30 个试次", {})],
+        [("训练试次去冗余：", {"bold": True}), ("十分类主探针 训练折每图只用前 4 个试次拟合，测试用全部 30 个试次", {})],
         [("底图配对区间：", {"bold": True}), ("1,000 次底图 bootstrap 或底图配对 t 区间，不把试次当独立样本", {})],
     ], size=12.8, space_after_pt=10)
 
@@ -224,8 +224,8 @@ def build_a1(ctx):
     # ---- Slide 7: RQ2 criterion drift (member 2 begins) ----
     sd = D["sdt"]
     s = ctx.add_slide(
-        "RQ2 前提：噪声下网络默认判据严重偏向“猜猫”",
-        "RQ2 信号检测论  ·  CRITERION DRIFT",
+        "猫狗二选一  ｜  固定判据下的预测逐渐偏向猫",
+        "RQ2 信号检测论  ·  RESPONSE BIAS",
         "数据：sdt_results.json  |  猫 vs 狗任务，半 B 留出（猫狗各 75 底图，每图 30 试次）",
         notes_text=(
             "【口头讲稿】下面进入信号检测论。先看一个很容易被忽略的现象：如果不调整分类判据，直接看默认 argmax 的猫狗正确率（图中灰色方块虚线），在 σ=0.05 就掉到 78%，σ=0.1 只剩 54.3%。"
@@ -252,7 +252,7 @@ def build_a1(ctx):
     add_metric_box(s, 10.62, 2.72, 2.16, 1.9, fnum(sd["auc_curves"]["net_margin"][4], 3), "margin AUC\n@ σ=0.1", accent=TEAL, bg=TEAL_BG)
     add_card(s, 8.3, 4.85, 4.48, 1.95, title="SDT 核心原则", accent=TEAL, fill=BG_LIGHT)
     add_bullets(s, 8.46, 5.36, 4.2, 1.4, [
-        "判据 c 漂移会改变命中率与虚报率比例",
+        "判猫门槛固定，得分分布随噪声变化",
         "感受性用判据无关 AUC 衡量，阈值在半 A 学",
     ], size=12.8, space_after_pt=7)
 
@@ -403,15 +403,17 @@ def build_a1(ctx):
 
     # ---- Slide 12: RQ3 linear probes fork (member 3 begins) ----
     dec = D["dec"]
+    pool_dec = dec["by_layer"]["pool"]["per_sigma"]
+    fixed = pool_dec["0.1"]["diff_vs_net_ci95"]["lr_clean_fixed"]
+    refit = pool_dec["0.1"]["diff_vs_net_ci95"]["lr_noise_refit_cv"]
     s = ctx.add_slide(
-        "RQ3 解码：干净固定探针与噪声重拟合探针分道扬镳",
+        "十分类解码  ｜  带噪重拟合提高了高噪声下的正确率",
         "RQ3 群体解码  ·  LINEAR PROBES",
-        "数据：decoding_results.json  |  10 类单试次准确率；主 noisy 底图池（1,500 底图 × 30 试次）",
-        "【口头讲稿】那行为抗噪强，是不是因为内部特征对噪声完全免疫？看线性探针结果：并不是。深青线画的是原网络 logits 正确率，从低噪 91% 掉到 σ=0.1 的 20.3%；干净集上训练好就再也不改权重的 LogReg 探针（图中灰色方块虚线）也跌到 18.5%，和网络几乎重合——说明网络默认 fc 并没有特别差，而是干净线性边界在带噪分布上整体失效。"
-        "但如果允许在带噪数据上重新学习线性权重（重拟合探针，按底图 3 折交叉验证），σ=0.1 时能拉回到 46.2%，相对网络提升约 26 个百分点；σ=0.05 时甚至能从 59% 拉回到 76%。这说明内部特征里还有相当一部分可线性读取的信息，只是固定读出跟不上了。",
+        "数据来自 decoding_results.json  |  1,500 张底图配对 bootstrap，括号内为 95% 置信区间，pp 表示百分点",
+        f"【口头讲稿】在 σ=0.1 时，网络正确率为 {fpct(pool_dec['0.1']['acc']['net_logits'], 2)}，干净固定探针为 {fpct(pool_dec['0.1']['acc']['lr_clean_fixed'], 2)}。后者减前者为 {fspp(fixed[0])} 个百分点，95% 区间为 {fci(fixed[1:])}。"
+        f"带噪重拟合探针比网络高 {100*refit[0]:.2f} 个百分点，比干净固定探针高 {100*(refit[0]-fixed[0]):.2f} 个百分点。训练底图、试次数和正则化都有差别。重拟合仍低于低噪声时的 {fpct(pool_dec['0.01']['acc']['lr_noise_refit_cv'], 2)}。这些差距衡量当前线性解码表现，不能换算成信息损失。",
         speaker="成员 3", duration_sec=60, kind="必讲",
     )
-    pool_dec = dec["by_layer"]["pool"]["per_sigma"]
     sig_keys_d = [f"{x:g}" for x in dec["sigmas"]]
     add_text(s, 0.6, 1.22, 7.4, 0.34, "pool 特征 10 类单试次准确率（1,500 底图配对评估）", size=13, bold=True, color=DARK)
     add_line_chart(s, 0.55, 1.6, 7.55, 5.2, sig_keys_d,
@@ -431,7 +433,7 @@ def build_a1(ctx):
               ["层", "噪声", "重拟合 acc", "重拟合−网络 (pp)"],
               rows_p, col_widths=[1.2, 0.95, 1.2, 1.55], font_size=11, header_size=10.5,
               highlight_rows={1: TEAL_BG, 3: TEAL_BG}, row_height=0.55)
-    add_card(s, 8.35, 5.0, 4.43, 1.8, title="怎么读这两类差距？", accent=TEAL, fill=BG_LIGHT)
+    add_card(s, 8.35, 5.0, 4.43, 1.8, title="pool 干净固定探针减网络（σ=0.1）", accent=TEAL, fill=BG_LIGHT)
     add_text(s, 8.55, 5.5, 4.05, 1.2,
-             f"干净固定与网络同崩 → 固定线性边界失效\n重拟合仍只到 {fpct(pool_dec['0.1']['acc']['lr_noise_refit_cv'], 1)} → 表征信息也未全保",
+             f"{fspp(fixed[0])} pp，95% CI {fci(fixed[1:])} pp\n分类正确率无法量化信息损失。",
              size=12.5, color=DARK)

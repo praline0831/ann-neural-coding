@@ -19,11 +19,11 @@ def build_b(ctx):
 
     # ---- Slide 13: Template decoders and Poisson -f term ----
     s = ctx.add_slide(
-        "模板解码：分布内泊松/高斯 MLE 追平网络，OOD 高噪同崩",
+        "模板解码  ｜  低噪声时接近网络，高噪声时正确率下降",
         "RQ3 群体解码  ·  TEMPLATE MLE",
         "数据：decoding_results.json  |  模板 f_i(s) 只在 clean_train（与带噪底图零重叠）估计",
         "【口头讲稿】除了判别式的 LogReg，我们也试了课件 L4 第 43–45 页基于调谐模板的最大似然解码。在 σ=0.01 低噪时，完整泊松 MLE 达到 91.45%，跟网络 logits 的 91.15% 基本持平——说明低噪下单试次模板匹配已经足够强。"
-        "到了 σ=0.1 外推噪声，所有基于干净模板的解码器一起掉到 20% 左右。这一页也顺带把泊松公式里的 −f 项讲清楚：课件第 45 页末行只写了 Σ r_i ln f_i，省略了随候选类别变化的 −Σ f_i 项；我们两种都算了。低噪下含 −f 的完整形式更好（91.5% 对 90.2%）；高噪下两者都失效，差别只是随机水平附近的偏置方向。",
+        "到了 σ=0.1 外推噪声，所有基于干净模板的解码器一起掉到 20% 左右。这一页也顺带把泊松公式里的 −f 项讲清楚：课件第 45 页末行只写了 Σ r_i ln f_i，省略了随候选类别变化的 −Σ f_i 项；我们两种都算了。低噪下含 −f 的完整形式更好（91.5% 对 90.2%）；高噪下两种模板正确率都下降，仍高于十分类随机水平。",
         speaker="成员 3", duration_sec=45, kind="可伸缩页",
     )
     cats_t = ["σ=0.01 (低噪)", "σ=0.1 (高噪)"]
@@ -44,16 +44,16 @@ def build_b(ctx):
 
     add_card(s, 8.25, 4.12, 4.53, 1.85, title="分布内 vs 分布外边界", accent=PERSIMMON, fill=PERSIMMON_BG)
     add_text(s, 8.42, 4.65, 4.2, 1.2,
-             f"低噪泊松 MLE 追平网络 → 分布内信息充足\n高噪固定泊松/高斯跌至 {fpct(min(pool_a['0.1']['acc'][k] for k in ('poisson_mle_full', 'poisson_no_f_term', 'gauss_clean_mle')), 1)}–{fpct(max(pool_a['0.1']['acc'][k] for k in ('poisson_mle_full', 'poisson_no_f_term', 'gauss_clean_mle')), 1)}\n重拟合高斯另列：{fpct(pool_a['0.1']['acc']['gauss_refit_cv_mle'], 1)}",
+             f"低噪泊松 MLE 与网络正确率接近\n高噪固定泊松/高斯跌至 {fpct(min(pool_a['0.1']['acc'][k] for k in ('poisson_mle_full', 'poisson_no_f_term', 'gauss_clean_mle')), 1)}–{fpct(max(pool_a['0.1']['acc'][k] for k in ('poisson_mle_full', 'poisson_no_f_term', 'gauss_clean_mle')), 1)}\n重拟合高斯另列：{fpct(pool_a['0.1']['acc']['gauss_refit_cv_mle'], 1)}",
              size=12, color=DARK)
 
     # ---- Slide 14: Mutual information ----
     s = ctx.add_slide(
-        "互信息：零值独立分箱 + 底图块置换零假设，结论可检验",
+        "互信息  ｜  零值单独分箱，按底图置换类别标签",
         "RQ3 信息论  ·  MUTUAL INFORMATION",
         "数据：info_results.json  |  未截断双侧 Miller–Madow 校正；小词在 σ=0.1 试次上以中位数二分",
         "【口头讲稿】信息论指标看互信息。这里有两个技术坑我们专门处理了：第一，ReLU 精确零很多，普通分位数分箱会把 0 和正值并到一箱，我们给精确 0 单独设箱；第二，互信息估计不能 max(0) 截断掩盖偏差，而是保留未截断的 Miller–Madow 校正，并配经验置换零假设。"
-        "右边表最重要的一点是零假设怎么做：在带噪试次里同一底图的 30 个试次高度相关，如果把试次标签逐个随机打乱，会破坏这种聚类、造出过窄的假零假设。所以我们用底图块置换——把整张图 30 个试次绑在一起换标签。结果显示，即使在 σ=0.1 强噪声下，4 个单元组成的二值词在 pool 里仍携带 0.272 bits 类别信息，而块置换零假设均值只有 0.010 bits。说明信息在单单元里被压缩了，但在小群体组合里仍真实存在。",
+        "右边表最重要的一点是零假设怎么做：在带噪试次里同一底图的 30 个试次高度相关，如果把试次标签逐个随机打乱，会破坏这种聚类、造出过窄的假零假设。所以我们用底图块置换——把整张图 30 个试次绑在一起换标签。结果显示，即使在 σ=0.1 强噪声下，4 个单元组成的二值词在 pool 里仍携带 0.272 bits 类别信息，而块置换零假设均值只有 0.010 bits。观察值高于置换均值。置换次数有限，这里只作描述性比较。",
         speaker="成员 3", duration_sec=55, kind="必讲",
     )
     layers_m = ["layer3", "pool"]
@@ -112,12 +112,12 @@ def build_b(ctx):
     # ---- Slide 16: Representation geometry stabilization ----
     cf, rf = na["layer_probes_clean_fixed"], na["layer_probes_noise_refit"]
     s = ctx.add_slide(
-        "不只是 fc 权重改了：增强模型的内部表征本身抗噪",
+        "增强模型的干净固定探针在带噪图像上仍有较高正确率",
         "扩展 E3 训练分布  ·  REPRESENTATION GEOMETRY",
         "数据：noise_aug_results.json  |  两模型干净固定探针均在同一批 1,400 张 clean_train 底图上拟合后冻结",
         "【口头讲稿】准确率上去之后，我们还追问了一步：是不是增强模型只是把最后一层 fc 权重学会了适应噪声，而内部特征还是一团乱？"
-        "检验方法很干净：在两个模型各自的干净前向激活上，用完全同一批 1400 张干净图拟合线性探针，然后冻结权重去测带噪试次。看左边前两根柱子，基线模型的干净固定探针在 σ=0.1 只有 18.5%，必须重拟合才能到 46%。再看右边两根深青柱：增强模型的干净固定探针在没有任何带噪训练的情况下就达到 84.5%，而且跟它自己的重拟合探针 85.6% 几乎一样！layer3 也是 82.3% 对 81.9%。"
-        "这说明在这个训练实例中，差异不只来自最后的 fc，内部表征几何本身也更稳定：同类样本在噪声下仍然聚在干净学到的线性边界内侧，与信号方向和噪声主方向解耦的解释一致。不过它不是匹配训练消融，训练配方的其他差异也可能有贡献。",
+        "检验方法很干净：在两个模型各自的干净前向激活上，用完全同一批 1400 张干净图拟合线性探针，然后冻结权重去测带噪试次。看左边前两根柱子，基线模型的干净固定探针在 σ=0.1 只有 18.5%，必须重拟合才能到 46%。再看右边两根深青柱：增强模型的干净固定探针只用干净特征拟合后就达到 84.5%，而且跟它自己的重拟合探针 85.6% 几乎一样！layer3 也是 82.3% 对 81.9%。"
+        "使用外部探针也能看到差异，说明两种模型的中间特征在噪声下的可读性有别。目前没有直接测量噪声主轴，也没有做匹配训练消融。",
         speaker="成员 3", duration_sec=60, kind="必讲",
     )
     cats_g = ["干净固定探针", "重拟合探针 (CV)"]
@@ -137,10 +137,10 @@ def build_b(ctx):
                ["增强 layer3", fpct(cf["aug"]["layer3"][4], 1), fpct(rf["aug"]["layer3"][4], 1)]],
               col_widths=[1.3, 1.2, 1.1], font_size=11, header_size=10.5, row_height=0.48)
 
-    add_card(s, 8.25, 4.2, 4.53, 2.6, title="机制含义", accent=TEAL, fill=TEAL_BG)
+    add_card(s, 8.25, 4.2, 4.53, 2.6, title="如何解读", accent=TEAL, fill=TEAL_BG)
     add_bullets(s, 8.42, 4.75, 4.2, 1.95, [
         f"增强模型 pool 干净固定与重拟合仅差 {abs(100 * (cf['aug']['pool'][4] - rf['aug']['pool'][4])):.2f} pp",
-        "类条件均值方向与噪声方差主轴解耦，类簇不再跨干净边界",
+        "两种探针的点估计接近，尚未检验等效性",
     ], size=12.3, space_after_pt=7)
 
     # ---- Slide 17: External robustness M10-A/B and limitations (member 3 end) ----
@@ -148,11 +148,11 @@ def build_b(ctx):
     up = rob["uniform_noise"]["pool"]["0.1"]
     mp = rob["main_gaussian_reference"]["pool"]["0.1"]
     s = ctx.add_slide(
-        "外部效度：结论对新底图与非高斯噪声稳健，同时看清边界",
+        "稳健性  ｜  更换底图或噪声分布后，重拟合优势仍在",
         "扩展 E3 稳健性  ·  ROBUSTNESS",
         "数据：robustness_results.json  |  pool 特征，σ=0.1；差值为重拟合 LR − 网络（配对百分点）",
-        "【口头讲稿】怕结论只在特定 1500 张底图或高斯噪声下成立，我们又换了两个条件做外部效度检查：一是换一批全新的 1500 张底图池，二是把像素噪声从正态换成同样标准差的均匀分布噪声。结果三个条件几乎一模一样：重拟合相对网络都提升约 25 到 26 个百分点，置信区间高度重叠。"
-        "当然我们项目的边界也很清楚：主要解码结论都是针对线性读出家族的；像素噪声本身是分布外人工扰动；卷积层只抽样了 512 个空间单元；内部掩码是在没做 dropout 训练的模型上测试时注入的。这些局限我们在最后一页也会收拢。",
+        "【口头讲稿】我们更换底图池，另一次保持主底图池并改用等标准差的均匀噪声。三个条件下，重拟合探针比网络高约 25 到 26 个百分点。表内区间是各条件内的配对区间。"
+        "主池高斯组按底图做 bootstrap，扩展组使用配对 t 区间。各条件下的差值方向一致，尚未检验效应是否等大。",
         speaker="成员 3", duration_sec=45, kind="可伸缩页",
     )
     rows_rb = []
@@ -167,12 +167,12 @@ def build_b(ctx):
     add_card(s, 0.55, 4.45, 7.7, 2.35, title="稳健性结论", accent=TEAL, fill=BG_LIGHT)
     ms_rb = [mp["refit_minus_net"][0], rp["refit_minus_net_ci95"][0], up["refit_minus_net_ci95"][0]]
     add_text(s, 0.75, 5.0, 7.3, 1.65,
-             f"三种条件下重拟合−网络的配对均值提升稳定在 {100*min(ms_rb):.2f}～{100*max(ms_rb):.2f} pp 之间：换一批底图或把高斯噪声换成均匀分布，都不改变“读出失配 + 表征退化并存”的核心判断。",
+             f"在三种条件下，重拟合探针比网络高 {100*min(ms_rb):.2f} 至 {100*max(ms_rb):.2f} 个百分点。区间对应各条件内的比较，尚未检验条件之间是否等效。",
              size=13.5, color=DARK)
 
     add_card(s, 8.5, 1.28, 4.28, 5.52, title="本部分结论的边界", accent=PERSIMMON, fill=PERSIMMON_BG)
     add_bullets(s, 8.68, 1.86, 3.95, 4.85, [
-        "“可恢复多少”针对线性 LogReg 读出家族，不排除非线性读出能恢复更多",
+        "结果描述本次线性解码表现，其他解码器可能读取更多类别信息",
         "独立像素噪声破坏自然图像空间相关性，不等同于生态视觉噪声",
         "噪声增强缺少同流程、同初始化的干净对照；只测一种超参与第 160 轮终点",
         "基线模型无原生 Dropout，内部掩码均为测试时单层注入",
@@ -212,12 +212,12 @@ def build_b(ctx):
     # ---- Slide 19: Shuffle sign switch ----
     sh = nz["shuffle_cv"]["layers"]
     s = ctx.add_slide(
-        "核心发现：trial-shuffle 去相关的效应随群体规模 N 变号",
+        "试次打乱  ｜  pool 的正确率差随群体规模改变符号",
         "RQ4 噪声相关  ·  TRIAL SHUFFLE",
-        "数据：noise_results.json  |  ΔA = 打乱−原始 CV LogReg acc；3 折 GroupKFold；区间先跨 6 抽样×2 打乱再按底图配对",
-        "【口头讲稿】把噪声相关打乱掉之后，解码会更好还是更差？神经科学里答案不固定。我们的 trial-shuffle 保持每个单元在该底图上的均值、方差完全不变，只独立打乱试次顺序、抹掉跨单元同步涨落；而且原始和打乱数据各自训练测试解码器，保证比的是编码分布本身。"
-        "结果是一条漂亮的转换曲线。在 pool 层，小群体 N=4、8 时，打乱反而显著降低正确率 1.1 和 1.8 个百分点，置信区间都在 0 以下；从 N=16 开始转正，到 N=64 时打乱让正确率提高 5.15 个百分点，区间在 4.3 到 6.0。layer3 也是同方向但弱一些。"
-        "这就是课件第 66、67 页两种状态在同一个网络里出现，并且随群体规模 N 发生转换。同时注意灰色参照：真正决定高低的主力仍是噪声总方差，5 个点是在高噪基础上的边际改善。",
+        "打乱后减原始  |  两组分别训练，按底图 3 折交叉验证  |  先对单元抽样和打乱重复求均值，再算底图配对区间",
+        "【口头讲稿】对每张底图，逐单元独立打乱试次顺序。每个单元的响应分布保持不变，跨单元协方差的置换期望为零，高阶依赖也可能改变。我们分别在原始和打乱数据上拟合读出。"
+        "对于 pool，4 和 8 个单元时打乱后的正确率下降，16 个单元开始转为上升。对于 layer3，4 和 8 个单元的区间包含零，16 个单元起区间位于零以上。"
+        "这些是逐项底图配对区间，未包含更换单元子集的额外不确定性。pool 取 64 个单元时每次都用全部通道。",
         speaker="成员 4", duration_sec=65, kind="必讲",
     )
     Ns = [str(x) for x in sh["pool"]["N"]]
@@ -235,25 +235,25 @@ def build_b(ctx):
     p8_ci = sh["pool"]["delta_ci95"][1]
     add_metric_box(s, 8.35, 1.28, 4.43, 1.85,
                    fspp(sh["pool"]["delta_shuf_minus_orig"][1]) + " pp",
-                   "pool N=8 去相关差值（显著 < 0）",
+                   "pool N=8 打乱后正确率下降",
                    accent=PERSIMMON, bg=PERSIMMON_BG,
                    sub_text=f"95% CI [{100*p8_ci[0]:.2f}, {100*p8_ci[1]:.2f}] pp")
     add_metric_box(s, 8.35, 3.32, 4.43, 1.85,
                    fspp(sh["pool"]["delta_shuf_minus_orig"][4]) + " pp",
-                   "pool N=64 去相关差值（显著 > 0）",
+                   "pool N=64 打乱后正确率上升",
                    accent=TEAL, bg=TEAL_BG,
                    sub_text=f"95% CI [{100*p64_ci[0]:.2f}, {100*p64_ci[1]:.2f}] pp")
     add_card(s, 8.35, 5.35, 4.43, 1.45, title="读图提醒", accent=SLATE, fill=BG_LIGHT)
-    add_text(s, 8.5, 5.78, 4.15, 0.95, "改变的是试次协方差，不改变任何单神经元的均值与方差。", size=12, color=DARK)
+    add_text(s, 8.5, 5.78, 4.15, 0.95, "区间反映底图间的变异，未计入重新抽样单元的影响。", size=12, color=DARK)
 
     # ---- Slide 20: Native oval geometry for Bad/Good noise ----
     s = ctx.add_slide(
-        "几何解释：噪声椭圆相对判别边界的朝向决定好坏",
+        "几何假设  ｜  固定读出时，噪声方向如何影响分数方差",
         "RQ4 噪声相关  ·  NOISE GEOMETRY",
         "图示参照：课件 L4 p66 “Bad noise” 与 p67 “Good noise” 原图核对重绘（全部为 PowerPoint 原生可编辑椭圆与连线）",
-        "【口头讲稿】为什么打乱去相关有时帮倒忙、有时帮大忙？用线性判别式一眼就能看明白：对一个线性读出 w，logit margin 的噪声方差是 w 转置乘噪声协方差再乘 w。打乱只把协方差矩阵的非对角项清零，所以打乱后方差怎么变，取决于 w 和噪声协方差的耦合方向。"
-        "把这句话画成二维椭圆（这一页全是原生椭圆和线条，可以直接拖动改角度）：右边是课件的 Bad noise，两个类中心横向排开，判别边界是竖线，噪声椭圆长轴横着沿两类连线方向拉长——坏噪声把点往判别边界对面推；打乱成圆以后，跨边界的重叠减少，准确率上升，对应我们的 N=64。"
-        "左边是 Good noise，噪声椭圆竖着拉长、和判别边界平行，虽然两个坐标相关很强，但主要是在边界旁边滑动、不容易跨过去；一旦打乱变圆，横向扩散反而变大、跨边界重叠增加，准确率下降，对应我们的 N=4 和 N=8。",
+        "【口头讲稿】这里固定二分类权重，假设两类的噪声为高斯分布。打乱前后分数方差的期望变化由非对角协方差在该权重方向上的投影决定。"
+        "右图中，椭圆沿判别边界的法向拉长，去相关后该方向方差变小。左图中，长轴与判别边界平行，去相关后法向方差变大。"
+        "这仅是示意。前一页使用分别重训的十分类读出，准确率差的方向不能直接证明投影符号。",
         speaker="成员 4", duration_sec=65, kind="必讲",
     )
 
@@ -295,25 +295,25 @@ def build_b(ctx):
         add_text(s, x0 + 0.25, 4.98, 5.5, 0.82, note_txt, size=12.5, bold=True, color=accent,
                  align=PP_ALIGN.CENTER, valign=MSO_ANCHOR.MIDDLE)
 
-    draw_panel(0.55, "Good noise（L4 p67）→ 对应本网络小 N", False, SLATE,
-               "打乱后跨边界重叠增加 → ΔA < 0\n对应 pool N=4,8（显著下降）")
-    draw_panel(6.8, "Bad noise（L4 p66）→ 对应本网络大 N", True, TEAL,
-               "打乱后跨边界重叠减少 → ΔA > 0\n对应 pool N=32,64（显著提升）")
+    draw_panel(0.55, "Good noise（L4 p67）｜ 长轴平行于边界", False, SLATE,
+               "打乱后判别方向方差增大\n示意情形中，两类重叠增加")
+    draw_panel(6.8, "Bad noise（L4 p66）｜ 长轴垂直于边界", True, TEAL,
+               "打乱后判别方向方差减小\n示意情形中，两类重叠减少")
 
     add_card(s, 0.55, 6.02, 12.23, 0.88, accent=TEAL, fill=TEAL_BG)
     add_text(s, 0.75, 6.1, 11.8, 0.72,
-             "ΔVar(margin) = − wᵀ(Σ−D)w ｜ 图示保持各轴边缘方差不变（r=√((a²+b²)/2)），仅去相关：w 沿 s₁→s₂ 方向",
+             "固定 w 时，分数方差的期望变化为 −wᵀ(Σ−D)w  ｜  实验分别重训权重，准确率差不能直接验证投影方向",
              size=14, bold=True, color=TEAL, align=PP_ALIGN.CENTER, valign=MSO_ANCHOR.MIDDLE)
 
     # ---- Slide 21: Correlation sweep E1 ----
     cs = D["cs"]
     cp = cs["layers"]["pool"]
     s = ctx.add_slide(
-        "受控插值：二阶协方差几何足以解释大群体的解码损失",
+        "受控插值  ｜  协方差模拟与真实解码表现的比较",
         "扩展 E1 相关强度  ·  COVARIANCE SWEEP",
         "数据：corr_sweep_results.json  |  Σ(ρ)=(1−ρ)D+ρΣ_real；模拟与真实共享折划分与单元抽样；C=0.1，3 折",
         "【口头讲稿】为了把相关强度当成旋钮拧一拧，我们在每个底图自己的试次均值上加模拟高斯噪声，噪声协方差在纯对角 D 和真实经验协方差 Σ_real 之间按比例 ρ 插值。所有 ρ 共用同一批底层随机数，避免蒙特卡洛抽样差异。"
-        "图里 5 条青色系线从浅到深对应 ρ 从 0 到 1：可以看到在 pool 大群体上，随着相关比重增加，解码曲线平滑下移。最有说服力的是锚点：真实经验协方差模拟（ρ=1）几乎精确压在真实数据锚点上，layer3 在 N=64 时模拟 41.0% 对真实 41.1%，pool 模拟 47.5% 对真实 46.2%。这说明决定线性解码损失的二阶协方差几何已经解释了绝大部分效应，高阶非高斯细节对线性探针影响很小。",
+        f"图中列出三个模拟条件和两个真实数据参照。pool 取 64 个通道时，完整扫描中 ρ=0.75 的正确率为 {fpct(cp['rho_cv_acc']['0.75']['mean'][4], 2)}，ρ=1 时回升至 {fpct(cp['rho_cv_acc']['1']['mean'][4], 2)}。模拟接近实测，但尚不能排除其他分布特征的影响。",
         speaker="成员 4", duration_sec=45, kind="可伸缩页",
     )
     Ns_cs = [str(x) for x in cp["N"]]
@@ -325,7 +325,7 @@ def build_b(ctx):
                     ("真实 trial-shuffle 锚点", cp["shuf_anchor"]["mean"], SLATE, True)],
                    y_min=0.2, y_max=0.6, y_num_fmt="0%", legend_size=10.5)
 
-    add_card(s, 8.8, 1.32, 3.98, 5.42, title="两个关键吻合（pool, N=64）", accent=TEAL, fill=BG_LIGHT)
+    add_card(s, 8.8, 1.32, 3.98, 5.42, title="模拟与实测（pool, N=64）", accent=TEAL, fill=BG_LIGHT)
     add_bullets(s, 8.96, 1.95, 3.68, 4.6, [
         [("真实 vs ρ=1：", {"bold": True}), (f"{fpct(cp['real_anchor']['mean'][4], 1)} vs {fpct(cp['rho_cv_acc']['1']['mean'][4], 1)}，差 {100*abs(cp['rho_cv_acc']['1']['mean'][4]-cp['real_anchor']['mean'][4]):.2f} pp", {})],
         [("去相关锚点最高：", {"bold": True}), (f"真实打乱锚点 {fpct(cp['shuf_anchor']['mean'][4], 1)} 高于真实锚点", {})],

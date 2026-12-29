@@ -202,8 +202,12 @@ def build_context(act_dir, repo_root):
             overlaps.append(len(inter))
     clean_full_base = ctx["na"]["clean_accuracy"]["full_cifar10_test_baseline"]
     clean_full_aug = ctx["na"]["clean_accuracy"]["full_cifar10_test_noise_aug"]
+    _, fixed_lo, fixed_hi = ctx["dec"]["by_layer"]["pool"]["per_sigma"]["0.1"]["diff_vs_net_ci95"]["lr_clean_fixed"]
 
     ctx["computed"] = {
+        "pool_fixed_ci_position": (
+            "区间完全低于 0" if fixed_hi < 0 else "区间完全高于 0" if fixed_lo > 0 else "区间包含 0"
+        ),
         "sdt_recompute_note": ctx["sdt"]["protocol"].get("representative_recompute", ""),
         "split_max_pairwise_overlap_images": max(overlaps),
         "clean_total_images": len(splits["clean"]),
