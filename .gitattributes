@@ -1,0 +1,4 @@
+# The report and slide verifiers compare these generated files byte for byte.
+/README.md text eol=lf
+/报告.md text eol=lf
+/slides/改图与导出说明.txt text eol=lf

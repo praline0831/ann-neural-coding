@@ -131,6 +131,9 @@ def validate_provenance(ctx):
         raise ValueError("meta.json pretrained weight hash does not match src/config.py")
     if ctx["noise"]["shuffle_cv"].get("C") != cfg.LR_C_SHUFFLE:
         raise ValueError("noise_results.json LogReg C does not match src/config.py")
+    if (ctx["na"]["aug_model"].get("final_ckpt_epoch_index") != 160
+            or ctx["traindone"].get("epochs") != 160 or ctx["train_last"].get("epoch") != 160):
+        raise ValueError("M10-D results and archived training records must match the reported epoch 160")
     for layer, result in ctx["cs"]["layers"].items():
         if result.get("cv_folds") != cfg.CORR_CV_FOLDS:
             raise ValueError("corr_sweep_results.json CV folds mismatch for " + layer)
@@ -151,22 +154,16 @@ def build_context(act_dir, repo_root):
             raise FileNotFoundError("Missing required result file: %s" % p)
         ctx[ns] = load_json(p)
 
+    # These are reference measurements from the archived server run. Local logs
+    # can be incomplete and run_all.py writes its summary after building the report.
+    audit = Path(repo_root) / "audit"
     for ns, fn in AUDIT_JSON_SOURCES.items():
-        for cand in (Path(repo_root) / "logs" / fn, Path(repo_root) / "audit" / fn):
-            if cand.exists():
-                ctx[ns] = load_json(cand)
-                break
-
-    train_log = None
-    for cand in (Path(repo_root) / "logs" / "m10d_train_log.jsonl", Path(repo_root) / "audit" / "m10d_train_log.jsonl"):
-        if cand.exists():
-            train_log = cand
-            break
-    if train_log is not None:
-        rows = [json.loads(line) for line in train_log.read_text(encoding="utf-8").splitlines() if line.strip()]
-        ctx["train_first"] = rows[0]
-        ctx["train_last"] = rows[-1]
-        ctx["train_n_logged_epochs"] = len(rows)
+        ctx[ns] = load_json(audit / fn)
+    train_log = audit / "m10d_train_log.jsonl"
+    rows = [json.loads(line) for line in train_log.read_text(encoding="utf-8").splitlines() if line.strip()]
+    ctx["train_first"] = rows[0]
+    ctx["train_last"] = rows[-1]
+    ctx["train_n_logged_epochs"] = len(rows)
 
     ctx["cfg"] = {
         "PIXEL_SIGMAS": list(cfg_mod.PIXEL_SIGMAS),
@@ -366,7 +363,7 @@ def main():
         if not ok:
             print("VERIFY FAILED: run `python src/build_report.py` to regenerate.")
             sys.exit(1)
-        print("VERIFY PASSED: all %d tables and all documents match deterministic generation." % n_tables)
+        print("VERIFY PASSED: both documents match deterministic generation (%d embedded tables)." % n_tables)
     else:
         for name, content in outputs.items():
             (ROOT / name).write_bytes(content.encode("utf-8"))

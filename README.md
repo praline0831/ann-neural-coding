@@ -11,7 +11,7 @@
 | **幻灯片 PDF（矢量文本）** | `slides/L4_Project_汇报.pdf` | 由 PowerPoint 从上述 PPTX 直接导出的矢量 PDF |
 | **按钮级改图与导出说明** | `slides/改图与导出说明.txt` | 中文逐步说明：在 PowerPoint 里如何改标题/配色/图表数据/文字框、如何导出 PDF 与图片，以及手动修改前为什么要先另存副本 |
 | **结果图库** | `figures/` | 21 张正式结果图（`fig01_*`–`fig20_*` 与 `figA1_*`），每张同时提供 `.png`（位图预览）、`.pdf`（嵌入 TrueType 字体的矢量图）、`.svg`（保留可编辑文字对象的 SVG）。早期基线图归档在 `figures/baseline_archive/` |
-| **结果数据 JSON** | `activations/*_results.json`、`activations/meta.json` | 所有表格与正文数字的唯一数据来源（小型 JSON，直接入库） |
+| **结果数据与运行记录** | `activations/*_results.json`、`activations/meta.json`、`audit/` | 结果与元数据用于生成表格和正文。服务器耗时与训练日志取自 `audit/` 存档。 |
 | 内部方法学核查与基线快照 | `体检报告与修改方案.md`、`audit/` | 早期版本体检记录（基线 `f101d9b` 复核）及基线源码/参照 JSON 快照；基线审计复核见下文“基线复核”一节 |
 
 ---
@@ -68,15 +68,16 @@ export NUMEXPR_NUM_THREADS=1 VECLIB_MAXIMUM_THREADS=1
 # 完整端到端：提取全部激活 -> 从头训练噪声增强 ResNet-20（160 epoch，自动 --resume）-> 10 个分析 -> 表格 -> 报告
 python src/run_all.py
 
-# 服务器上已有激活 bundle 与 checkpoints/m10d_final.pt 时（本项目标准快速重算模式，实测约 450.7 秒）：
+# 在服务器上复用已有的激活和 checkpoints/m10d_final.pt，跳过提取和训练
 # --skip-extract 也会先逐包校验 manifest、数组形状、底图集合、trial 完整性和标签一致性
 python src/run_all.py --skip-extract --skip-train
 
 # 单独从 JSON 重建全部 24 张表与报告.md / README.md：
 python src/build_report.py
 
-# 校验仓库里的报告.md 与 README.md 是否和当前 JSON / 模板逐字节一致（只读检查，不写文件）：
+# 只读核对报告、内嵌表格和 README。另可核对 PPTX 内容和改图说明
 python src/build_report.py --verify
+python src/build_slides.py --verify
 
 # 重新生成原生可编辑 PPTX（在装有 python-pptx 的机器上运行；重跑会覆盖同名 PPTX，手改请先另存副本）：
 python src/build_slides.py
@@ -85,7 +86,8 @@ python src/build_slides.py
 python src/build_slides.py --export-pdf
 ```
 
-以下为服务器历史运行耗时（RTX 5090 前向与训练，CPU 单线程 BLAS 分析）。互信息检验增加置换次数后，原耗时仅供参考。
+本机最近一次完整运行的阶段耗时见 `logs/run_all_summary.json`。下列服务器历史记录来自 `audit/`，仅作耗时参考。报告生成和校验都使用同一份存档，本机 `logs/` 中的试跑或续训记录不会改变这些数字。
+
 - 噪声增强训练（160 epoch，`batch_size=128`）：549.0 秒；
 - 激活全量提取（干净 + 8 档高斯 + 3 档均匀 + 6 组掩码 + 4 档稳健性池 + 2 档旋转共 20 余组前向，T=20–30）：GPU 前向分钟级完成（掩码子集单独重提 6 组实测约 20 秒）；
 - 10 个正式分析脚本 + 表格导出串行合计：450.7 秒（其中 `analyze_decoding.py` 134.0 秒、`analyze_internal_noise.py` 65.2 秒、`analyze_info.py` 54.4 秒、`analyze_noise_aug.py` 55.5 秒）。
