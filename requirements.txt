@@ -1,8 +1,12 @@
+# Official CUDA 12.8 wheels for Windows and Linux. Keep the standard macOS builds.
+--find-links https://download.pytorch.org/whl/cu128/torch/
+--find-links https://download.pytorch.org/whl/cu128/torchvision/
+torch==2.8.0+cu128 ; sys_platform != "darwin"
+torchvision==0.23.0+cu128 ; sys_platform != "darwin"
+torch==2.8.0 ; sys_platform == "darwin"
+torchvision==0.23.0 ; sys_platform == "darwin"
+
 # Core analysis dependencies (versions tested on the GPU analysis server).
-# Server CUDA wheels were torch 2.8.0+cu128 and torchvision 0.23.0+cu128;
-# standard PyPI wheels for the same versions below work for reproduction.
-torch==2.8.0
-torchvision==0.23.0
 numpy==2.0.2
 scikit-learn==1.6.1
 scipy==1.13.1
