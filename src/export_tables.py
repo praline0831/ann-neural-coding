@@ -132,9 +132,10 @@ def build_all_tables(act_dir):
         lbl_map = [
             ("net_default_pc", "网络默认 fc argmax（固定判据，行为参照）"),
             ("net_margin_learnA_pc", "网络 logit 差 margin（半 A 学判据阈值）"),
-            ("unit_medfixed_learnA_pc", f"中位表现固定代表单单元 #{sdt['median_perf_unit_selected_on_halfA']['unit_index']}（半 A 学阈值）"),
-            ("unit_pop_mean_learnA_pc", "随机固定单单元期望曲线（跨单元平均正确率，半 A 学阈值）"),
-            ("unit_rep_learnA_pc", f"代表单单元 #{sdt['best_unit_selected_on_halfA']['unit_index']}（半 A 学阈值）"),
+            ("unit_medfixed_learnA_pc", f"中位表现固定单元 #{sdt['median_perf_unit_selected_on_halfA']['unit_index']}（半 A 学阈值）"),
+            ("unit_pop_mean_learnA_pc", "随机固定单元期望曲线（跨单元平均正确率，半 A 学阈值）"),
+            ("unit_rep_learnA_pc", f"代表单元 #{sdt['best_unit_selected_on_halfA']['unit_index']}（半 A 学阈值）"),
+            ("unit_rep_cleanfix_pc", f"代表单元 #{sdt['best_unit_selected_on_halfA']['unit_index']}（干净固定阈值）"),
             ("lr_clean_pool_pc", "干净训练固定 2AFC LogReg（pool，固定判据）"),
             ("lr_clean_layer3_pc", "干净训练固定 2AFC LogReg（layer3，固定判据）"),
             ("lr_refit_pool_pc", "噪声重拟合 2AFC LogReg（pool，半 A 训练与学阈值）"),
@@ -183,8 +184,8 @@ def build_all_tables(act_dir):
                 ["网络 logit margin $d'$（等方差高斯换算）"] + auc_to_dprime(sdt["auc_curves"]["net_margin"]),
                 ["重拟合 LR layer3 AUC"] + [fnum(x, 3) for x in sdt["auc_curves"]["lr_refit_layer3"]],
                 ["干净固定 LR pool AUC"] + [fnum(x, 3) for x in sdt["auc_curves"]["lr_clean_pool"]],
-                ["代表单单元 AUC"] + [fnum(x, 3) for x in sdt["auc_curves"]["unit_rep"]],
-                ["代表单单元 $d'$（等方差高斯换算）"] + auc_to_dprime(sdt["auc_curves"]["unit_rep"]),
+                ["代表单元 AUC"] + [fnum(x, 3) for x in sdt["auc_curves"]["unit_rep"]],
+                ["代表单元 $d'$（等方差高斯换算）"] + auc_to_dprime(sdt["auc_curves"]["unit_rep"]),
             ]))
 
     dec = load_json(act_dir, "decoding_results.json")

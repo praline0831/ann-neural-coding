@@ -18,12 +18,11 @@ import numpy as np
 from scipy import stats as scipy_stats
 from sklearn.metrics import roc_auc_score, roc_curve
 
-from config import ACT_DIR, CLASSES, LR_C_CLEAN, LR_C_NOISY, PAIR_CAT_DOG, PIXEL_SIGMAS
+from config import ACT_DIR, CLASSES, COLORS, LR_C_CLEAN, LR_C_NOISY, PAIR_CAT_DOG, PIXEL_SIGMAS
 from data_utils import aligned_labels, load_dataset, load_meta, to_aligned
 from stats_utils import (
     best_threshold_train,
     fit_scaler_lr,
-    roc_summary,
     save_fig,
     setup_matplotlib,
     threshold_sigma_loginterp,
@@ -66,10 +65,18 @@ def class_balanced_per_image(correct_flat, n_c, n_d, T):
     return m
 
 
-def main():
-    plt = setup_matplotlib()
-    from config import COLORS
+def half_a_metrics(responses, is_cat, clean_signs):
+    """Score every candidate in its clean-defined direction, using half A only."""
+    scores = responses * clean_signs
+    aucs, accuracies = [], []
+    for score in scores.T:
+        aucs.append(roc_auc_score(is_cat, score))
+        threshold = best_threshold_train(score, is_cat)
+        accuracies.append(np.mean((score >= threshold) == is_cat))
+    return np.asarray(aucs), np.asarray(accuracies)
 
+
+def main():
     meta = load_meta()
     clean, _ = load_dataset(meta, "clean")
     y_clean = aligned_labels(clean)
@@ -123,28 +130,20 @@ def main():
 
     # Representative unit selected on half A at sigma=0.02 only
     d02 = data_by_s[0.02]
-    idxA_c02 = np.flatnonzero(d02["mA"] & (d02["yimg"] == A))
-    idxA_d02 = np.flatnonzero(d02["mA"] & (d02["yimg"] == B))
-    auc_sel = [roc_summary(d02["layer3"][idxA_c02][:, :, u].ravel(), d02["layer3"][idxA_d02][:, :, u].ravel())["auc"] for u in cand_pref]
-    u_rep = int(cand_pref[int(np.argmax(auc_sel))])
+    pair_a = d02["mA"] & np.isin(d02["yimg"], [A, B])
+    responses = d02["layer3"][pair_a][:, :, cand_pref]
+    is_cat = np.repeat(d02["yimg"][pair_a] == A, responses.shape[1])
+    auc_sel, accA_sel = half_a_metrics(responses.reshape(-1, len(cand_pref)), is_cat, sign_u_cat)
+    rep_pos = int(np.argmax(auc_sel))
+    u_rep = int(cand_pref[rep_pos])
+    u_rep_sign = sign_u_cat[rep_pos]
 
     # Median-performing fixed unit selected on half A only at sigma=0.02 (threshold learned on half A)
-    accA_sel = []
-    yA01_02 = np.r_[np.ones(len(idxA_c02) * d02["layer3"].shape[1]),
-                    np.zeros(len(idxA_d02) * d02["layer3"].shape[1])]
-    for u in cand_pref:
-        s_uA = np.r_[d02["layer3"][idxA_c02][:, :, u].ravel(), d02["layer3"][idxA_d02][:, :, u].ravel()]
-        sgn_u = 1.0 if T_l3[u, A] >= T_l3[u, B] else -1.0
-        s_uA = s_uA * sgn_u
-        t_uA = best_threshold_train(s_uA, yA01_02)
-        accA_sel.append(float(((s_uA >= t_uA).astype(int) == yA01_02).mean()))
-    accA_sel = np.asarray(accA_sel, dtype=np.float64)
     med_pos_local = int(np.argsort(np.abs(accA_sel - np.median(accA_sel)), kind="stable")[0])
     u_med_fixed = int(cand_pref[med_pos_local])
-    u_med_sign = 1.0 if T_l3[u_med_fixed, A] >= T_l3[u_med_fixed, B] else -1.0
+    u_med_sign = sign_u_cat[med_pos_local]
 
     # Clean thresholds for representative unit (oriented toward cat)
-    u_rep_sign = 1.0 if T_l3[u_rep, A] >= T_l3[u_rep, B] else -1.0
     l3_ct_all = to_aligned(clean, "layer3")[0][:, 0, :][m_ct][:, u_rep] * u_rep_sign
     s_clean_u = np.r_[l3_ct_all[y_ct == A], l3_ct_all[y_ct == B]]
     y_clean_u = np.r_[np.ones(int((y_ct == A).sum()), dtype=int), np.zeros(int((y_ct == B).sum()), dtype=int)]
@@ -309,8 +308,9 @@ def main():
         "n_catdog_preferring_layer3_units": int(len(cand_pref)),
         "best_unit_selected_on_halfA": {
             "unit_index": u_rep, "pref_class": CLASSES[int(pref_l3[u_rep])],
-            "auc_on_halfA_at_sigma002": float(max(auc_sel)),
-            "selection_rule": "Highest ROC AUC for cat vs dog on half A at sigma=0.02 among layer3 units whose clean preferred class is cat or dog",
+            "auc_on_halfA_at_sigma002": float(auc_sel[rep_pos]),
+            "score_sign": int(u_rep_sign),
+            "selection_rule": "Highest half-A AUC at sigma=0.02 among cat/dog-preferring layer3 units. Orient scores toward cat using clean class means before selection and keep that sign on half B.",
         },
         "median_perf_unit_selected_on_halfA": {
             "unit_index": int(u_med_fixed), "pref_class": CLASSES[int(pref_l3[u_med_fixed])],
@@ -439,11 +439,28 @@ def main():
         "pair_index_pairs": pair_keys,
     }
 
-    # ---------------- Figures ----------------
+    plot_readouts(res)
+    plot_threshold_pairs(res)
+    save_json(ACT_DIR / "sdt_results.json", res)
+    print("SDT done cleanly. nonconv =", res["n_nonconverged_fits"])
+    for k in ["net_default_pc", "net_margin_learnA_pc", "unit_pop_median_learnA_pc", "lr_clean_pool_pc", "lr_refit_pool_pc"]:
+        print(" ", k, thresholds[k]["sigma_star"], thresholds[k]["ci95"])
+    print("all units halfA ratio median:", res["all_units_thresholds"]["halfA_learned"]["median_unit_over_net_ratio"],
+          "frac unit<net:", res["all_units_thresholds"]["halfA_learned"]["frac_unit_sigma_less_than_net"])
+    print("all units clean-fixed ratio median:", res["all_units_thresholds"]["clean_fixed"]["median_unit_over_net_ratio"])
+
+
+def plot_readouts(res):
+    """Render figures 5 and 6 from the same recorded results as the tables."""
+    plt = setup_matplotlib()
+    u_rep = res["best_unit_selected_on_halfA"]["unit_index"]
+    u_med_fixed = res["median_perf_unit_selected_on_halfA"]["unit_index"]
+    thresholds = res["thresholds"]
+    pop_band = res["unit_pop_overall"]
+    sigmas = res["sigma_grid"]
+    auc = res["auc_curves"]
     fig5, (axL, axR) = plt.subplots(1, 2, figsize=(12.5, 4.9))
     cols5 = ["#440154", "#3b528b", "#21918c", "#5ec962", "#d95f02"]
-    keys5 = ["0.01", "0.05", "0.1", "0.2", None]
-    # plot 5 representative curves including clean or available keys in store
     plot_sig_keys = [k for k in ["0.01", "0.05", "0.1", "0.2"] if k in res["roc_halfB_selected_sigmas"]]
     for col, sk in zip(cols5, plot_sig_keys):
         r_ = res["roc_halfB_selected_sigmas"][sk]
@@ -453,56 +470,61 @@ def main():
     axL.set_xlabel("False positive rate (dog classified as cat)")
     axL.set_ylabel("True positive rate (cat classified as cat)")
     axL.set_title("A. ROC of unit #%d (selected on half A, tested on half B)" % u_rep)
-    axL.legend(fontsize=8.5, loc="lower right")
+    axL.legend(fontsize=8, loc="upper center", bbox_to_anchor=(0.5, -0.13), ncol=2)
 
-    axR.plot(PIXEL_SIGMAS, auc_net_m, "o-", color=COLORS["black"], lw=2.2, label="Network logit margin (logit_cat - logit_dog)")
-    axR.plot(PIXEL_SIGMAS, auc_refit_l3, "s-", color=COLORS["teal"], lw=2.2, label="Refit 2AFC linear, layer3")
-    axR.plot(PIXEL_SIGMAS, auc_clean_l3, "s--", color=COLORS["teal"], alpha=0.65, label="Clean-fixed 2AFC linear, layer3")
-    axR.plot(PIXEL_SIGMAS, auc_u_rep, "d-", color=COLORS["persimmon"], lw=2, label="Representative unit #%d" % u_rep)
-    axR.plot(PIXEL_SIGMAS, auc_u_med, "d--", color=COLORS["gray"], lw=1.8, label="Median cat/dog-preferring unit")
+    axR.plot(sigmas, auc["net_margin"], "o-", color=COLORS["black"], lw=2.2, label="Network logit margin")
+    axR.plot(sigmas, auc["lr_refit_layer3"], "s-", color=COLORS["teal"], lw=2.2, label="Refit 2AFC linear, layer3")
+    axR.plot(sigmas, auc["lr_clean_layer3"], "s--", color=COLORS["teal"], alpha=0.65, label="Clean-fixed 2AFC linear, layer3")
+    axR.plot(sigmas, auc["unit_rep"], "d-", color="#692D75", lw=2, label="Representative unit #%d" % u_rep)
+    axR.plot(sigmas, auc["unit_pop_median"], "d--", color=COLORS["gray"], lw=1.8, label="Median cat/dog-preferring unit")
     axR.axhline(0.5, color="gray", ls=":", lw=1.2)
     axR.set_xscale("log")
-    axR.set_xticks(PIXEL_SIGMAS, labels=[f"{s:g}" for s in PIXEL_SIGMAS], fontsize=8.5)
+    axR.set_xticks(sigmas, labels=[f"{s:g}" for s in sigmas], fontsize=8.5)
     axR.set_ylim(0.4, 1.02)
     axR.set_xlabel("Input noise σ"); axR.set_ylabel("AUC (criterion-free)")
     axR.set_title("B. AUC on held-out half B")
-    axR.legend(fontsize=8, loc="lower left")
+    axR.legend(fontsize=8, loc="upper right", bbox_to_anchor=(1, -0.13), ncol=2)
     fig5.tight_layout()
     save_fig(fig5, "fig05_roc_auc_sdt.png")
     plt.close(fig5)
 
     fig6, (axL, axR) = plt.subplots(1, 2, figsize=(12.8, 5.1))
-    axL.plot(PIXEL_SIGMAS, thresholds["net_margin_learnA_pc"]["pc_curve"], "o-", color=COLORS["black"], lw=2.2, label="Network logit margin (th learned on A)")
-    axL.plot(PIXEL_SIGMAS, thresholds["lr_refit_layer3_pc"]["pc_curve"], "s-", color=COLORS["green"], label="Refit linear layer3 (fit & th on A)")
-    axL.plot(PIXEL_SIGMAS, thresholds["lr_refit_pool_pc"]["pc_curve"], "^-", color=COLORS["blue"], label="Refit linear pool (fit & th on A)")
-    axL.fill_between(PIXEL_SIGMAS, pop_band["q1_overall_pc"], pop_band["q3_overall_pc"], color=COLORS["vermillion"], alpha=0.15, label="IQR of fixed units overall PC (th on A)")
-    axL.plot(PIXEL_SIGMAS, thresholds["unit_medfixed_learnA_pc"]["pc_curve"], "d-", color=COLORS["vermillion"], lw=2, label="Median fixed unit #%d (th on A)" % u_med_fixed)
-    axL.plot(PIXEL_SIGMAS, thresholds["unit_pop_mean_learnA_pc"]["pc_curve"], "x--", color=COLORS["slate"], lw=1.5, label="Mean over fixed single units (th on A)")
-    axL.axhline(0.5, color="gray", ls=":", lw=1); axL.axhline(CRIT, color="gray", ls="--", lw=0.8)
-    axL.set_xscale("log"); axL.set_xticks(PIXEL_SIGMAS, labels=[f"{s:g}" for s in PIXEL_SIGMAS], fontsize=8.5)
+    axL.plot(sigmas, thresholds["net_margin_learnA_pc"]["pc_curve"], "o-", color=COLORS["black"], lw=2.2, label="Network logit margin (th learned on A)")
+    axL.plot(sigmas, thresholds["lr_refit_layer3_pc"]["pc_curve"], "s-", color="#53669B", label="Refit linear layer3 (fit & th on A)")
+    axL.plot(sigmas, thresholds["lr_refit_pool_pc"]["pc_curve"], "^-", color=COLORS["blue"], label="Refit linear pool (fit & th on A)")
+    axL.plot(sigmas, thresholds["unit_rep_learnA_pc"]["pc_curve"], "d--", color="#692D75", label="Representative unit #%d (th on A)" % u_rep)
+    axL.fill_between(sigmas, pop_band["q1_overall_pc"], pop_band["q3_overall_pc"], color=COLORS["vermillion"], alpha=0.15, label="IQR of fixed units overall PC (th on A)")
+    axL.plot(sigmas, thresholds["unit_medfixed_learnA_pc"]["pc_curve"], "d-", color=COLORS["vermillion"], lw=2, label="Median fixed unit #%d (th on A)" % u_med_fixed)
+    axL.plot(sigmas, thresholds["unit_pop_mean_learnA_pc"]["pc_curve"], "x--", color=COLORS["slate"], lw=1.5, label="Mean over fixed single units (th on A)")
+    axL.axhline(0.5, color="gray", ls=":", lw=1); axL.axhline(res["crit"], color="gray", ls="--", lw=0.8)
+    axL.set_xscale("log"); axL.set_xticks(sigmas, labels=[f"{s:g}" for s in sigmas], fontsize=8.5)
     axL.set_ylim(0.42, 1.02); axL.set_xlabel("Input noise σ"); axL.set_ylabel("Held-out cat-vs-dog accuracy (half B)")
     axL.set_title("A. Noise-adapted readouts & thresholds\n(threshold learned on half A at each σ, tested on half B)", fontsize=10)
-    axL.legend(fontsize=7.8, loc="lower left")
+    axL.legend(fontsize=7.8, loc="upper center", bbox_to_anchor=(0.5, -0.13), ncol=2)
 
-    axR.plot(PIXEL_SIGMAS, thresholds["net_default_pc"]["pc_curve"], "o-", color=COLORS["black"], lw=2.2, label="Network default fc argmax (fixed)")
-    axR.plot(PIXEL_SIGMAS, thresholds["lr_clean_pool_pc"]["pc_curve"], "^-", color=COLORS["blue"], label="Clean-fixed LogReg, pool (fixed)")
-    axR.plot(PIXEL_SIGMAS, thresholds["lr_clean_layer3_pc"]["pc_curve"], "s-", color=COLORS["green"], label="Clean-fixed LogReg, layer3 (fixed)")
-    axR.plot(PIXEL_SIGMAS, thresholds["unit_rep_cleanfix_pc"]["pc_curve"], "d--", color=COLORS["vermillion"], label="Unit #%d (clean-fixed th)" % u_rep)
-    axR.axhline(0.5, color="gray", ls=":", lw=1); axR.axhline(CRIT, color="gray", ls="--", lw=0.8)
-    axR.set_xscale("log"); axR.set_xticks(PIXEL_SIGMAS, labels=[f"{s:g}" for s in PIXEL_SIGMAS], fontsize=8.5)
+    axR.plot(sigmas, thresholds["net_default_pc"]["pc_curve"], "o-", color=COLORS["black"], lw=2.2, label="Network default fc argmax (fixed)")
+    axR.plot(sigmas, thresholds["lr_clean_pool_pc"]["pc_curve"], "^-", color=COLORS["blue"], label="Clean-fixed LogReg, pool (fixed)")
+    axR.plot(sigmas, thresholds["lr_clean_layer3_pc"]["pc_curve"], "s-", color="#53669B", label="Clean-fixed LogReg, layer3 (fixed)")
+    axR.plot(sigmas, thresholds["unit_rep_cleanfix_pc"]["pc_curve"], "d--", color="#692D75", label="Unit #%d (clean-fixed th)" % u_rep)
+    axR.axhline(0.5, color="gray", ls=":", lw=1); axR.axhline(res["crit"], color="gray", ls="--", lw=0.8)
+    axR.set_xscale("log"); axR.set_xticks(sigmas, labels=[f"{s:g}" for s in sigmas], fontsize=8.5)
     axR.set_ylim(0.42, 1.02); axR.set_xlabel("Input noise σ")
     axR.set_title("B. Fixed readouts & clean-fixed thresholds\n(all weights and thresholds fixed before noise)", fontsize=10)
-    axR.legend(fontsize=8, loc="lower left")
+    axR.legend(fontsize=8, loc="upper right", bbox_to_anchor=(1, -0.13), ncol=2)
     fig6.tight_layout()
     save_fig(fig6, "fig06_neurometric_psychometric.png")
     plt.close(fig6)
 
+
+def plot_threshold_pairs(res):
+    plt = setup_matplotlib()
+    pairs = res["all_units_thresholds"]
     fig7, axes7 = plt.subplots(2, 2, figsize=(11.5, 10.0))
-    for row_i, (title_s, uu, nn) in enumerate([
-        ("Half-A learned thresholds (tested on half B)", unit_sigma_A, net_sigma_A),
-        ("Clean-fixed thresholds (learned on clean_train)", unit_sigma_C, net_sigma_C),
+    for row_i, (title_s, values) in enumerate([
+        ("Half-A learned thresholds (tested on half B)", pairs["halfA_learned"]),
+        ("Clean-fixed thresholds (learned on clean_train)", pairs["clean_fixed"]),
     ]):
-        ua, na = np.asarray(uu), np.asarray(nn)
+        ua, na = np.asarray(values["unit_values"]), np.asarray(values["net_values"])
         ax_s = axes7[row_i, 0]
         ax_s.scatter(na, ua, s=14, alpha=0.35, color="#555555", edgecolor="none")
         lo = min(float(na.min()), float(ua.min())) * 0.85
@@ -528,14 +550,6 @@ def main():
     fig7.tight_layout()
     save_fig(fig7, "fig07_threshold_scatter_ratio.png")
     plt.close(fig7)
-
-    save_json(ACT_DIR / "sdt_results.json", res)
-    print("SDT done cleanly. nonconv =", res["n_nonconverged_fits"])
-    for k in ["net_default_pc", "net_margin_learnA_pc", "unit_pop_median_learnA_pc", "lr_clean_pool_pc", "lr_refit_pool_pc"]:
-        print(" ", k, thresholds[k]["sigma_star"], thresholds[k]["ci95"])
-    print("all units halfA ratio median:", res["all_units_thresholds"]["halfA_learned"]["median_unit_over_net_ratio"],
-          "frac unit<net:", res["all_units_thresholds"]["halfA_learned"]["frac_unit_sigma_less_than_net"])
-    print("all units clean-fixed ratio median:", res["all_units_thresholds"]["clean_fixed"]["median_unit_over_net_ratio"])
 
 
 if __name__ == "__main__":

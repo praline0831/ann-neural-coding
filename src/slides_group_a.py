@@ -50,7 +50,7 @@ def build_a1(ctx):
         "研究问题  ·  QUESTION MAP",
         "对照：课件 L4 p23–31 Britten et al. (1992) MT 实验  |  结果源：各模块 results.json",
         "【口头讲稿】在生物视觉里有一个经典结论：Britten 等人 1992 年在猕猴 MT 区发现，单神经元的运动方向阈值和心理物理阈值差不多在同一对角线上。"
-        "我们一开始自然好奇：把 ResNet-20 的内部单元当成神经元，也会看到‘单神经元≈行为’吗？结果答案是否定的——在加像素噪声时，网络行为抗噪明显强于任何单个固定神经元。"
+        "在这项猫狗二选一任务中，网络的抗噪阈值点估计高于半 A 选出的代表单元。后面还会检查其他类别对。"
         "围绕这个反差，我们按课件四个模块展开 RQ1 到 RQ4，并追问三个机制问题：噪声来源和几何如何决定相关效应、连续变量的估计下界是多少、抗噪瓶颈在架构还是训练分布。",
         speaker="成员 1", duration_sec=55, kind="必讲",
     )
@@ -58,15 +58,15 @@ def build_a1(ctx):
     add_text(s, 0.7, 1.88, 3.8, 0.6, "“单神经元 ≈ 行为阈值”", size=21, bold=True, color=SLATE, align=PP_ALIGN.CENTER)
     add_bullets(s, 0.75, 2.75, 3.7, 3.9, [
         "课件 L4 p31 原图：神经测量与心理测量阈值散点沿对角线分布",
-        "本项目相反：网络抗噪阈值高于单神经元",
+        "本项目的猫狗任务中，网络阈值更高",
         [("网络 margin ", {}), (f"σ* = {fnum(D['sdt']['thresholds']['net_margin_learnA_pc']['sigma_star'], 4)}", {"bold": True, "color": TEAL})],
-        [("代表单单元 #247 ", {}), (f"σ* = {fnum(D['sdt']['thresholds']['unit_rep_learnA_pc']['sigma_star'], 4)}", {"bold": True, "color": PERSIMMON})],
+        [(f"代表单元 #{D['sdt']['best_unit_selected_on_halfA']['unit_index']} ", {}), (f"σ* = {fnum(D['sdt']['thresholds']['unit_rep_learnA_pc']['sigma_star'], 4)}", {"bold": True, "color": PERSIMMON})],
     ], size=13, space_after_pt=9)
 
     cards_q = [
         ("RQ1 编码基础", "类均值稀疏度随深度上升，但深层单点涨落大，空间汇聚显著降噪。",
          f"layer3 CV² {fnum(b['cv2_by_sigma']['single']['layer3']['median'][4], 2)}\npool CV² {fnum(b['cv2_by_sigma']['single']['pool']['median'][4], 2)}", TEAL),
-        ("RQ2 信号检测论", "默认判据大幅漂移；分离判据后，网络阈值仍高于单神经元。",
+        ("RQ2 信号检测论", "默认判据下预测偏向猫。校准后网络阈值高于代表单元。",
          f"σ=0.1 判猫比例\n{fpct(D['sdt']['network_default_frac_predict_cat'][4], 1)}", TEAL),
         ("RQ3 解码与信息", "损失含读出失配与表征退化两部分；重拟合能找回一部分。",
          f"σ=0.1 pool 重拟合\n{fpct(D['dec']['by_layer']['pool']['per_sigma']['0.1']['acc']['lr_noise_refit_cv'], 1)}", TEAL),
@@ -157,7 +157,7 @@ def build_a1(ctx):
 
     add_card(s, 8.5, 1.28, 4.28, 5.52, title="四条防过拟合纪律", accent=TEAL, fill=BG_LIGHT)
     add_bullets(s, 8.68, 1.86, 3.95, 4.85, [
-        [("代表单元不挑测试集：", {"bold": True}), ("#247 按半 A 在 σ=0.02 的 AUC 选出", {})],
+        [("代表单元不挑测试集：", {"bold": True}), (f"#{D['sdt']['best_unit_selected_on_halfA']['unit_index']} 按半 A 定向 AUC 选出", {})],
         [("判据规则写清：", {"bold": True}), ("固定判据与半 A 学阈值两种口径并排报告", {})],
         [("训练试次去冗余：", {"bold": True}), ("重拟合 LogReg 训练折每图只用前 4 个试次拟合，测试用全部 30 个试次", {})],
         [("底图配对区间：", {"bold": True}), ("1,000 次底图 bootstrap 或底图配对 t 区间，不把试次当独立样本", {})],
@@ -257,19 +257,19 @@ def build_a1(ctx):
     ], size=12.8, space_after_pt=7)
 
     # ---- Slide 8: SDT sigma star ----
-    s = ctx.add_slide(
-        "75% 神经测量 / 心理测量阈值 σ*：网络显著高于单神经元",
-        "RQ2 信号检测论  ·  THRESHOLD σ*",
-        "数据：sdt_results.json  |  σ* 为半 B 正确率降至 75% 对应噪声；越大越耐噪；95% 区间为 10 组 jackknife",
-        "【口头讲稿】阈值指标 σ* 定义为正确率降到 75% 时的噪声大小。注意方向：75% 是 50% 随机猜和 100% 之间的一半，σ* 越大说明越能扛噪声。"
-        "看结果：网络 margin 在半 A 学阈值后半 B 的 σ* 是 0.0627，重拟合 pool 线性分类器是 0.0654；而高 AUC 代表神经元 #247 只有 0.0376，大约是网络的六成。"
-        "更有意思的是中位表现固定单元 #252 和 127 个偏好单元的平均曲线：它们在最小噪声 σ=0.01 时正确率就已经低于 75%，所以表里标‘不可测’——这是诚实的不外推，不硬插值。"
-        "这里也提醒一个陷阱：如果对每张图临时取表现中位单元再平均，会得到 92.8% 的假曲线，因为中位单元的身份在随图片更换，不是任何一个固定神经元。",
-        speaker="成员 2", duration_sec=65, kind="必讲",
-    )
     th = sd["thresholds"]
     u_rep_id = sd["best_unit_selected_on_halfA"]["unit_index"]
     u_med_id = sd["median_perf_unit_selected_on_halfA"]["unit_index"]
+    s = ctx.add_slide(
+        "猫狗任务的 75% 阈值 σ* ｜ 网络的点估计高于代表单元",
+        "RQ2 信号检测论  ·  THRESHOLD σ*",
+        "数据：sdt_results.json  |  σ* 为半 B 正确率降至 75% 对应噪声；越大越耐噪；95% 区间为 10 组 jackknife",
+        "【口头讲稿】阈值指标 σ* 定义为正确率降到 75% 时的噪声大小。注意方向：75% 是 50% 随机猜和 100% 之间的一半，σ* 越大说明越能扛噪声。"
+        f"先按干净响应统一方向，让高分都代表猫。半 A 选出的 #{u_rep_id} 在半 B 的 σ* 为 {th['unit_rep_learnA_pc']['sigma_star']:.4f}，网络 margin 为 {th['net_margin_learnA_pc']['sigma_star']:.4f}，重拟合 pool 为 {th['lr_refit_pool_pc']['sigma_star']:.4f}。这些是各自的点估计，未检验配对差异。"
+        f"中位表现固定单元 #{u_med_id} 和 {sd['n_catdog_preferring_layer3_units']} 个候选单元的平均曲线在最小噪声档就低于 75%，因此不外推阈值。"
+        "按每张图片分别取跨单元正确率中位数，会随图片更换单元，不能把它解释成某个固定单元的表现。",
+        speaker="成员 2", duration_sec=65, kind="必讲",
+    )
     add_metric_box(s, 0.55, 1.24, 3.9, 1.66,
                    fnum(th["net_margin_learnA_pc"]["sigma_star"], 4),
                    "网络 margin σ*（半 A 学阈值）",
@@ -294,7 +294,7 @@ def build_a1(ctx):
     t_rows = [
         ["网络默认 fc argmax（固定判据）", fmt_star(th["net_default_pc"])],
         ["网络 logit margin（半 A 学阈值）", fmt_star(th["net_margin_learnA_pc"])],
-        ["重拟合 LogReg layer3（半 A 学与测阈值）", fmt_star(th["lr_refit_layer3_pc"])],
+        ["重拟合 LogReg layer3（半 A 学阈值）", fmt_star(th["lr_refit_layer3_pc"])],
         ["干净固定 LogReg pool / layer3", f"pool {fnum(th['lr_clean_pool_pc']['sigma_star'], 4)} / layer3 {fnum(th['lr_clean_layer3_pc']['sigma_star'], 4)}"],
         [f"代表固定单神经元 #{u_rep_id}（半 A 学阈值）", fmt_star(th["unit_rep_learnA_pc"])],
         [f"中位表现固定单神经元 #{u_med_id}（半 A 学阈值）", f"最小噪声档已低于 75%（曲线起点 {100 * th['unit_medfixed_learnA_pc']['pc_curve'][0]:.1f}%）"],

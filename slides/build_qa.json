@@ -1,7 +1,7 @@
 {
   "pptx_filename": "L4_Project_汇报_原生可编辑.pptx",
-  "pptx_sha256": "e2a61e5d92965fc066b554ee87a0a781a497ecfb85e8de6f5f4250ce47089e44",
-  "pptx_bytes": 264541,
+  "pptx_sha256": "1c972ba9e440152ecdb2d5ba847e1e4bff647de3da3d3ddb2ac303af8e9ca168",
+  "pptx_bytes": 264307,
   "native_inventory": {
     "slide_count": 28,
     "total_shapes": 626,
@@ -28,7 +28,7 @@
       "speaker": "成员 1",
       "kind": "必讲",
       "duration_sec": 55,
-      "notes_chars": 283
+      "notes_chars": 245
     },
     {
       "page": 3,
@@ -72,11 +72,11 @@
     },
     {
       "page": 8,
-      "title": "75% 神经测量 / 心理测量阈值 σ*：网络显著高于单神经元",
+      "title": "猫狗任务的 75% 阈值 σ* ｜ 网络的点估计高于代表单元",
       "speaker": "成员 2",
       "kind": "必讲",
       "duration_sec": 65,
-      "notes_chars": 381
+      "notes_chars": 318
     },
     {
       "page": 9,
@@ -212,7 +212,7 @@
       "speaker": "成员 2（答疑）",
       "kind": "Q&A 备查",
       "duration_sec": 0,
-      "notes_chars": 251
+      "notes_chars": 223
     },
     {
       "page": 26,
@@ -240,9 +240,9 @@
     }
   ],
   "com_export": {
-    "pdf_path": "D:\\desktop\\神经科学导论\\project\\ann-neural-coding\\slides\\L4_Project_汇报.pdf",
+    "pdf_path": "slides/L4_Project_汇报.pdf",
     "pdf_pages": 28,
-    "pdf_text_chars_extracted": 13064,
+    "pdf_text_chars_extracted": 13034,
     "pdf_raster_image_objects": 0,
     "pdf_first_page_fonts_sample": [
       {
@@ -266,11 +266,11 @@
         "basefont": "BCDHEE+MicrosoftYaHei"
       }
     ],
-    "qa_png_dir": "C:\\Users\\lzx26\\AppData\\Local\\Temp\\ann_neuro_pptx_qa",
+    "qa_png_dir": "data/integrated-sdt-check/qa2a",
     "qa_png_count": 28,
     "overflow_count": 0,
     "overflows": []
   },
-  "pdf_sha256": "99792275339b744593f1e2c2d58a5c29fffff3eca948b9b9bfe5ff00ae5bd369",
-  "pdf_bytes": 782018
+  "pdf_sha256": "d08a92a627a1f818197c860a62ce431455fd2ff4967bcf129454a8bfe04c0ca3",
+  "pdf_bytes": 784116
 }

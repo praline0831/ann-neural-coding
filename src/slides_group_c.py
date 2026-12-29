@@ -56,7 +56,7 @@ def build_c(ctx):
              size=15.5, bold=True, color=TEAL, align=PP_ALIGN.CENTER, valign=MSO_ANCHOR.MIDDLE)
 
     t_cards = [
-        ("1 · 单神经元 vs 群体行为", f"网络 margin σ* = {fnum(sdt['thresholds']['net_margin_learnA_pc']['sigma_star'], 4)}\n代表单单元 #247 σ* = {fnum(sdt['thresholds']['unit_rep_learnA_pc']['sigma_star'], 4)}\n与 Britten MT “单神经元≈行为”方向相反", TEAL),
+        ("1 · 单神经元 vs 群体行为", f"网络 margin σ* = {fnum(sdt['thresholds']['net_margin_learnA_pc']['sigma_star'], 4)}\n代表单元 #{sdt['best_unit_selected_on_halfA']['unit_index']} σ* = {fnum(sdt['thresholds']['unit_rep_learnA_pc']['sigma_star'], 4)}\n同一半 B 上比较阈值点估计", TEAL),
         ("2 · 读出失配 + 信息退化", f"σ=0.1 pool：网络 {fpct(na['per_sigma']['0.1']['acc10_base'])}\n干净固定探针 {fpct(na['layer_probes_clean_fixed']['base']['pool'][4])}\n重拟合探针恢复至 {fpct(na['layer_probes_noise_refit']['base']['pool'][4])}", SLATE),
         ("3 · 相关好坏随 N 转换", f"pool 打乱−原始：N=8 时 {fspp(D['noise']['shuffle_cv']['layers']['pool']['delta_shuf_minus_orig'][1])} pp\nN=64 时 {fspp(D['noise']['shuffle_cv']['layers']['pool']['delta_shuf_minus_orig'][4])} pp\n同一网络同时具 p66 与 p67 两种状态", TEAL_MID),
         ("4 · 噪声训练稳定表征", f"σ=0.1 正确率：{fpct(na['per_sigma']['0.1']['acc10_base'])} → {fpct(na['per_sigma']['0.1']['acc10_aug'])}\n干净精度代价仅 {fnum(100*(na['clean_accuracy']['full_cifar10_test_baseline'] - na['clean_accuracy']['full_cifar10_test_noise_aug']), 2)} pp\n增强模型“干净固定 ≈ 重拟合”", PERSIMMON),
@@ -72,7 +72,7 @@ def build_c(ctx):
         "【Q&A 备查】AUC 与等方差高斯 d′：感受性指标细节",
         "备查页 · 答辩提问用（不占正讲时间）  ·  RQ2 AUC",
         "数据：sdt_results.json  |  d′ = √2 Φ⁻¹(AUC) 为等方差二项高斯近似换算；AUC 本身不做高斯假设",
-        "【答疑提示（成员 2 准备）】如果老师问 d′ 在哪里、为什么 AUC 比单点正确率重要：d′ 定义在课件 L4 p22（均值差除以标准差），在等方差高斯假设下与 AUC 一一对应 d′=√2Φ⁻¹(AUC)，本表两行自动换算。但 AUC 本身不依赖高斯假设，所以在真实非高斯激活上我们主推 AUC。强调半 A 选的 #247 在半 B AUC 为表格值，不是挑完测试集报 0.8938 那种赢家诅咒偏高的数字。",
+        "【答疑提示（成员 2 准备）】如果老师问 d′ 在哪里、为什么 AUC 比单点正确率重要：d′ 定义在课件 L4 p22（均值差除以标准差），在等方差高斯假设下与 AUC 一一对应 d′=√2Φ⁻¹(AUC)，本表两行自动换算。但 AUC 本身不依赖高斯假设，所以在真实非高斯激活上我们主推 AUC。干净响应定方向，半 A 选出代表单元，半 B 独立评估。",
         speaker="成员 2（答疑）", duration_sec=0, kind="Q&A 备查",
     )
     auc_sig_labels = [f"{x:g}" for x in sdt["sigma_grid"]]
@@ -95,7 +95,7 @@ def build_c(ctx):
               ["噪声档", "网络 margin AUC (d′)", "代表单元 AUC (d′)"],
               rows_dp, col_widths=[0.85, 1.55, 1.55], font_size=11, header_size=10.5, row_height=0.68)
     add_text(s, 8.0, 5.15, 4.78, 1.5,
-             f"#247 在半 A 的挑选 AUC = {fnum(sdt['best_unit_selected_on_halfA']['auc_on_halfA_at_sigma002'], 3)}（σ=0.02），半 B 测试曲线完全独立。",
+             f"#{sdt['best_unit_selected_on_halfA']['unit_index']} 在半 A 的定向 AUC = {fnum(sdt['best_unit_selected_on_halfA']['auc_on_halfA_at_sigma002'], 3)}（σ=0.02），半 B 测试曲线完全独立。",
              size=12.5, color=DARK)
 
     # ---- Slide 26: Backup template decoder table ----

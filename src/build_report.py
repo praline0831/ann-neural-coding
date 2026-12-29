@@ -204,6 +204,7 @@ def build_context(act_dir, repo_root):
     clean_full_aug = ctx["na"]["clean_accuracy"]["full_cifar10_test_noise_aug"]
 
     ctx["computed"] = {
+        "sdt_recompute_note": ctx["sdt"]["protocol"].get("representative_recompute", ""),
         "split_max_pairwise_overlap_images": max(overlaps),
         "clean_total_images": len(splits["clean"]),
         "clean_halfA_count": len(splits["clean_train"]),
