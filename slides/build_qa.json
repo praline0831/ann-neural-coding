@@ -1,7 +1,7 @@
 {
   "pptx_filename": "L4_Project_汇报_原生可编辑.pptx",
-  "pptx_sha256": "d4101e291a6a7afe6068006499f399290a92268ec2e480b8dd49a6a49d2f9837",
-  "pptx_bytes": 262412,
+  "pptx_sha256": "ea0e2044587269cd1958e66a3594bbf3845387a8eeb1d7c87c103e38ee87a5d5",
+  "pptx_bytes": 262535,
   "native_inventory": {
     "slide_count": 28,
     "total_shapes": 626,
@@ -160,11 +160,11 @@
     },
     {
       "page": 19,
-      "title": "试次打乱  ｜  pool 的正确率差随群体规模改变符号",
+      "title": "试次打乱  ｜  固定读出与重训读出的结果有何不同？",
       "speaker": "成员 4",
       "kind": "必讲",
       "duration_sec": 65,
-      "notes_chars": 252
+      "notes_chars": 288
     },
     {
       "page": 20,
@@ -172,7 +172,7 @@
       "speaker": "成员 4",
       "kind": "必讲",
       "duration_sec": 65,
-      "notes_chars": 194
+      "notes_chars": 212
     },
     {
       "page": 21,
@@ -188,7 +188,7 @@
       "speaker": "成员 4",
       "kind": "必讲",
       "duration_sec": 55,
-      "notes_chars": 454
+      "notes_chars": 466
     },
     {
       "page": 23,
@@ -204,7 +204,7 @@
       "speaker": "成员 4（收尾）",
       "kind": "总结必讲",
       "duration_sec": 50,
-      "notes_chars": 196
+      "notes_chars": 210
     },
     {
       "page": 25,
@@ -242,7 +242,7 @@
   "com_export": {
     "pdf_path": "slides/L4_Project_汇报.pdf",
     "pdf_pages": 28,
-    "pdf_text_chars_extracted": 12843,
+    "pdf_text_chars_extracted": 12871,
     "pdf_raster_image_objects": 0,
     "pdf_first_page_fonts_sample": [
       {
@@ -266,11 +266,11 @@
         "basefont": "BCDHEE+MicrosoftYaHei"
       }
     ],
-    "qa_png_dir": "data/integrated-sdt-check/qa3",
+    "qa_png_dir": "data/integrated-sdt-check/qa4",
     "qa_png_count": 28,
     "overflow_count": 0,
     "overflows": []
   },
-  "pdf_sha256": "9812d547c613e2e48550e4cb0bb3f38f4b1182b743604351aaef698264b78c5b",
-  "pdf_bytes": 772788
+  "pdf_sha256": "8b7c6c4ce1b4ab1dcc9f329fd301a42e06fcbd7f4170f0c80eddac9111f28a59",
+  "pdf_bytes": 770160
 }

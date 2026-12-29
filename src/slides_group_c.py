@@ -47,19 +47,20 @@ def build_c(ctx):
         "总结  ·  TAKEAWAYS",
         "全文数字与表格由 src/build_report.py 自动生成并通过 --verify 字节级校验  |  汇报完毕，欢迎提问",
         "【总结讲稿】本项目用同一架构比较单个单元、线性读出和整体网络在噪声下的表现。"
-        "网络阈值的点估计高于代表单元。重拟合提高了高噪声下的正确率，但仍低于低噪声下的表现。试次打乱的效应随群体规模变化，机制还需直接检验。增强模型的干净固定探针在噪声下仍有较高正确率。训练条件未完全匹配，不能把增益全部归因于噪声增强。",
+        "网络阈值的点估计高于代表单元。重拟合提高了高噪声下的正确率，但仍低于低噪声下的表现。pool 用全部通道时，打乱试次使固定读出的正确率下降，重训后才超过原始组。增强模型的干净固定探针在噪声下仍有较高正确率。训练条件未完全匹配，不能把增益全部归因于噪声增强。",
         speaker="成员 4（收尾）", duration_sec=50, kind="总结必讲",
     )
     add_card(s, 0.55, 1.22, 12.23, 0.92, accent=TEAL, fill=TEAL_BG)
     add_text(s, 0.75, 1.32, 11.85, 0.72,
-             "高噪声下仍可线性解码类别。试次打乱的效应随群体规模变化，具体机制有待检验。",
+             "高噪声下仍可线性解码类别。打乱试次后的解码表现取决于群体规模和读出是否重训。",
              size=15.5, bold=True, color=TEAL, align=PP_ALIGN.CENTER, valign=MSO_ANCHOR.MIDDLE)
 
     pool_acc = dec["by_layer"]["pool"]["per_sigma"]["0.1"]["acc"]
+    pool_shuffle = D["noise"]["shuffle_cv"]["layers"]["pool"]
     t_cards = [
         ("1 · 单神经元 vs 群体行为", f"网络 margin σ* = {fnum(sdt['thresholds']['net_margin_learnA_pc']['sigma_star'], 4)}\n代表单元 #{sdt['best_unit_selected_on_halfA']['unit_index']} σ* = {fnum(sdt['thresholds']['unit_rep_learnA_pc']['sigma_star'], 4)}\n同一半 B 上比较阈值点估计", TEAL),
         ("2 · 固定读出与重拟合", f"σ=0.1 pool 网络 {fpct(pool_acc['net_logits'])}\n干净固定探针 {fpct(pool_acc['lr_clean_fixed'])}\n重拟合探针 {fpct(pool_acc['lr_noise_refit_cv'])}", SLATE),
-        ("3 · 打乱效应随 N 变化", f"pool 打乱−原始：N=8 时 {fspp(D['noise']['shuffle_cv']['layers']['pool']['delta_shuf_minus_orig'][1])} pp\nN=64 时 {fspp(D['noise']['shuffle_cv']['layers']['pool']['delta_shuf_minus_orig'][4])} pp\n两种分布分别训练读出", TEAL_MID),
+        ("3 · 试次打乱与解码器重训", f"pool 全部 64 个通道，相对原始组\n固定读出 {fspp(pool_shuffle['delta_fixed_minus_orig'][4])} pp\n重训读出 {fspp(pool_shuffle['delta_shuf_minus_orig'][4])} pp", TEAL_MID),
         ("4 · 增强模型与基线", f"σ=0.1 正确率：{fpct(na['per_sigma']['0.1']['acc10_base'])} → {fpct(na['per_sigma']['0.1']['acc10_aug'])}\n干净精度代价仅 {fnum(100*(na['clean_accuracy']['full_cifar10_test_baseline'] - na['clean_accuracy']['full_cifar10_test_noise_aug']), 2)} pp\n增强模型“干净固定 ≈ 重拟合”", PERSIMMON),
     ]
     for i, (t_, body_, col_) in enumerate(t_cards):

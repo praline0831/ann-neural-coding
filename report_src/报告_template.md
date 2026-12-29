@@ -20,7 +20,7 @@
 1. **选择性、沉默与变异性是三个不同维度**。深层类别均值稀疏度高于浅层（`layer3` 中位 $S={{get:basics.clean_sparseness.layer3.s_class_median|num:3}}$），但单图 ReLU 精确零激活比例在卷积层高达约三分之一；尺度无关的试次变异 $\mathrm{CV}^2$ 在单空间位置深层单元上远大于空间汇聚后的 `pool` 特征。
 2. **猫狗二选一任务中，网络的抗噪阈值点估计高于代表单元**。统一评分方向后，在半 A 选出代表单元，在半 B 评估。按各单元偏好的类别对逐一比较，多数可测单元的阈值也低于网络。默认判据下的判猫比例随噪声上升，需结合 AUC 区分预测偏向和分辨能力的变化。
 3. **在带噪数据上重拟合线性探针可以提高十分类正确率**。$\sigma=0.1$ 时，`pool` 重拟合探针达到 {{get:dec.by_layer.pool.per_sigma.0.1.acc.lr_noise_refit_cv|pct:2}}，比网络高 {{get:dec.by_layer.pool.per_sigma.0.1.diff_vs_net_ci95.lr_noise_refit_cv.0|pp:2}} 个百分点。与低噪声下采用同一重拟合流程的结果相比，正确率仍然较低。这个差距衡量当前线性读出的表现，不能换算为丢失了多少类别信息。
-4. **打乱试次后的解码变化随群体规模而变**。在 `pool` 层，分别训练并评估原始和打乱数据的读出时，$N=4,8$ 的正确率下降，$N=16,32,64$ 的正确率上升。固定判别方向上的噪声方差提供了一种可能解释，尚需直接检验。
+4. **打乱试次后的表现取决于能否重训解码器**。在 `pool` 层，沿用原始解码器时，五种群体规模的正确率都下降。在打乱数据上重新训练后，$N=4,8$ 时正确率仍低于原始组，$N=16,32,64$ 时高于原始组。
 5. **噪声来源决定相关结构，而非仅决定总方差**。独立逐元素随机掩码几乎不产生跨单元噪声相关；通道共享掩码在注入层内部产生相关结构并在该层提升去相关收益，但经空间平均到 `pool` 后跨通道相关消失。注入外部像素噪声则通过共享感受野把跨通道涨落耦合起来，使去相关收益一直延续到 `pool`。
 6. **同架构经噪声增强训练后可以实现很强的抗噪表现**。从零开始用混合噪声分布训练的 ResNet-20 干净测试准确率仅比预训练基线低 {{get:computed.clean_full_drop_pp|num:2}} 个百分点，却在 $\sigma=0.1$ 把 10 类正确率从 {{get:na.per_sigma.0.1.acc10_base|pct:1}} 提升到 {{get:na.per_sigma.0.1.acc10_aug|pct:1}}，说明 ResNet-20 架构本身具备实现强抗噪的能力。增强模型内部特征的“干净训练固定线性探针”在噪声下同样保持高水平且与重拟合探针几乎持平，表明该训练实例的差异不只体现在最后一层权重。由于两个模型的完整训练流程并不完全匹配，观察到的提升不能全部单独归因于噪声增强。
 
@@ -36,7 +36,7 @@
 | RQ2 预测偏向 | 网络默认 `fc` 判猫比例随 $\sigma$ 变化 | $\sigma=0.01$ 时 {{get:sdt.network_default_frac_predict_cat.0\|pct:1}} $\to$ $\sigma=0.1$ 时 {{get:sdt.network_default_frac_predict_cat.4\|pct:1}} | 固定判据下，正确率同时受预测偏向和感受性变化影响 |
 | RQ3 线性读出 | $\sigma=0.1$ 时 `pool` 网络 / 干净固定 LR / 重拟合 LR（CV） | {{get:dec.by_layer.pool.per_sigma.0.1.acc.net_logits\|pct:1}} / {{get:dec.by_layer.pool.per_sigma.0.1.acc.lr_clean_fixed\|pct:1}} / {{get:dec.by_layer.pool.per_sigma.0.1.acc.lr_noise_refit_cv\|pct:1}} | 重拟合高于两种固定读出，仍低于同一协议的低噪声结果 |
 | RQ3 模板 MLE | $\sigma=0.01$ 时 `pool` 完整泊松 MLE vs 网络 `logits` | {{get:dec.by_layer.pool.per_sigma.0.01.acc.poisson_mle_full\|pct:2}} vs {{get:dec.by_layer.pool.per_sigma.0.01.acc.net_logits\|pct:2}} | 分布内单试次泊松模板即可支撑近网络水平的分类 |
-| RQ4 噪声相关 | `pool` 打乱−原始准确率差值：$N=8$ vs $N=64$ | $N=8$：{{get:noise.shuffle_cv.layers.pool.delta_shuf_minus_orig.1\|spp:2}} 个百分点（95% CI {{get:noise.shuffle_cv.layers.pool.delta_ci95.1\|ppci:2}}）；$N=64$：{{get:noise.shuffle_cv.layers.pool.delta_shuf_minus_orig.4\|spp:2}} 个百分点（95% CI {{get:noise.shuffle_cv.layers.pool.delta_ci95.4\|ppci:2}}） | 分别拟合读出后，小群体和大群体的差值方向不同 |
+| RQ4 噪声相关 | `pool` 全部 64 个通道，打乱后相对原始组的正确率差（百分点） | 固定 {{get:noise.shuffle_cv.layers.pool.delta_fixed_minus_orig.4\|spp:2}} [{{get:noise.shuffle_cv.layers.pool.delta_fixed_ci95.4.0\|spp:2}}, {{get:noise.shuffle_cv.layers.pool.delta_fixed_ci95.4.1\|spp:2}}]，重训 {{get:noise.shuffle_cv.layers.pool.delta_shuf_minus_orig.4\|spp:2}} [{{get:noise.shuffle_cv.layers.pool.delta_ci95.4.0\|spp:2}}, {{get:noise.shuffle_cv.layers.pool.delta_ci95.4.1\|spp:2}}] | 固定解码器时下降，重训后高于原始组 |
 | 变异性来源 | $N=64$ 时 `layer3` 去相关收益：像素噪声 / 逐元素掩码 / 通道掩码 | {{get:ino.shuffle_cv_compare.layers.layer3.pixel.delta_acc.3\|spp:2}} / {{get:ino.shuffle_cv_compare.layers.layer3.elem.delta_acc.3\|spp:2}} / {{get:ino.shuffle_cv_compare.layers.layer3.channel.delta_acc.3\|spp:2}}（单位：百分点） | 打乱效应随噪声来源与解码层变化 |
 | 连续旋转调谐 | $\sigma=0.05$ `pool` 留出 $R^2$ 中位 / CRB 等效 RMSE / 实测 MLE RMSE 中位 | $R^2={{get:rot.pilot_gate_sigma_005.pool.median_heldout_R2\|num:3}}$；CRB {{get:rot.results_by_sigma.0.05.pool.median_rmse_crb_equiv_deg\|num:2}}°，实测 MLE {{get:rot.results_by_sigma.0.05.pool.median_rmse_mle_deg\|num:2}}° | 存在强连续调谐；CRB 与实测差距可由相关、模型失配与多峰跳变定量解释 |
 | 噪声增强训练 | 干净测试准确率代价 vs $\sigma=0.1$ 正确率收益 | 干净下降 {{get:computed.clean_full_drop_pp\|num:2}} 个百分点；$\sigma=0.1$ 提升 {{get:na.per_sigma.0.1.diff_aug_minus_base_ci95\|ppci:2}} 个百分点 | 同架构具备强抗噪能力；具体增益仍可能包含训练配方差异的贡献 |
@@ -52,7 +52,7 @@
 | RQ1 编码基础 | 不同深度的人工单元调谐轮廓、类均值稀疏度、单图静默比例与试次涨落如何变化？ | 类别调谐曲线、Treves–Rolls 类均值稀疏度 $S$、零激活比例、尺度不变 $\mathrm{CV}^2$、跨底图方差/试次方差比 | p6–9（Poisson 模型、Fano factor、发放率平滑、调谐曲线） |
 | RQ2 信号检测论 | 单个深层单元与整体网络行为的感受性（AUC、$d'$）和神经测量/心理测量阈值谁更高？预测偏向起什么作用？ | ROC 曲线与 AUC、等方差高斯 $d'$、75% 阈值 $\sigma^*$、半 A 学判据半 B 测试、预测偏向统计 | p12–22（SDT、判据 criterion、ROC、$d'$），p23–31（Britten MT 2AFC 与神经/心理测量阈值对比） |
 | RQ3 解码与信息 | 重拟合能将分类正确率提高多少？互信息估计与置换基线相差多少？ | 10 类线性探针（干净固定 vs 噪声重拟合 CV）、WTA、偏好投票、泊松/高斯 MLE、未截断 Miller–Madow 互信息与置换零假设、小词空间分析 | p43–47（WTA、COM、MLE、其他估计准则），p53–62（信息熵、互信息、词序列信息与零假设背景） |
-| RQ4 噪声相关 | 噪声相关强度与空间结构如何？去掉跨单元试次共变（trial-shuffle）后群体线性解码变好还是变差？ | 信号相关 SC、噪声相关 NC、控制空间距离的偏相关、trial-shuffle 双分布交叉验证解码 | p65（SC/NC 定义），p66–68（Bad/Good noise 几何与相关强度 $c$ 对信息随 $N$ 变化的影响） |
+| RQ4 噪声相关 | 噪声相关强度与空间结构如何？去掉跨单元试次共变（trial-shuffle）后群体线性解码变好还是变差？ | 信号相关 SC、噪声相关 NC、控制空间距离的偏相关、试次打乱后固定解码器与重训解码器的配对比较 | p65（SC/NC 定义），p66–68（Bad/Good noise 几何与相关强度 $c$ 对信息随 $N$ 变化的影响） |
 | 扩展 E1：相关强度与来源 | 相关从 0 连续插值到经验协方差时解码如何变化？内部掩码与外部像素噪声的相关结构是否相同？ | $\Sigma(\rho)=(1-\rho)D+\rho\Sigma_{\mathrm{real}}$ 矩匹配模拟、逐元素/通道共享随机掩码、等迹协方差激活噪声注入探针 | p65–68 延伸；与 Pan et al. (2024)、Preble et al. (2026) 对话 |
 | 扩展 E2：连续旋转与 CRB | 人工单元是否有连续变量（旋转角）调谐？高斯 MLE 与圆重心 COM 谁更准？实测误差与 CRB 差多少、为什么？ | 傅里叶级数调谐拟合、奇偶试次分半验证、圆环 MLE、圆重心 COM、Fisher 信息 $I_F(\theta)$ 与 CRB、独立高斯模拟基准 | p39–40（方向调谐与群体向量示意），p44（COM），p48–49（Fisher 信息与 Cramér–Rao 下界） |
 | 扩展 E3：训练分布与泛化 | 噪声下崩溃是架构极限还是训练分布问题？核心结论对底图抽样与噪声概率分布形状是否稳健？ | 从零噪声增强训练 ResNet-20 对照、增强模型内部干净固定/重拟合探针、独立新底图池、均匀分布像素噪声 | L4 解码与噪声相关结论的外部效度检验；训练集外泛化边界 |
@@ -121,7 +121,7 @@ CIFAR-10 测试集每类 1,000 张，共 10,000 张。本项目按分层随机�
 
 ### 3.5 计算环境与实测运行耗时
 
-全部激活提取、噪声增强训练与高斯协方差前向在共享 GPU 服务器（`{{get:meta.gpu_name|raw}}`）上完成；数值分析与交叉验证在 CPU 上以**强制单线程 BLAS**（`OMP_NUM_THREADS=1`、`OPENBLAS_NUM_THREADS=1`、`MKL_NUM_THREADS=1`）运行。采用单线程 BLAS 配合基于 `spawn` 的独立进程池（只向 worker 传递 `.npy` 磁盘路径与 `mmap_mode='r'` 共享内存映射，不传递大数组 pickle、不继承父进程 BLAS 锁）避免了共享服务器上多线程 BLAS 自旋等待和 `fork` 锁继承死锁，同时保证数值归约顺序确定。
+主实验的激活提取、噪声增强训练与高斯协方差前向在共享 GPU 服务器（`{{get:meta.gpu_name|raw}}`）上完成。第 5 节代表单元和第 7 节噪声相关分析的计算环境另在对应章节注明。服务器上的数值分析与交叉验证在 CPU 上以**强制单线程 BLAS**（`OMP_NUM_THREADS=1`、`OPENBLAS_NUM_THREADS=1`、`MKL_NUM_THREADS=1`）运行。采用单线程 BLAS 配合基于 `spawn` 的独立进程池（只向 worker 传递 `.npy` 磁盘路径与 `mmap_mode='r'` 共享内存映射，不传递大数组 pickle、不继承父进程 BLAS 锁）避免了共享服务器上多线程 BLAS 自旋等待和 `fork` 锁继承死锁，同时保证数值归约顺序确定。
 
 | 环境或阶段 | 实测值与说明 |
 | --- | --- |
@@ -338,6 +338,8 @@ $$P(\mathbf r \mid s) = \prod_i \frac{e^{-f_i(s)} f_i(s)^{r_i}}{r_i!} \;\propto\
 
 ## 7. RQ4 噪声相关：SC/NC 结构、trial-shuffle 与信息的几何条件
 
+本节的相关统计与三组解码结果取自同一次计算。激活提取设备为 `{{get:noise.shuffle_cv.activation_device|raw}}`，PyTorch {{get:noise.shuffle_cv.torch_version|raw}}，分析使用 NumPy {{get:noise.shuffle_cv.numpy_version|raw}}、scikit-learn {{get:noise.shuffle_cv.sklearn_version|raw}} 和 SciPy {{get:noise.shuffle_cv.scipy_version|raw}}。模型权重、抽样单元索引、底图划分与像素噪声种子均与主实验一致。
+
 ### 7.1 SC 与 NC 的精确定义（避免把刺激共变混进噪声相关）
 
 课件 L4 第 65 页区分了两种相关：**信号相关（Signal Correlation, SC）**指不同刺激下神经元**平均响应**之间的共变（反映调谐相似性），**噪声相关（Noise Correlation, NC）**指**同一刺激重复呈现时**试次涨落之间的相关。如果在全数据集上直接对原始激活求相关系数，两类不同刺激引起的均值差异会把原本无关的单元“拉成”强正相关。
@@ -364,23 +366,29 @@ $$\mathrm{NC}_{ab} = \frac{\sum_{j=1}^{J} \mathbf 1[\text{pair }(a,b)\text{ 在�
 - **NC 强度与 SC–NC 耦合沿网络深度显著增强**：在 `layer2`、`layer3`、`pool` 上，平均 $|NC|$ 分别为 {{get:noise.sc_nc.layer2.mean_abs_nc_all_valid|num:4}}、{{get:noise.sc_nc.layer3.mean_abs_nc_all_valid|num:4}}、**{{get:noise.sc_nc.pool.mean_abs_nc_all_valid|num:4}}**；`corr(SC, NC)` 分别为 {{get:noise.sc_nc.layer2.corr_sc_nc_all_valid|num:3}}、**{{get:noise.sc_nc.layer3.corr_sc_nc_all_valid|num:3}}**、**{{get:noise.sc_nc.pool.corr_sc_nc_all_valid|num:3}}**。到了 `pool`（GAP 汇聚层），SC 与 NC 的相关高达 {{get:noise.sc_nc.pool.corr_sc_nc_all_valid|num:2}}——调谐曲线越相似的单元，在噪声试次中的涨落也越同向。直观原因来自感受野结构：深度网络相邻/同类特征的底层感受野重叠度更高（共享输入图像像素与早期特征图），且相同的像素扰动经过相似权重的卷积核后产生方向相近的激活偏移。
 - **NC 随空间距离衰减，但 SC–NC 关系不能被“距离近”完全解释**：图 13D 显示 `layer3` 同一空间位置（切比雪夫距离 $d_\infty=0$）的单元对平均 $|NC|$ 最高（{{get:noise.sc_nc.layer3.spatial_bins.0.mean_abs_nc|num:3}}），距离 $d_\infty=1$ 降到 {{get:noise.sc_nc.layer3.spatial_bins.1.mean_abs_nc|num:3}}，$d_\infty=2$–$3$ 降到 {{get:noise.sc_nc.layer3.spatial_bins.2.mean_abs_nc|num:3}}，$d_\infty\ge4$ 只剩 {{get:noise.sc_nc.layer3.spatial_bins.3.mean_abs_nc|num:3}}——像素噪声的空间局部耦合随距离迅速稀释。然而，表 `noise_nc_summary` 最后一列显示，用线性回归**控制切比雪夫空间距离 $d_\infty=\max(|\Delta h|,|\Delta w|)$ 后**，`layer3` 的 `corr(SC, NC)` 偏相关仍高达 **{{get:noise.sc_nc.layer3.partial_corr_sc_nc_given_dhw|num:3}}**（几乎未降，未控制时为 {{get:noise.sc_nc.layer3.corr_sc_nc_all_valid|num:3}}）；图 13E 在每个固定距离分组内部单独计算 `corr(SC, NC)`，组内相关依然全部为正且随调谐相似性上升（例如 $d_\infty=0$ 组内相关为 {{get:noise.sc_nc.layer3.spatial_bins.0.corr_sc_nc_within_bin|num:2}}，$d_\infty=2$–$3$ 组内仍有 {{get:noise.sc_nc.layer3.spatial_bins.2.corr_sc_nc_within_bin|num:2}}）。这说明 SC 与 NC 的耦合不仅来自空间重叠，还来自**跨空间位置共享通道权重与特征选择性的单元之间具有相似的功能调谐与下游汇聚权重**。
 
-### 7.3 trial-shuffle 实验：去掉噪声相关后，解码到底变好还是变差？
+### 7.3 打乱试次后，固定解码器与重新训练有何差别？
 
 **Trial-shuffle 的定义**：对每张底图 $j$，把每个单元 $u$ 的试次轴独立打乱顺序（置换该底图内 30 个试次的位置，不同单元用不同随机置换），即对每个 $(j,u)$ 独立采样置换 $\pi_{j,u}$，令 $\tilde r_{u,j,t} = r_{u,j,\pi_{j,u}(t)}$。这一操作**保持每个单元在该底图条件下的单变量边缘分布完全不变**（均值、方差、直方图分毫不动）。打乱保留调谐均值，使跨单元噪声协方差的置换期望为零。有限次置换仍有随机残差，且高阶依赖也会改变。
 
-**解码评估**。在原始数据和打乱数据上分别训练和测试解码器，计算交叉验证正确率差 $\Delta A=A_{\text{shuf}}-A_{\text{orig}}$。
+在 $\sigma=0.1$ 时，用同一批单元、底图和交叉验证分折比较三种条件。
 
-- 指标为 10 类单试次交叉验证 LogReg 正确率（`C={{get:noise.shuffle_cv.C|num:1}}`，`StandardScaler` 在训练折拟合），3 折 `GroupKFold` 按底图分折，原始与所有打乱版本共享完全相同的折划分（配对折）；
+| 条件 | 训练折 | 留出测试折 |
+| --- | --- | --- |
+| 原始 | 用原始试次拟合标准化参数和分类器 | 原始试次 |
+| 打乱·固定 | 直接复用该折原始组的标准化参数、权重和截距 | 打乱试次 |
+| 打乱·重训 | 每次打乱后，在打乱的训练试次上重新拟合标准化参数和分类器 | 与固定组完全相同的打乱试次 |
+
+- 十分类逻辑回归使用 `C={{get:noise.shuffle_cv.C|num:1}}`，按底图做 {{get:noise.shuffle_cv.cv_folds|int}} 折 `GroupKFold`。训练时每张底图取当前版本的前 {{get:noise.shuffle_cv.train_trials_per_image|int}} 个试次，测试时保留全部 {{get:noise.shuffle_cv.test_trials_per_image|int}} 个试次。打乱局限在同一底图内，训练折和测试折不共享底图。
 - 每个规模从活跃单元中无放回抽取 $N$ 个单元，重复 {{get:noise.shuffle_cv.n_unit_draws|int}} 次。同层各次抽样使用相同的 {{get:noise.shuffle_cv.n_shuffle_replicates|int}} 份独立打乱数据。先在每张底图上平均各次结果，再计算底图配对 $t$ 区间。`pool` 在 $N=64$ 时每次都取全部通道，只有排列顺序可能不同。
 
-这项比较衡量两种数据分布各自能达到的线性解码表现，包含重新学习权重的影响。固定原始权重再测试打乱数据会回答另一个问题，即同一读出对试次依赖变化有多敏感。
+**固定减原始**衡量同一解码器在测试试次打乱后的变化。**重训减原始**比较两种分布各自拟合读出后的表现。**重训减固定**在完全相同的打乱测试集上比较两种训练方式。重训时标准化参数、分类器和进入训练的单元响应都可能变化，因此这项差异不能单独归因于权重变化。
 
 **固定权重下的方差预测**。取一个固定的二分类权重向量 $\mathbf w$，或固定两个类别的权重之差。给定底图，其分数差的噪声方差为 $\mathbf w^\top\Sigma_{\mathrm{noise}}\mathbf w$。对独立打乱取期望，噪声协方差变为 $\mathbf D=\operatorname{diag}(\Sigma_{\mathrm{noise}})$，因此有
 
 $$\mathbb E_{\pi}[\mathrm{Var}_{\text{shuf}}(\text{margin})] - \mathrm{Var}_{\text{orig}}(\text{margin}) \;=\; -\,\mathbf w^\top (\Sigma_{\mathrm{noise}} - \mathbf D)\,\mathbf w = -\sum_{a\ne b} w_a w_b\,\mathrm{Cov}(r_a, r_b).$$
 
 投影 $\mathbf w^\top(\Sigma_{\mathrm{noise}}-\mathbf D)\mathbf w$ 为正时，打乱使该方向上的方差在期望上减小。投影为负时，方差在期望上增大。
-**适用范围**。该公式描述固定线性读出的方差。实际比较采用分别重训的十分类读出，准确率还受均值、分布形状及类别边界影响。不能从 $\Delta A$ 的符号反推出上述投影的符号。
+**适用范围**。固定组保留了同一分类器，但十分类正确率还受类别边界、分数均值和分布形状影响。即使固定权重，也不能由正确率差反推出上述方差投影的符号。
 
 下面用课件第 66–67 页的两类理想化分布说明一种可能的几何解释。
 
@@ -388,17 +396,19 @@ $$\mathbb E_{\pi}[\mathrm{Var}_{\text{shuf}}(\text{margin})] - \mathrm{Var}_{\te
 - **第 67 页 “Good noise”（好噪声）**：原始噪声椭圆长轴方向与判别边界平行（与两类均值连线近正交），噪声虽然在神经元坐标上看似共变，但主要沿着判别边界滑动，不把样本推过边界；Shuffle 后椭圆变圆，反而把更多质量推向判别边界另一侧——对应 **$\Delta A < 0$（打乱降低解码）**。
 - 第 68 页进一步给出固定相关系数 $c$ 模型下信息随群体规模的曲线：$c=0$（图中标注 $I_{\text{shuffled}}$）为对照；正相关 $c=0.01,0.1$ 的信息低于 $I_{\text{shuffled}}$ 且随 $N$ 增大更快饱和，而负相关 $c=-0.005$ 的信息高于 $I_{\text{shuffled}}$ 并持续增长。这给出了一个重要的理论预期：**普遍的正向噪声相关在大群体上往往会压缩有效信息容量，使去相关（shuffle）收益随 $N$ 增大而显现；而信息随 $N$ 的饱和形态取决于相关强度与几何方向。**
 
-![Fig 14. trial-shuffle 去相关对 layer3 与 pool 交叉验证解码正确率的影响](figures/fig14_shuffle_cv_decoding.png)
+![Fig 14. 原始、试次打乱后固定解码器与重训解码器的交叉验证正确率及配对差值](figures/fig14_shuffle_cv_decoding.png)
+
+表中前三个结果列为正确率，后三列为配对差值（百分点），方括号内为 95% 置信区间。各差值用未舍入的底图级结果计算。
 
 {{table:noise_shuffle_cv}}
 
-本实验观察到的变化如下。
+**主要结果**
 
-1. **`pool` 小群体打乱后正确率较低**。在 $N=4$ 和 $N=8$ 时，准确率差值 $\Delta A$ 分别为 **{{get:noise.shuffle_cv.layers.pool.delta_shuf_minus_orig.0|spp:2}} 个百分点**（95% CI {{get:noise.shuffle_cv.layers.pool.delta_ci95.0|ppci:2}}）和 **{{get:noise.shuffle_cv.layers.pool.delta_shuf_minus_orig.1|spp:2}} 个百分点**（95% CI {{get:noise.shuffle_cv.layers.pool.delta_ci95.1|ppci:2}}）。两个配对区间均低于 0。
-2. **`pool` 较大群体打乱后正确率较高**。从 $N=16$ 开始差值转正（{{get:noise.shuffle_cv.layers.pool.delta_shuf_minus_orig.2|spp:2}} 个百分点，95% CI {{get:noise.shuffle_cv.layers.pool.delta_ci95.2|ppci:2}}），到 $N=32$ 和 $N=64$ 达到 **{{get:noise.shuffle_cv.layers.pool.delta_shuf_minus_orig.3|spp:2}} 个百分点**（95% CI {{get:noise.shuffle_cv.layers.pool.delta_ci95.3|ppci:2}}）与 **{{get:noise.shuffle_cv.layers.pool.delta_shuf_minus_orig.4|spp:2}} 个百分点**（95% CI {{get:noise.shuffle_cv.layers.pool.delta_ci95.4|ppci:2}}）。在 $N=64$ 时，LogReg 的 10 类准确率从 {{get:noise.shuffle_cv.layers.pool.orig_mean.4|pct:2}} 提升到 {{get:noise.shuffle_cv.layers.pool.shuf_mean.4|pct:2}}。
-3. **`layer3` 的方向与区间**。$N=4,8$ 的配对区间都包含 0。$N=16$ 的差值为 {{get:noise.shuffle_cv.layers.layer3.delta_shuf_minus_orig.2|spp:2}} 个百分点（95% CI {{get:noise.shuffle_cv.layers.layer3.delta_ci95.2|ppci:2}}），区间已完全高于 0。$N=32,64$ 的差值分别为 {{get:noise.shuffle_cv.layers.layer3.delta_shuf_minus_orig.3|spp:2}} 和 {{get:noise.shuffle_cv.layers.layer3.delta_shuf_minus_orig.4|spp:2}} 个百分点。
-4. **低噪声参照**。$N=64$ 时，`pool` 的低噪声原始正确率为 {{get:noise.shuffle_cv.layers.pool.s001_ref_mean.4|pct:2}}，高噪声下打乱后的正确率为 {{get:noise.shuffle_cv.layers.pool.shuf_mean.4|pct:2}}。两档噪声下的均值和方差均可能改变，无法用这一差距估计总方差的贡献。
-5. **区间解释边界**：如第 3.4 节所述，shuffle 表的 95% CI 是跨 1,500 张底图的配对 $t$ 区间（先在 6 次单元抽样和 2 次 shuffle 重复上取平均），反映已有预测在底图之间的变异；在小 $N$（尤其 $N=4,8$）时，换一批随机单元子集其相关几何可能不同，因此负差值应理解为“在本抽样子集协议下稳定显著的小 $N$ 负效应”，而不宣称每一个任意 4 单元组合都必然为负。
+1. **固定解码器时，`pool` 五个规模的正确率均下降**。在 $N=64$ 时，正确率从 {{get:noise.shuffle_cv.layers.pool.orig_mean.4|pct:2}} 降至 {{get:noise.shuffle_cv.layers.pool.fixed_shuf_mean.4|pct:2}}，配对差值为 {{get:noise.shuffle_cv.layers.pool.delta_fixed_minus_orig.4|spp:2}} 个百分点（95% CI {{get:noise.shuffle_cv.layers.pool.delta_fixed_ci95.4|ppci:2}}）。
+2. **重训后，`pool` 相对原始组的差值随规模变号**。$N=4,8$ 时仍低于原始组，$N=16,32,64$ 时高于原始组。$N=64$ 时重训正确率为 {{get:noise.shuffle_cv.layers.pool.shuf_mean.4|pct:2}}，比原始组高 {{get:noise.shuffle_cv.layers.pool.delta_shuf_minus_orig.4|pp:2}} 个百分点。在同一批打乱试次上，重训组比固定组高 {{get:noise.shuffle_cv.layers.pool.delta_refit_minus_fixed.4|pp:2}} 个百分点（95% CI {{get:noise.shuffle_cv.layers.pool.delta_refit_minus_fixed_ci95.4|ppci:2}}）。
+3. **`layer3` 大群体也出现方向差异**。在 $N=64$ 时，相对原始组的正确率差在固定组为 {{get:noise.shuffle_cv.layers.layer3.delta_fixed_minus_orig.4|spp:2}} 个百分点，在重训组为 {{get:noise.shuffle_cv.layers.layer3.delta_shuf_minus_orig.4|spp:2}} 个百分点。不能把重训组的提升解释为打乱本身使已有读出更准确。
+4. **低噪声参照**。$N=64$ 时，`pool` 的低噪声原始正确率为 {{get:noise.shuffle_cv.layers.pool.s001_ref_mean.4|pct:2}}，高噪声下打乱并重训后的正确率为 {{get:noise.shuffle_cv.layers.pool.shuf_mean.4|pct:2}}。两档噪声下的均值和方差均可能改变，无法用这一差距估计总方差的贡献。
+5. **区间的范围**。配对区间以 {{get:noise.shuffle_cv.n_images|int}} 张底图为统计单位，先在每张底图上平均单元抽样与打乱重复，再用该图三组正确率计算配对差。区间反映底图间的变异，未包含更换单元子集或训练折带来的额外不确定性。
 
 ---
 
@@ -434,7 +444,7 @@ $$\Sigma(\rho) = (1-\rho)\mathbf D + \rho\,\Sigma_{\mathrm{real}} + \lambda \mat
 
 - **大群体的变化并非处处单调**。在 `pool` 的 $N=64$ 条件下，模拟正确率从 $\rho=0$ 的 {{get:cs.layers.pool.rho_cv_acc.0.mean.4|pct:2}} 降至 $\rho=0.75$ 的 {{get:cs.layers.pool.rho_cv_acc.0.75.mean.4|pct:2}}，再回升到 $\rho=1$ 的 {{get:cs.layers.pool.rho_cv_acc.1.mean.4|pct:2}}。对应真实数据的正确率为 {{get:cs.layers.pool.real_anchor.mean.4|pct:2}}。
 - **模拟与实测的差距**。在 $N=64$ 时，$\rho=1$ 的模拟结果与真实结果的绝对差在 `pool` 为 {{get:computed.cs_pool_sim1_real_abs_diff_pp|num:2}} 个百分点，在 `layer3` 为 {{get:computed.cs_l3_sim1_real_abs_diff_pp|num:2}} 个百分点。这些点估计相近，支持协方差结构可能影响解码，尚不足以排除高阶依赖的作用。
-- **模拟 $\rho=0$ 与真实打乱锚点的关系相互印证 shuffle 结论**：真实 trial-shuffle 锚点（空心方框虚线）在 `pool` 大 $N$ 时最高（$N=64$ 达 {{get:cs.layers.pool.shuf_anchor.mean.4|pct:1}}，高于模拟 $\rho=0$ 的 {{get:cs.layers.pool.rho_cv_acc.0.mean.4|pct:1}} 和真实锚点的 {{get:cs.layers.pool.real_anchor.mean.4|pct:1}}），与第 7 节 shuffle 去相关收益方向完全一致。模拟 $\rho=0$ 与真实打乱锚点在小 $N$ 处略有差异（如 $N=4$ 模拟 $\rho=0$ 为 {{get:cs.layers.pool.rho_cv_acc.0.mean.0|pct:1}}，真实打乱锚点为 {{get:cs.layers.pool.shuf_anchor.mean.0|pct:1}}），可能的原因是 trial-shuffle 只打乱同底图内的试次对应关系、保留了每个单元在该底图上的真实经验边缘分布（含截断、偏态、非高斯重尾），而高斯模拟把噪声改成了严格高斯分布。
+- **模拟 $\rho=0$ 与真实打乱锚点的关系相互印证 shuffle 结论**：真实 trial-shuffle 锚点（空心方框虚线）在 `pool` 大 $N$ 时最高（$N=64$ 达 {{get:cs.layers.pool.shuf_anchor.mean.4|pct:1}}，高于模拟 $\rho=0$ 的 {{get:cs.layers.pool.rho_cv_acc.0.mean.4|pct:1}} 和真实锚点的 {{get:cs.layers.pool.real_anchor.mean.4|pct:1}}），与第 7 节重训组在该规模下的差值方向一致。模拟 $\rho=0$ 与真实打乱锚点在小 $N$ 处略有差异（如 $N=4$ 模拟 $\rho=0$ 为 {{get:cs.layers.pool.rho_cv_acc.0.mean.0|pct:1}}，真实打乱锚点为 {{get:cs.layers.pool.shuf_anchor.mean.0|pct:1}}），可能的原因是 trial-shuffle 只打乱同底图内的试次对应关系、保留了每个单元在该底图上的真实经验边缘分布（含截断、偏态、非高斯重尾），而高斯模拟把噪声改成了严格高斯分布。
 
 **关于“高斯信息论上界”为什么只放在附录作警示**：很多分析报告会用连续高斯信道公式 $I \le \frac{1}{2}\log_2 \frac{\det(\mathbf S_{\mathrm{sig},N}+\Sigma_{\eta,N})}{\det(\Sigma_{\eta,N})}$ 来画“信息随 $N$ 增长曲线”。本项目把它算出真实的 bits 单位并放在附录图 A1 中，**特意画出 10 类均匀标签的信息论硬上限 $H(S)=\log_2 10 = 3.32$ bits 红色虚线**。可以清楚看到：一旦 $N$ 稍大，该连续高斯 log-det 界就超过 3.32 bits 一路涨到 4–9 bits——**超过离散类别最大熵的上界在数学上虽然不错（它确实 $\ge$ 真实 MI），但对 10 类分类而言是“空泛不约束”的上界（vacuous bound），绝不能误当作实际类别互信息来解释**。
 
@@ -461,7 +471,7 @@ Pan et al. (2024)（*Neural Computation*, 36(4), 621–644，已核实 DOI `10.1
 
 1. **逐元素独立掩码几乎不产生跨单元噪声相关**：在 `layer3` 层内，像素噪声（$\sigma=0.1$）的平均 $|NC|$ 为 {{get:ino.nc_compare.layer3.pixel.mean_abs_nc|num:4}}，而逐元素掩码只有 **{{get:ino.nc_compare.layer3.elem.mean_abs_nc|num:4}}**，`corr(SC, NC)` 接近 0（{{get:ino.nc_compare.layer3.elem.corr_sc_nc|num:3}}）。原因是独立掩码只让**同一个单元自身**的激活乘上独立的 $m/(1-p)$ 缩放，同一底图下两个**不同单元**乘的是彼此独立的随机掩码，乘积的期望仍等于各自期望之积，因此协方差增加部分几乎相互抵消（残余微弱耦合见表内 elem 项数值）。
 2. **通道共享掩码在注入层内部产生“同通道高度相关、跨通道独立”的相关结构**：通道掩码下 `layer3` 的平均 $|NC|$ 达到 {{get:ino.nc_compare.layer3.channel.mean_abs_nc|num:4}}（接近像素噪声的 {{get:ino.nc_compare.layer3.pixel.mean_abs_nc|num:3}}！），层内 `corr(SC, NC)` 达 {{get:ino.nc_compare.layer3.channel.corr_sc_nc|num:3}}。这是因为**同一通道内抽取的不同空间位置单元共享了完全同一个掩码随机变量 $m_c$**：它们各自除以 $(1-p)$ 后的波动项 $(m_c/(1-p)-1)$ 是同一个数，乘上各自激活幅值后高度同步（即使调谐相似度不一定极高，因此 SC–NC 相关 {{get:ino.nc_compare.layer3.channel.corr_sc_nc|num:2}} 略低于像素噪声的 {{get:ino.nc_compare.layer3.pixel.corr_sc_nc|num:2}}）。但由于**不同通道的掩码相互独立**，一旦经过 GAP 在空间上求平均再进入 `pool`，同一通道的 64 个位置共享的波动变成通道级权重，而跨通道两两相关被独立掩码稀释，`pool` 上通道掩码的平均 $|NC|$ 跌回 **{{get:ino.nc_compare.pool.channel.mean_abs_nc|num:4}}**（几乎等于 0），逐元素掩码在 `pool` 也只剩 {{get:ino.nc_compare.pool.elem.mean_abs_nc|num:4}}。相比之下像素噪声经网络非线性与跨通道混合后在 `pool` 仍保持高达 {{get:ino.nc_compare.pool.pixel.mean_abs_nc|num:4}} 的平均 $|NC|$。
-3. **trial-shuffle 去相关收益的大小，精确追踪“被解码特征层上是否存在跨单元共享相关”**：在 `layer3` 特征上做线性探针时（表 `internal_shuffle_table` 上三行），$N=64$ 处的打乱−原始准确率差值为：
+3. **在两种分布上分别重训时，打乱效应随噪声来源而变**。以下比较沿用重训方案，不能直接套用于固定解码器。在 `layer3` 特征上，$N=64$ 处的打乱减原始准确率差值如下。
    - 像素噪声：**{{get:ino.shuffle_cv_compare.layers.layer3.pixel.delta_acc.3|spp:2}} 个百分点**（95% CI {{get:ino.shuffle_cv_compare.layers.layer3.pixel.delta_ci95.3|ppci:2}}）——显著正收益；
    - 通道掩码：**{{get:ino.shuffle_cv_compare.layers.layer3.channel.delta_acc.3|spp:2}} 个百分点**（95% CI {{get:ino.shuffle_cv_compare.layers.layer3.channel.delta_ci95.3|ppci:2}}）——**同样显著为正**（CI 严格大于 0）！因为它在 `layer3` 内部确实有 {{get:ino.nc_compare.layer3.channel.mean_abs_nc|num:3}} 的平均 |NC| 和 {{get:ino.nc_compare.layer3.channel.corr_sc_nc|num:2}} 的 SC–NC 相关；通道掩码的 Δ 曲线在 $N=16,32,64$ 分别为 {{get:ino.shuffle_cv_compare.layers.layer3.channel.delta_acc.1|spp:2}}、{{get:ino.shuffle_cv_compare.layers.layer3.channel.delta_acc.2|spp:2}}、{{get:ino.shuffle_cv_compare.layers.layer3.channel.delta_acc.3|spp:2}} 个百分点，呈非单调后趋稳形态；
    - 逐元素掩码：{{get:ino.shuffle_cv_compare.layers.layer3.elem.delta_acc.3|spp:2}} 个百分点（95% CI {{get:ino.shuffle_cv_compare.layers.layer3.elem.delta_ci95.3|ppci:2}}）——置信区间跨过 0，与零无显著差异（内部噪声主要是各单元私有噪声，去掉本来就近乎零的相关自然没有收益）。
@@ -624,13 +634,13 @@ CRB 等效 RMSE 参考为 $\sqrt{\mathrm{CRB}(\theta)}$（$\theta$ 处局部无�
 - **RQ1（编码基础）**：CNN 深层人工单元的类别调谐稀疏度确实沿深度增强（`layer3` $S$ 中位 {{get:basics.clean_sparseness.layer3.s_class_median|num:3}}，`pool` {{get:basics.clean_sparseness.pool.s_class_median|num:3}}，远高于浅层中位水平（`relu` 与 `layer1` 分别为 {{get:basics.clean_sparseness.relu.s_class_median|num:3}} 和 {{get:basics.clean_sparseness.layer1.s_class_median|num:3}}）），这与生物视觉腹侧流从 V1 到 IT 感受野逐渐复杂、类别选择性逐渐集中的经典叙事方向一致（课件 L4 第 9 页调谐概念）。但“稀疏”在 ANN 里有两个不可混同的侧面：单图 ReLU 零激活比例在卷积层处于 {{get:basics.clean_sparseness.layer1.zero_fraction_clean_mean|pct:1}}（`layer1` 最低）到 {{get:basics.clean_sparseness.layer3.zero_fraction_clean_mean|pct:1}}（`layer3`）之间，到空间平均后的 `pool` 则降为 0。同时，单空间位置深层单元的单试次涨落很大（$\sigma=0.1$ 时 `layer2`、`layer3` 单点 $\mathrm{CV}^2$ 中位超过 1），说明外部像素噪声对单个深层空间位置的感受野输入造成了剧烈冲击；空间平均（GAP / `pool`）通过跨位置汇聚把 $\mathrm{CV}^2$ 压到单点的约四分之一（比例 {{get:computed.pool_cv2_at_01_over_layer3_single_cv2|num:3}}）。
 - **RQ2（神经测量与心理测量阈值）**。猫狗任务中，网络 margin（半 A 学判据）的 75% 阈值 $\sigma^*={{get:sdt.thresholds.net_margin_learnA_pc.sigma_star|num:4}}$，代表高 AUC 单神经元 #{{get:sdt.best_unit_selected_on_halfA.unit_index|int}} 为 {{get:sdt.thresholds.unit_rep_learnA_pc.sigma_star|num:4}}，中位表现固定代表单神经元 #{{get:sdt.median_perf_unit_selected_on_halfA.unit_index|int}} 在最小噪声档已低于 75%；在逐单元各自最优-最差类别对上做的 {{get:sdt.all_units_thresholds.halfA_learned.n_measurable_both|int}} 单元配对比较中，{{get:sdt.all_units_thresholds.halfA_learned.frac_unit_sigma_less_than_net|pct:1}} 单元 $\sigma^*$ 低于同一类别对上的网络 $\sigma^*$（比值中位 {{get:sdt.all_units_thresholds.halfA_learned.median_unit_over_net_ratio|num:3}}）。默认判据下的判猫比例从 $\sigma=0.01$ 时的 {{get:sdt.network_default_frac_predict_cat.0|pct:1}} 升至 $\sigma=0.1$ 时的 {{get:sdt.network_default_frac_predict_cat.4|pct:1}}。预测偏向与感受性变化均需考虑。
 - **RQ3（群体解码与互信息）**。$\sigma=0.1$ 时，`pool` 重拟合探针比网络高 {{get:dec.by_layer.pool.per_sigma.0.1.diff_vs_net_ci95.lr_noise_refit_cv.0|pp:2}} 个百分点，比干净固定探针高 {{get:computed.base_pool_01_refit_minus_cf_pp|num:2}} 个百分点。同一重拟合流程的正确率从低噪声时的 {{get:dec.by_layer.pool.per_sigma.0.01.acc.lr_noise_refit_cv|pct:2}} 降至 {{get:dec.by_layer.pool.per_sigma.0.1.acc.lr_noise_refit_cv|pct:2}}。可见在本实验条件下，类别仍可部分线性解码。四单元二值词的类别互信息估计也高于块置换均值。现有结果无法将准确率下降定量拆分为读出失配和表征信息损失。
-- **RQ4（噪声相关）**。在 `pool` 层分别重训解码器，打乱试次后，$N=8$ 和 $N=64$ 的正确率分别变化 {{get:noise.shuffle_cv.layers.pool.delta_shuf_minus_orig.1|spp:2}} 和 {{get:noise.shuffle_cv.layers.pool.delta_shuf_minus_orig.4|spp:2}} 个百分点。判别方向上的噪声方差可帮助解释这一差异，其作用仍需固定权重的对照验证。
+- **RQ4（噪声相关）**。`pool` 取全部 64 个通道时，打乱试次后沿用原始解码器，正确率相对原始组变化 {{get:noise.shuffle_cv.layers.pool.delta_fixed_minus_orig.4|spp:2}} 个百分点。在打乱数据上重训后，差值为 {{get:noise.shuffle_cv.layers.pool.delta_shuf_minus_orig.4|spp:2}} 个百分点。可见，评价试次依赖对解码的影响时，需要明确读出是否允许重新适应。
 
 ### 11.2 扩展分析串起的统一机制链
 
 把第 8–10 节串起来看，可以得到一组相互衔接的机制解释；其中噪声增强部分属于非匹配训练对照，因果归属需单独限定：
 
-1. **噪声来源与跨单元相关（E1）**：输入端像素噪声因为被不同通道的感受野共同读取，在网络深层产生了跨通道共享的试次涨落；测试时独立加的随机失活掩码主要产生私有噪声。由此解释了为什么去相关收益在像素噪声下一直延伸到 `pool`（{{get:ino.shuffle_cv_compare.layers.pool.pixel.delta_acc.3|spp:2}} 个百分点），而在掩码条件下只停留在注入层内部（`layer3` 通道掩码 {{get:ino.shuffle_cv_compare.layers.layer3.channel.delta_acc.3|spp:2}} 个百分点，`pool` 降到接近 0）。等总方差的注入实验中，不同协方差结构对分类的影响也有差异。对于固定读出，$\mathbf w^\top\mathbf K\mathbf w$ 给出判别分数的噪声方差。它能否解释分别重训后打乱效应的符号变化，还需直接测量。
+1. **噪声来源与跨单元相关（E1）**：输入端像素噪声因为被不同通道的感受野共同读取，在网络深层产生了跨通道共享的试次涨落；测试时独立加的随机失活掩码主要产生私有噪声。由此解释了为什么分别重训后的去相关收益在像素噪声下一直延伸到 `pool`（{{get:ino.shuffle_cv_compare.layers.pool.pixel.delta_acc.3|spp:2}} 个百分点），而在掩码条件下只停留在注入层内部（`layer3` 通道掩码 {{get:ino.shuffle_cv_compare.layers.layer3.channel.delta_acc.3|spp:2}} 个百分点，`pool` 降到接近 0）。等总方差的注入实验中，不同协方差结构对分类的影响也有差异。对于固定读出，$\mathbf w^\top\mathbf K\mathbf w$ 给出判别分数的噪声方差。它能否解释分别重训后打乱效应的符号变化，还需直接测量。
 2. **连续刺激下的理论边界由假设前提决定（E2）**：CNN 单元对旋转角有真实、跨试次可复现的调谐（留出 $R^2$ 中位分别为 `layer3` {{get:rot.pilot_gate_sigma_005.layer3.median_heldout_R2|num:2}}、`pool` {{get:rot.pilot_gate_sigma_005.pool.median_heldout_R2|num:2}}），群体高斯 MLE 明显优于简单圆重心 COM；Fisher 信息公式本身经独立高斯模拟基准验证准确（`layer3` 模拟 MSE/CRB 为 {{get:rot.results_by_sigma.0.05.layer3.median_ratio_mse_sim_to_crb|num:3}}）。真实误差远超 CRB 并非“理论失效”，而是同时叠加了跨单元同步噪声相关、有限阶傅里叶曲线拟合失配与环形多峰似然的全局跳峰误差（CRB 只约束局部无偏方差，本就不约束多峰离群跳变）。
 3. **同架构可以通过训练获得稳定的抗噪表征（E3）**：混合噪声训练实例仅用 {{get:computed.clean_full_drop_pp|num:2}} 个百分点的干净精度代价，换取了 $\sigma=0.1$ 下 {{get:na.per_sigma.0.1.diff_aug_minus_base_ci95.0|spp:2}} 个百分点的正确率提升，并且其内部表征具备“**干净学得的线性边界直接可读**”的几何稳定性。这排除了“ResNet-20 架构本身无法实现强抗噪”的解释，也与“训练使噪声与判别子空间解耦”的机制一致；但由于缺少仅噪声开关不同的匹配训练对照，不能把观测增益全部归因于噪声增强本身。
 

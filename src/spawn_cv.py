@@ -38,6 +38,10 @@ def _init_worker(payload):
     folds = [(np.load(trp), np.load(tep)) for (trp, tep) in payload["fold_files"]]
     _W = {
         "y": y, "folds": folds, "cond_paths": payload["cond_paths"],
+        "fixed_tests": {
+            src: [np.load(p, mmap_mode="r") for p in payload["cond_paths"][dst]]
+            for src, dst in payload["fixed_tests"].items()
+        },
         "n_img": int(payload["n_img"]), "T": int(payload["T"]),
         "method": payload["method"], "C": float(payload["C"]), "eps_v": float(payload["eps_v"]),
         "cache_k": None, "cache_X": None,
@@ -69,6 +73,8 @@ def _work(task):
     u_t = torch.tensor(u_list, dtype=torch.long)
 
     im_per_ds = []
+    fixed_tests = W["fixed_tests"].get(cond_key, ())
+    fixed_hits = np.zeros(len(y), dtype=np.float64) if fixed_tests else None
     nonconv = 0
     for XX in W["cache_X"]:
         sums = np.zeros(n_img, dtype=np.float64)
@@ -83,6 +89,10 @@ def _work(task):
                     clf = LogisticRegression(C=W["C"], solver="lbfgs", max_iter=300, tol=1e-3)
                     clf.fit(sc.transform(X_tr), y[tr])
                     pred = clf.predict(sc.transform(X_te))
+                    # Reuse this exact fit. Only held-out rows may enter the extra test.
+                    for test in fixed_tests:
+                        test_pred = clf.predict(sc.transform(test[np.ix_(te, u_list)]))
+                        fixed_hits[te] += test_pred == y[te]
                 nonconv += sum(issubclass(w.category, ConvergenceWarning) for w in wlist)
             elif W["method"] == "gauss":
                 pred = _gauss_predict_fold(X_tr, y[tr], X_te, W["eps_v"])
@@ -97,11 +107,15 @@ def _work(task):
         im_per_ds.append(im_mean_ds.tolist())
 
     im_mean = np.mean(np.asarray(im_per_ds, dtype=np.float64), axis=0)
-    return (job_id, cond_key, int(N), int(draw_i)), im_mean.tolist(), int(nonconv)
+    fixed_mean = None
+    if fixed_tests:
+        fixed_mean = fixed_hits.reshape(n_img, T).mean(axis=1) / len(fixed_tests)
+    return (job_id, cond_key, int(N), int(draw_i)), im_mean.tolist(), int(nonconv), fixed_mean
 
 
 def run_spawn_cv_jobs(cond_arrays, y, n_img, T, tasks, method="logreg", C=0.1, n_splits=3,
-                      max_workers=6, cache_dir=None, cache_tag="cv", eps_v=1e-3, train_trials_per_img=None):
+                      max_workers=6, cache_dir=None, cache_tag="cv", eps_v=1e-3, train_trials_per_img=None,
+                      fixed_tests=None):
     """Run cross-validated evaluations on a spawn pool.
 
     cond_arrays: dict cond_key(str) -> list of 2-D arrays (n_samples, U_j) for this condition.
@@ -110,8 +124,18 @@ def run_spawn_cv_jobs(cond_arrays, y, n_img, T, tasks, method="logreg", C=0.1, n
         across the datasets in the list.
     tasks: list of tuples (job_id_str, cond_key_str, N, draw_i, u_array_or_list).
         Results keyed by the tuple (job_id_str, cond_key_str, int(N), int(draw_i)).
+    fixed_tests: optional logreg mapping {training condition: extra test condition}.
+        Reuse the training fold's scaler and classifier on the same held-out rows
+        of every target replicate. Results use the original key + (test condition,).
     Returns (results_dict, n_nonconverged_total).
     """
+    fixed_tests = fixed_tests or {}
+    for src, dst in fixed_tests.items():
+        if method != "logreg" or len(cond_arrays[src]) != 1 or not cond_arrays[dst]:
+            raise ValueError("Fixed tests require one logreg training matrix and at least one test matrix")
+        shape = cond_arrays[src][0].shape
+        if shape[0] != n_img * T or any(x.shape != shape for x in cond_arrays[dst]):
+            raise ValueError("Fixed tests require matching trial and unit dimensions")
     cache_dir = Path(cache_dir) if cache_dir is not None else Path("activations") / "_work"
     cache_dir = Path(cache_dir) / cache_tag
     cache_dir.mkdir(parents=True, exist_ok=True)
@@ -154,6 +178,7 @@ def run_spawn_cv_jobs(cond_arrays, y, n_img, T, tasks, method="logreg", C=0.1, n
 
     payload = {
         "y_path": str(y_path.resolve()), "fold_files": fold_files, "cond_paths": cond_paths,
+        "fixed_tests": fixed_tests,
         "n_img": int(n_img), "T": int(T), "method": method, "C": float(C), "eps_v": float(eps_v),
     }
 
@@ -165,7 +190,9 @@ def run_spawn_cv_jobs(cond_arrays, y, n_img, T, tasks, method="logreg", C=0.1, n
     ctx = mp.get_context("spawn")
     with ProcessPoolExecutor(max_workers=max_workers, mp_context=ctx,
                              initializer=_init_worker, initargs=(payload,)) as pool:
-        for key_t, im_list, nc in pool.map(_work, task_tuples, chunksize=2):
+        for key_t, im_list, nc, fixed_mean in pool.map(_work, task_tuples, chunksize=2):
             results[key_t] = np.asarray(im_list, dtype=np.float64)
+            if fixed_mean is not None:
+                results[key_t + (fixed_tests[key_t[1]],)] = fixed_mean
             nonconv_total += nc
     return results, int(nonconv_total)

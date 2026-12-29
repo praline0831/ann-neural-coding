@@ -100,7 +100,7 @@ python src/build_slides.py --export-pdf
 | 第 5 节（RQ2） | SDT、ROC/AUC/$d'$、固定判据下的预测偏向、半 A/B 阈值 $\sigma^*$、全层配对类别阈值比 | `analyze_sdt.py` | `sdt_results.json` | `fig05`–`fig07` | `sdt_sigma_thresholds`、`sdt_pc_table`、`sdt_allunits_threshold`、`sdt_aucs` |
 | 第 6 节（RQ3 解码） | 干净固定 vs 噪声重拟合 LogReg、WTA/投票/泊松（±`-f`）/高斯 MLE | `analyze_decoding.py` | `decoding_results.json` | `fig08`–`fig10` | `dec_probe_key_sigma`、`dec_poisson_f_term`、`dec_templates` |
 | 第 6.4 节（RQ3 信息） | 零值独立成箱 MM 互信息、块置换零假设、小词空间 class/image 信息 | `analyze_info.py` | `info_results.json` | `fig11`–`fig12` | `info_perunit_table`、`info_smallword` |
-| 第 7 节（RQ4） | SC/NC、控制空间距离偏相关、trial-shuffle 去相关交叉验证 | `analyze_noise.py` | `noise_results.json` | `fig13`–`fig14` | `noise_nc_summary`、`noise_spatial_bins`、`noise_shuffle_cv` |
+| 第 7 节（RQ4） | SC/NC、控制空间距离偏相关、试次打乱后固定解码器与重训解码器的配对比较 | `analyze_noise.py` | `noise_results.json` | `fig13`–`fig14` | `noise_nc_summary`、`noise_spatial_bins`、`noise_shuffle_cv` |
 | 第 8.1 节（E1） | 相关强度插值模拟 $\Sigma(\rho)$ 与真实/打乱锚点；高斯上界警示图 | `analyze_corr_sweep.py` | `corr_sweep_results.json` | `fig15`、`figA1` | `corr_sweep_table` |
 | 第 8.2–8.3 节（E1） | 逐元素/通道共享内部掩码；等迹激活噪声协方差注入探针（Preble 对照） | `analyze_internal_noise.py` | `internal_noise_results.json` | `fig16`–`fig17` | `internal_cv_nc`、`internal_shuffle_table`、`preble_probe_table` |
 | 第 9 节（E2） | 旋转角连续调谐、奇偶试次分半、高斯 MLE vs 圆 COM、Fisher 与 CRB 归因 | `analyze_continuous_stimulus.py` | `rotation_results.json` | `fig18` | `rotation_gate_table`、`rotation_table`、`rotation_diag_table` |
@@ -110,7 +110,7 @@ python src/build_slides.py --export-pdf
 公共模块说明：
 - `src/config.py`：路径、层名、抽样种子、划分数量、噪声档位、正则化系数与配色（深青 `#1F6E6C`、柿色 `#B8563F`、冷灰）；
 - `src/data_utils.py`：离线权重加载、带掩码下游传播的前向 hook 记录器、跨 σ 配对噪声生成、按 ID/trial 快速对齐（`to_aligned`）、`.npy` 目录包原子写入与 `mmap` 读取、`trial_shuffle`；
-- `src/spawn_cv.py`：基于 `spawn` 的交叉验证执行器（支持 `logreg` 与 `gauss`，仅向子进程传 `.npy` 路径）；
+- `src/spawn_cv.py`：基于 `spawn` 的交叉验证执行器（支持 `logreg` 与 `gauss`，可复用原始训练折的标准化参数与分类器评估打乱测试集）；
 - `src/stats_utils.py`：MM 互信息（未截断）、零值分离分箱、配对区间、阈值训练与统一 `save_fig`（同步输出 PNG/PDF/SVG）、严格 JSON 序列化（非有限值显式转 `None`）；
 - `src/export_tables.py` + `src/build_report.py`：从 JSON 生成 24 张 Markdown 表，再填充 `report_src/报告_template.md` 和 `report_src/README_template.md` 生成 `报告.md` 与 `README.md`（`report_src/` 下的模板才是编辑入口）；
 - `src/build_slides.py`：从同一份 JSON 和 `figures/` 生成原生可编辑幻灯片（所有数值直接从 JSON 读取，不手敲）。
@@ -126,7 +126,7 @@ python src/build_slides.py --export-pdf
 | 成员 1（姓名） | P1–P6 | 背景动机（Britten MT 对比、L4 p70 题面）、实验设计与底图互斥划分、统计与防泄漏协议、RQ1 编码基础 | §1–§4、§3.5 | 成员 3 | □ 核对四个主池互斥断言与 `meta.json` 哈希；□ 现场能解释 $S$ 与单图零激活比例的区别、CV² 与 Fano 的量纲区别 |
 | 成员 2（姓名） | P7–P11（备查 P25） | RQ2 信号检测论（ROC/AUC/$d'$、固定判据下的预测偏向、$\sigma^*$ 阈值表与全层配对比较）+ 扩展 E2 连续旋转调谐与 Fisher/CRB | §5、§9 | 成员 4 | □ 抽查 `sdt_results.json` 中 `unit_medfixed` 曲线与阈值同源、#165 半 A 选择记录；□ 能解释为什么 p66/p67 对应打乱正负号及 CRB 不约束多峰跳变 |
 | 成员 3（姓名） | P12–P17（备查 P26） | RQ3 群体解码与互信息 + 扩展 E3 噪声增强训练对照（主王牌故事）与 M10-A/B 稳健性 | §6、§10 | 成员 1 | □ 复核干净固定/重拟合探针的折划分与每图试次抽样说明；□ 确认增强模型训练未碰测试集选权重（`m10d_final.pt` 预指定第 160 轮） |
-| 成员 4（姓名） | P18–P24（备查 P27–P28） | RQ4 噪声相关（SC/NC、shuffle 符号随 $N$ 转换）+ 扩展 E1 相关强度扫描、内部掩码与激活噪声探针 + 局限与总结 | §7、§8、§11–§12 | 成员 2 | □ 对照 `noise_results.json` 验证 p66 Bad noise（$\Delta A>0$）/ p67 Good noise（$\Delta A<0$）表述方向；□ 核对 Preble 探针“阴性结果 + 强几何效应”措辞不夸大 |
+| 成员 4（姓名） | P18–P24（备查 P27–P28） | RQ4 噪声相关（SC/NC、固定读出与重训对照）+ 扩展 E1 相关强度扫描、内部掩码与激活噪声探针 + 局限与总结 | §7、§8、§11–§12 | 成员 2 | □ 对照 `noise_results.json` 核对原始、固定和重训三组准确率与差值方向；□ 核对 Preble 探针“阴性结果 + 强几何效应”措辞不夸大 |
 
 **建议试讲与互审流程**：先各自按上表交叉审阅对方负责的 JSON 与图表数字 → 合并做一次全流程试讲并掐表 → 每人准备 2 个本小节最可能被老师追问的问题（可直接参考 `报告.md` 对应章节的“边界与假设”段落作答）。
 

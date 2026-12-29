@@ -1,13 +1,8 @@
 # -*- coding: utf-8 -*-
 """RQ4 Noise correlations and trial-shuffle main test on cross-validated decoding accuracy."""
-import json
-import multiprocessing as mp
-from concurrent.futures import ProcessPoolExecutor
-
 import numpy as np
-from sklearn.linear_model import LogisticRegression
-from sklearn.model_selection import GroupKFold
-from sklearn.preprocessing import StandardScaler
+import scipy
+import sklearn
 
 from config import ACT_DIR, LR_C_SHUFFLE, MIN_MEAN_ACTIVE
 from data_utils import aligned_labels, load_dataset, load_meta, to_aligned, trial_shuffle
@@ -28,6 +23,7 @@ R_SHUF_REPS = 2
 N_GRID_L3 = [4, 8, 16, 32, 64]
 N_GRID_POOL = [4, 8, 16, 32, 64]
 CV_FOLDS_SHUF = 3
+TRAIN_TRIALS = 4
 
 def spatial_xy_coords(meta, layer_key):
     """Return (h, w) coordinates for each sampled unit of a conv layer."""
@@ -107,6 +103,7 @@ def main():
 
     # ---------------- 2. Trial-shuffle effect on CV 10-class decoding (shared spawn engine) ----------------
     cond_arrays = {}
+    fixed_tests = {}
     tasks = []
     layout_info = {}
     for layer, grid in [("layer3", N_GRID_L3), ("pool", N_GRID_POOL)]:
@@ -121,6 +118,7 @@ def main():
         ck_ref = 'ref__' + layer
         cond_arrays[ck_orig] = [X1]
         cond_arrays[ck_shuf] = sh_arrays
+        fixed_tests[ck_orig] = ck_shuf
         cond_arrays[ck_ref] = [X001]
         n_ref_draws = N_DRAWS_SHUF
         layout_info[layer] = (grid, n_ref_draws, ck_orig, ck_shuf, ck_ref)
@@ -140,27 +138,32 @@ def main():
         flat_tasks.append((jid_s, ck, N, d_i, u))
     collected, n_nonconv_total = run_spawn_cv_jobs(
         cond_arrays, y_rep, n_img, T1, flat_tasks, method='logreg', C=LR_C_SHUFFLE, n_splits=CV_FOLDS_SHUF,
-        max_workers=6, cache_dir=ACT_DIR / '_work', cache_tag='noise_shuffle')
+        max_workers=6, cache_dir=ACT_DIR / '_work', cache_tag='noise_shuffle',
+        train_trials_per_img=TRAIN_TRIALS, fixed_tests=fixed_tests)
 
     shuf_res = {}
     for layer in ['layer3', 'pool']:
         grid, n_ref_draws, ck_orig, ck_shuf, ck_ref = layout_info[layer]
         jid_pair = 'pair__' + layer
         jid_ref = 'ref__' + layer
-        L = {'N': grid, 'orig_mean': [], 'orig_ci95': [], 'shuf_mean': [], 'shuf_ci95': [],
-             'delta_shuf_minus_orig': [], 'delta_ci95': [], 's001_ref_mean': []}
+        L = {'N': grid, 's001_ref_mean': []}
         for N in grid:
-            im_o = np.array([collected[(jid_pair, ck_orig, N, d)] for d in range(N_DRAWS_SHUF)])
-            im_s = np.array([collected[(jid_pair, ck_shuf, N, d)] for d in range(N_DRAWS_SHUF)])
+            # Average within image first. All contrasts share folds, units and test trials.
+            orig = np.mean([collected[jid_pair, ck_orig, N, d] for d in range(N_DRAWS_SHUF)], axis=0)
+            fixed = np.mean([collected[jid_pair, ck_orig, N, d, ck_shuf] for d in range(N_DRAWS_SHUF)], axis=0)
+            refit = np.mean([collected[jid_pair, ck_shuf, N, d] for d in range(N_DRAWS_SHUF)], axis=0)
+            for key, ci_key, per_image in [
+                ("orig_mean", "orig_ci95", orig),
+                ("fixed_shuf_mean", "fixed_shuf_ci95", fixed),
+                ("shuf_mean", "shuf_ci95", refit),
+                ("delta_fixed_minus_orig", "delta_fixed_ci95", fixed - orig),
+                ("delta_shuf_minus_orig", "delta_ci95", refit - orig),
+                ("delta_refit_minus_fixed", "delta_refit_minus_fixed_ci95", refit - fixed),
+            ]:
+                mean, lo, hi = paired_t_ci(per_image)
+                L.setdefault(key, []).append(mean)
+                L.setdefault(ci_key, []).append([lo, hi])
             im_ref = np.array([collected[(jid_ref, ck_ref, N, d)] for d in range(n_ref_draws)])
-            mo = im_o.mean(axis=0)
-            ms = im_s.mean(axis=0)
-            m_dm, lo_dm, hi_dm = paired_t_ci(ms - mo)
-            m_o, lo_o, hi_o = paired_t_ci(mo)
-            m_s, lo_s, hi_s = paired_t_ci(ms)
-            L['orig_mean'].append(m_o); L['orig_ci95'].append([lo_o, hi_o])
-            L['shuf_mean'].append(m_s); L['shuf_ci95'].append([lo_s, hi_s])
-            L['delta_shuf_minus_orig'].append(m_dm); L['delta_ci95'].append([lo_dm, hi_dm])
             L['s001_ref_mean'].append(float(im_ref.mean()))
         shuf_res[layer] = L
 
@@ -170,9 +173,12 @@ def main():
             "C": LR_C_SHUFFLE,
             "metric": "10-class single-trial cross-validated LogReg accuracy (C=%.1f, StandardScaler fit within training fold, fixed fold partitions shared across original and all shuffles)" % LR_C_SHUFFLE,
             "shuffle_definition": "Within each base image, permute trial indices independently per unit (preserves each unit's exact conditional distribution given that image, breaks cross-unit co-fluctuation)",
-            "training_protocol": "Decoders are trained and tested on corresponding distributions: original data trained/tested on original; shuffled data trained/tested on trial-shuffled data (averaged over %d independent shuffle replicates)" % R_SHUF_REPS,
+            "training_protocol": "orig_mean: train/test original. fixed_shuf_mean: reuse that fold's original scaler, weights and intercept on shuffled test trials. shuf_mean: train/test within each shuffled replicate.",
+            "train_trials_per_image": TRAIN_TRIALS, "test_trials_per_image": T1, "n_images": n_img,
+            "activation_device": meta["device"], "torch_version": meta["torch_version"],
+            "numpy_version": np.__version__, "sklearn_version": sklearn.__version__, "scipy_version": scipy.__version__,
             "cv_folds": CV_FOLDS_SHUF, "n_unit_draws": N_DRAWS_SHUF, "n_shuffle_replicates": R_SHUF_REPS,
-            "ci_method": "Paired t-interval over %d base images of per-image accuracy difference (shuffled minus original), after averaging draws and shuffle replicates" % n_img,
+            "ci_method": "95%% paired t-intervals over %d base images after averaging draws and shuffle replicates within image. Contrasts: fixed minus original, refit minus original, refit minus fixed." % n_img,
             "n_nonconverged_folds_total": int(n_nonconv_total),
             "layers": shuf_res,
         },
@@ -237,7 +243,9 @@ def main():
         ax_top = axes14[0, col_i]
         ax_top.plot(Ns, L["orig_mean"], "o-", color=col_main, lw=2.2, label="Original trials (σ=0.1)")
         ax_top.fill_between(Ns, [c[0] for c in L["orig_ci95"]], [c[1] for c in L["orig_ci95"]], color=col_main, alpha=0.15)
-        ax_top.plot(Ns, L["shuf_mean"], "s--", color=COLORS["vermillion"], lw=2, label="Trial-shuffled (avg of %d shuffles)" % R_SHUF_REPS)
+        ax_top.plot(Ns, L["fixed_shuf_mean"], "d--", color=COLORS["slate"], lw=2, label="Shuffled test, original decoder")
+        ax_top.fill_between(Ns, *np.asarray(L["fixed_shuf_ci95"]).T, color=COLORS["slate"], alpha=0.12)
+        ax_top.plot(Ns, L["shuf_mean"], "s-", color=COLORS["vermillion"], lw=2, label="Shuffled train and test, refit decoder")
         ax_top.fill_between(Ns, [c[0] for c in L["shuf_ci95"]], [c[1] for c in L["shuf_ci95"]], color=COLORS["vermillion"], alpha=0.12)
         ax_top.plot(Ns, L["s001_ref_mean"], ":", color="gray", lw=1.8, marker="^", label="Original at σ=0.01 (low-noise ref)")
         ax_top.set_ylabel("10-class single-trial CV accuracy")
@@ -247,11 +255,13 @@ def main():
 
         ax_bot = axes14[1, col_i]
         ax_bot.axhline(0.0, color="black", ls="--", lw=1.1)
-        ax_bot.plot(Ns, L["delta_shuf_minus_orig"], "o-", color=COLORS["vermillion"], lw=2.2, label="Δ accuracy (shuffled − original)")
-        ax_bot.fill_between(Ns, [c[0] for c in L["delta_ci95"]], [c[1] for c in L["delta_ci95"]], color=COLORS["vermillion"], alpha=0.18, label="Paired 95% CI over base images")
+        ax_bot.plot(Ns, L["delta_fixed_minus_orig"], "d--", color=COLORS["slate"], lw=2, label="Fixed decoder − original")
+        ax_bot.fill_between(Ns, *np.asarray(L["delta_fixed_ci95"]).T, color=COLORS["slate"], alpha=0.15)
+        ax_bot.plot(Ns, L["delta_shuf_minus_orig"], "s-", color=COLORS["vermillion"], lw=2.2, label="Refit decoder − original")
+        ax_bot.fill_between(Ns, *np.asarray(L["delta_ci95"]).T, color=COLORS["vermillion"], alpha=0.18)
         ax_bot.set_xlabel("Population size N (active units)")
         ax_bot.set_ylabel("Accuracy difference")
-        ax_bot.set_title("%s. %s: paired effect of removing noise correlation" % ("CD"[col_i], layer))
+        ax_bot.set_title("%s. %s: shuffled − original (paired 95%% CI over images)" % ("CD"[col_i], layer))
         ax_bot.set_xticks(Ns)
         ax_bot.legend(fontsize=8.5, loc="upper left")
     fig14.suptitle("Fig 14. Effect of trial-to-trial noise correlations on 10-class decodability", y=1.0)
@@ -262,8 +272,8 @@ def main():
     print("Noise analysis done. nonconv folds:", n_nonconv_total)
     for layer in ["layer3", "pool"]:
         L = shuf_res[layer]
-        print(" ", layer, "delta shuf-orig at N grid:", [round(100 * x, 2) for x in L["delta_shuf_minus_orig"]])
-        print(" ", layer, "delta 95% CI at last N:", [round(100 * x, 2) for x in L["delta_ci95"][-1]])
+        for key in ("delta_fixed_minus_orig", "delta_shuf_minus_orig", "delta_refit_minus_fixed"):
+            print(" ", layer, key, "(pp):", [round(100 * x, 2) for x in L[key]])
 
 
 if __name__ == "__main__":

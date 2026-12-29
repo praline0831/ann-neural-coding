@@ -70,8 +70,8 @@ def build_a1(ctx):
          f"σ=0.1 判猫比例\n{fpct(D['sdt']['network_default_frac_predict_cat'][4], 1)}", TEAL),
         ("RQ3 解码与信息", "重拟合提高正确率，仍低于同一流程的低噪声结果。",
          f"σ=0.1 pool 重拟合\n{fpct(D['dec']['by_layer']['pool']['per_sigma']['0.1']['acc']['lr_noise_refit_cv'], 1)}", TEAL),
-        ("RQ4 噪声相关", "pool 打乱后分别重训，小群体正确率降低，大群体提高。",
-         f"N=8：{fspp(D['noise']['shuffle_cv']['layers']['pool']['delta_shuf_minus_orig'][1])} pp\nN=64：{fspp(D['noise']['shuffle_cv']['layers']['pool']['delta_shuf_minus_orig'][4])} pp", PERSIMMON),
+        ("RQ4 噪声相关", "pool 全部 64 个通道打乱后，固定读出正确率下降，重训后超过原始组。",
+         f"固定 {fspp(D['noise']['shuffle_cv']['layers']['pool']['delta_fixed_minus_orig'][4])} pp\n重训 {fspp(D['noise']['shuffle_cv']['layers']['pool']['delta_shuf_minus_orig'][4])} pp", PERSIMMON),
     ]
     for i, (t_, body_, metric_, col_) in enumerate(cards_q):
         yy = 1.28 + i * 1.42

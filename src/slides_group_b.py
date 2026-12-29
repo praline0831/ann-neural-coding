@@ -209,42 +209,39 @@ def build_b(ctx):
     add_text(s, 6.32, 5.55, 6.3, 1.2, "空间距离越近 NC 越强；但固定距离组内 corr(SC, NC) 仍全部为正，说明功能调谐与共享权重共同塑造噪声结构。",
              size=12.5, color=DARK)
 
-    # ---- Slide 19: Shuffle sign switch ----
+    # ---- Slide 19: same shuffled test trials, frozen vs refitted readout ----
     sh = nz["shuffle_cv"]["layers"]
+    pool = sh["pool"]
+    last = pool["N"].index(64)
     s = ctx.add_slide(
-        "试次打乱  ｜  pool 的正确率差随群体规模改变符号",
+        "试次打乱  ｜  固定读出与重训读出的结果有何不同？",
         "RQ4 噪声相关  ·  TRIAL SHUFFLE",
-        "打乱后减原始  |  两组分别训练，按底图 3 折交叉验证  |  先对单元抽样和打乱重复求均值，再算底图配对区间",
-        "【口头讲稿】对每张底图，逐单元独立打乱试次顺序。每个单元的响应分布保持不变，跨单元协方差的置换期望为零，高阶依赖也可能改变。我们分别在原始和打乱数据上拟合读出。"
-        "对于 pool，4 和 8 个单元时打乱后的正确率下降，16 个单元开始转为上升。对于 layer3，4 和 8 个单元的区间包含零，16 个单元起区间位于零以上。"
-        "这些是逐项底图配对区间，未包含更换单元子集的额外不确定性。pool 取 64 个单元时每次都用全部通道。",
+        "noise_results.json  |  σ=0.1，按底图 3 折交叉验证  |  差值单位为百分点（pp），95% 区间按底图配对计算",
+        "【口头讲稿】每张底图内逐单元打乱试次顺序，保留各单元的响应分布。先在原始训练折拟合分类器，固定标准化参数、权重和截距，只打乱测试试次。再在打乱的训练折上重训，仍使用同一份打乱测试数据。"
+        f"取 pool 全部 64 个通道，原始正确率为 {fpct(pool['orig_mean'][last], 2)}，固定读出时降到 {fpct(pool['fixed_shuf_mean'][last], 2)}，重训后达到 {fpct(pool['shuf_mean'][last], 2)}。"
+        "五个规模下，固定组都低于原始组。重训组在 4 和 8 个单元时仍低于原始组，从 16 个单元起超过原始组。layer3 取 64 个单元时也看到两个方向。区间反映底图差异，未计入更换子集的额外变异。",
         speaker="成员 4", duration_sec=65, kind="必讲",
     )
-    Ns = [str(x) for x in sh["pool"]["N"]]
-    d_pool = [100.0 * x for x in sh["pool"]["delta_shuf_minus_orig"]]
-    d_l3 = [100.0 * x for x in sh["layer3"]["delta_shuf_minus_orig"]]
-    zeros = [0.0 for _ in Ns]
-    add_text(s, 0.6, 1.22, 7.6, 0.34, "打乱 − 原始 CV 10 类准确率差值（单位：百分点）", size=13, bold=True, color=DARK)
-    add_line_chart(s, 0.55, 1.6, 7.55, 5.2, Ns,
-                   [("pool（GAP 特征）", d_pool, TEAL, False),
-                    ("layer3", d_l3, SLATE, True),
-                    ("零差异参照 (Δ=0)", zeros, GRAY, True, False)],
-                   y_min=-3, y_max=7, y_num_fmt="0", legend_size=11)
-
-    p64_ci = sh["pool"]["delta_ci95"][4]
-    p8_ci = sh["pool"]["delta_ci95"][1]
+    add_text(s, 0.6, 1.22, 7.6, 0.34, "pool 十分类正确率随单元数 N 的变化", size=13, bold=True, color=DARK)
+    add_line_chart(s, 0.55, 1.6, 7.55, 5.2, pool["N"],
+                   [("原始", pool["orig_mean"], SLATE, True),
+                    ("打乱后固定读出", pool["fixed_shuf_mean"], PERSIMMON, False),
+                    ("打乱后重训读出", pool["shuf_mean"], TEAL, False)],
+                   y_min=0.20, y_max=0.55, y_num_fmt="0%", legend_size=11)
     add_metric_box(s, 8.35, 1.28, 4.43, 1.85,
-                   fspp(sh["pool"]["delta_shuf_minus_orig"][1]) + " pp",
-                   "pool N=8 打乱后正确率下降",
+                   fspp(pool["delta_fixed_minus_orig"][last]) + " pp",
+                   "N=64  固定组减原始组",
                    accent=PERSIMMON, bg=PERSIMMON_BG,
-                   sub_text=f"95% CI [{100*p8_ci[0]:.2f}, {100*p8_ci[1]:.2f}] pp")
+                   sub_text=f"95% CI {fci(pool['delta_fixed_ci95'][last])} pp")
     add_metric_box(s, 8.35, 3.32, 4.43, 1.85,
-                   fspp(sh["pool"]["delta_shuf_minus_orig"][4]) + " pp",
-                   "pool N=64 打乱后正确率上升",
+                   fspp(pool["delta_shuf_minus_orig"][last]) + " pp",
+                   "N=64  重训组减原始组",
                    accent=TEAL, bg=TEAL_BG,
-                   sub_text=f"95% CI [{100*p64_ci[0]:.2f}, {100*p64_ci[1]:.2f}] pp")
-    add_card(s, 8.35, 5.35, 4.43, 1.45, title="读图提醒", accent=SLATE, fill=BG_LIGHT)
-    add_text(s, 8.5, 5.78, 4.15, 0.95, "区间反映底图间的变异，未计入重新抽样单元的影响。", size=12, color=DARK)
+                   sub_text=f"95% CI {fci(pool['delta_ci95'][last])} pp")
+    add_card(s, 8.35, 5.35, 4.43, 1.45, title="同一批打乱测试数据（N=64）", accent=SLATE, fill=BG_LIGHT)
+    add_text(s, 8.5, 5.78, 4.15, 0.95,
+             f"重训组减固定组  {fspp(pool['delta_refit_minus_fixed'][last])} pp\n95% CI {fci(pool['delta_refit_minus_fixed_ci95'][last])} pp",
+             size=12, color=DARK)
 
     # ---- Slide 20: Native oval geometry for Bad/Good noise ----
     s = ctx.add_slide(
@@ -253,7 +250,7 @@ def build_b(ctx):
         "图示参照：课件 L4 p66 “Bad noise” 与 p67 “Good noise” 原图核对重绘（全部为 PowerPoint 原生可编辑椭圆与连线）",
         "【口头讲稿】这里固定二分类权重，假设两类的噪声为高斯分布。打乱前后分数方差的期望变化由非对角协方差在该权重方向上的投影决定。"
         "右图中，椭圆沿判别边界的法向拉长，去相关后该方向方差变小。左图中，长轴与判别边界平行，去相关后法向方差变大。"
-        "这仅是示意。前一页使用分别重训的十分类读出，准确率差的方向不能直接证明投影符号。",
+        "这里展示的是固定判别方向上的方差变化。上一页即使固定解码器，十分类正确率还取决于多条边界，不能据其变化推断投影符号。",
         speaker="成员 4", duration_sec=65, kind="必讲",
     )
 
@@ -302,7 +299,7 @@ def build_b(ctx):
 
     add_card(s, 0.55, 6.02, 12.23, 0.88, accent=TEAL, fill=TEAL_BG)
     add_text(s, 0.75, 6.1, 11.8, 0.72,
-             "固定 w 时，分数方差的期望变化为 −wᵀ(Σ−D)w  ｜  实验分别重训权重，准确率差不能直接验证投影方向",
+             "固定 w 时，分数方差的期望变化为 −wᵀ(Σ−D)w  ｜  固定读出的十分类正确率差也无法直接验证投影符号",
              size=14, bold=True, color=TEAL, align=PP_ALIGN.CENTER, valign=MSO_ANCHOR.MIDDLE)
 
     # ---- Slide 21: Correlation sweep E1 ----
@@ -340,7 +337,7 @@ def build_b(ctx):
         "数据：internal_noise_results.json  |  layer3 注入逆缩放掩码（p=0.3，预设网格中与像素噪声 CV² 最接近的匹配组）",
         "【口头讲稿】那像素噪声产生的强跨通道相关，换个内部随机失活也能得到吗？我们在 layer3 输出端注入两种 dropout 式掩码：逐元素独立随机置零，或者整个通道共享一个掩码，都保持期望激活不变，并且确保掩码真的传到了 pool 和 logits。"
         "结果非常清晰：逐元素独立掩码几乎不产生跨单元 NC（0.005），因为它让每个单元各乘各的独立随机数，属于私有噪声，去相关收益也接近 0。通道共享掩码让同一通道的位置共享同一个随机数，所以在 layer3 内部 NC 达到 0.047，去相关收益也是显著正的（N=64 时 +1.25 个百分点）；但一旦经过 GAP 空间平均，跨不同通道的掩码又互相独立，到了 pool 层 NC 掉到 0.004，去相关收益也归零。"
-        "反过来外部像素噪声因为被不同通道的感受野共同读取，相关性一路传到 pool（0.214）并保持 +5.18 的去相关收益。这就把‘噪声来源如何塑造相关几何’讲通了。",
+        "反过来外部像素噪声因为被不同通道的感受野共同读取，相关性一路传到 pool（0.214）。在两组分别重训时，打乱组比原始组高 5.18 个百分点。这就把‘噪声来源如何塑造相关几何’讲通了。",
         speaker="成员 4", duration_sec=55, kind="必讲",
     )
     ncc = ino["nc_compare"]

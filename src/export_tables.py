@@ -82,7 +82,9 @@ def diff_ci(d3, nd=2, scale100=True):
     if m is None or lo is None or hi is None:
         return "—"
     if scale100:
-        return f"{100*m:+.2f} [{100*lo:+.2f}, {100*hi:+.2f}]"
+        # Preserve the direction for tiny effects that would display as -0.00.
+        digits = nd + 1 if m and round(100 * m, nd) == 0 else nd
+        return f"{100*m:+.{digits}f} [{100*lo:+.{nd}f}, {100*hi:+.{nd}f}]"
     return f"{m:+.{nd}f} [{lo:+.{nd}f}, {hi:+.{nd}f}]"
 
 
@@ -259,10 +261,15 @@ def build_all_tables(act_dir):
         for layer in ["layer3", "pool"]:
             L = sh[layer]
             for i, N in enumerate(L["N"]):
-                shrows.append([layer, str(N), pct(L["orig_mean"][i]), pct(L["shuf_mean"][i]),
-                               f"{100*L['delta_shuf_minus_orig'][i]:+.2f} [{100*L['delta_ci95'][i][0]:+.2f}, {100*L['delta_ci95'][i][1]:+.2f}]"])
+                shrows.append([
+                    layer, str(N), pct(L["orig_mean"][i]), pct(L["fixed_shuf_mean"][i]), pct(L["shuf_mean"][i]),
+                    diff_ci([L["delta_fixed_minus_orig"][i], *L["delta_fixed_ci95"][i]]),
+                    diff_ci([L["delta_shuf_minus_orig"][i], *L["delta_ci95"][i]]),
+                    diff_ci([L["delta_refit_minus_fixed"][i], *L["delta_refit_minus_fixed_ci95"][i]]),
+                ])
         T["noise_shuffle_cv"] = md_table(
-            ["层", "群体规模 N", "原始 trials CV 准确率", "打乱 trials CV 准确率", "打乱−原始差值（百分点 [95% CI]）"], shrows)
+            ["层", "N", "原始", "打乱·固定", "打乱·重训",
+             "固定−原始（百分点 [95% CI]）", "重训−原始（百分点 [95% CI]）", "重训−固定（百分点 [95% CI]）"], shrows)
 
     cs = load_json(act_dir, "corr_sweep_results.json")
     if cs:
