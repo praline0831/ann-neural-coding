@@ -191,6 +191,9 @@
       "clean": "c3dd9c1c082f961ac7376b563eef01581702407260990d759b4c7e7523752344",
       "aug": "9c764ef50747377d1b07f20e4f301d95badc0e2b255ddf03576a1a283768d32a"
     },
+    "split_seed": 20261225,
+    "train_ids_sha256": "da48e67ab549b28c392adc2e84218b90d7929640c811d7b47d938869d87ef283",
+    "split_reconstructed": true,
     "sigma_counts": [
       1438293,
       1441376,

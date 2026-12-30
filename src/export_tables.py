@@ -377,11 +377,17 @@ def build_all_tables(act_dir):
         T["m10d_probes"] = md_table(
             ["层", "噪声档", "基线干净固定 probe", "增强模型干净固定 probe", "基线重拟合 probe", "增强模型重拟合 probe"], prows)
 
-    matched = load_json(act_dir, "matched_noise_results.json")
+    matched = load_json(act_dir, "matched_seed_summary.json")
     if matched:
+        T["matched_by_seed"] = md_table(
+            ["训练种子", "σ=0.1 干净组", "σ=0.1 增强组", "σ=0.1 差值 [95% CI]", "全部干净图差值 [95% CI]"],
+            [[str(r["seed"]), pct(r["primary"]["clean"]), pct(r["primary"]["aug"]),
+              diff_ci(r["primary"]["delta_ci95"]), diff_ci(r["full_clean"]["delta_ci95"])]
+             for r in matched["per_seed"]])
         T["matched_training"] = md_table(
-            ["测试噪声 σ", "干净训练", "增强训练", "增强减干净（百分点 [95% CI]）"],
-            [[s, pct(r["clean"]), pct(r["aug"]), diff_ci(r["delta_ci95"])]
+            ["测试噪声 σ", "干净组均值", "增强组均值", "差值均值（百分点）", "种子间标准差", "差值范围"],
+            [[s, pct(r["clean"]), pct(r["aug"]), pp(r["gain"]["mean"], sign=True), pp(r["gain"]["sd"]),
+              f'{pp(r["gain"]["min"], sign=True)} 至 {pp(r["gain"]["max"], sign=True)}']
              for s, r in matched["by_sigma"].items()])
 
     rb = load_json(act_dir, "robustness_results.json")

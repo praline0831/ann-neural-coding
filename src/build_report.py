@@ -20,6 +20,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
 from export_tables import build_all_tables  # noqa: E402
+from matched_summary import load_summary  # noqa: E402
 
 PLACEHOLDER_RE = re.compile(r"\{\{(table|get):([^}]+)\}\}")
 
@@ -34,7 +35,7 @@ JSON_SOURCES = {
     "ino": "internal_noise_results.json",
     "rot": "rotation_results.json",
     "na": "noise_aug_results.json",
-    "matched": "matched_noise_results.json",
+    "matched": "matched_seed_summary.json",
     "rob": "robustness_results.json",
 }
 
@@ -137,10 +138,8 @@ def validate_provenance(ctx):
         raise ValueError("M10-D results and archived training records must match the reported epoch 160")
     pair = ctx["matched"]
     training = pair["training"]
-    if (training["epochs"] != 160 or training["model_revision"] != cfg.MODEL_REVISION
-            or training["initial_sha256"]["clean"] != training["initial_sha256"]["aug"]
-            or training["final_sha256"]["clean"] == training["final_sha256"]["aug"]):
-        raise ValueError("Expected a matched pair trained from the same initialization for 160 epochs")
+    if training["epochs"] != 160 or training["model_revision"] != cfg.MODEL_REVISION:
+        raise ValueError("Expected 160 matched epochs with the configured model revision")
     if (pair["primary_sigma"] != 0.1 or pair["noise_seed"] != cfg.NOISE_SEED_BASE + 1000
             or pair["fixed_probe_C"] != cfg.LR_C_CLEAN
             or any(pair["split_hashes"][k] != ctx["meta"]["split_hashes"][k] for k in ("noisy", "clean_train"))):
@@ -164,6 +163,8 @@ def build_context(act_dir, repo_root):
         if not p.exists():
             raise FileNotFoundError("Missing required result file: %s" % p)
         ctx[ns] = load_json(p)
+    if ctx["matched"] != load_summary(act_dir):
+        raise ValueError("Matched training summary is stale. Run analyze_matched.py --summarize-only")
 
     # These are reference measurements from the archived server run. Local logs
     # can be incomplete and run_all.py writes its summary after building the report.

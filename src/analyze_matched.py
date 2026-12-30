@@ -1,22 +1,25 @@
-"""Matched training experiment. Evaluate the final pair using identical CIFAR-10 trials."""
+"""Evaluate matched pairs on identical CIFAR-10 trials and summarize across training seeds."""
 import argparse
 import json
 import numpy as np
 import torch
 import torchvision
 
-from config import (ACT_DIR, COLORS, LR_C_CLEAN, NOISE_SEED_BASE, PIXEL_SIGMAS, ROOT, TRIALS_NOISY)
+from config import (ACT_DIR, COLORS, LR_C_CLEAN, MATCHED_SEEDS, NOISE_SEED_BASE, PIXEL_SIGMAS,
+                    ROOT, SPLIT_SEED, TRIALS_NOISY, matched_suffix)
 from data_utils import aligned_labels, build_model, load_meta, run_image_pass, to_aligned
 from extract_activations import ids_hash, make_splits
 from stats_utils import fit_scaler_lr, paired_t_ci, save_fig, save_json, setup_matplotlib
-from train_matched import ARMS, PAIR_PATH, RECIPE, state_hash
+from matched_summary import load_summary
+from train_matched import ARMS, RECIPE, checkpoint_path, state_hash
+from train_noise_aug import make_train_val_loaders
 
 PRIMARY = 0.1
 LAYERS = ("layer3", "pool")
 
 
-def validate_pair(pair):
-    if pair["recipe"] != RECIPE or len(pair["history"]) != RECIPE["epochs"]:
+def validate_pair(pair, seed=MATCHED_SEEDS[0]):
+    if pair["recipe"] != dict(RECIPE, seed=seed) or len(pair["history"]) != RECIPE["epochs"]:
         raise ValueError("Expected the final matched pair after 160 epochs")
     if pair["initial_sha256"]["clean"] != pair["initial_sha256"]["aug"]:
         raise ValueError("Initial model weights differ")
@@ -104,46 +107,45 @@ def summarize(clean, aug):
 
 def plot_matched(result):
     plt = setup_matplotlib()
-    fig, (ax, diff) = plt.subplots(1, 2, figsize=(11.2, 4.4), layout="constrained")
+    fig, (ax, diff) = plt.subplots(1, 2, figsize=(11.8, 4.3), layout="constrained")
     points = result["by_sigma"]
     x = np.array([float(s) for s in points])
-    for key, label, marker, color in [("clean", "Clean training", "o", COLORS["gray"]),
+    for key, label, marker, color in [("clean", "Clean training", "o", COLORS["slate"]),
                                      ("aug", "Noise augmentation", "s", COLORS["teal"])]:
         ax.plot(x, [100 * p[key] for p in points.values()], marker=marker, color=color, lw=2, label=label)
-    ax.set(title="A. Same architecture, initialization and training images",
+    ax.set(title="A. Mean accuracy across three training seeds",
            xlabel="Test noise σ", ylabel="10-class accuracy (%)", ylim=(0, 100))
+    ax.set_xticks([0, 0.05, 0.1, 0.2, 0.3, 0.4], ["0", "0.05", "0.1", "0.2", "0.3", "0.4"])
     ax.axhline(10, ls=":", color="gray", lw=1)
     ax.legend(loc="upper right")
-    center, lower, upper = np.array([r["delta_ci95"] for r in points.values()]).T * 100
-    diff.axhline(0, ls=":", color="gray", lw=1)
-    diff.errorbar(x, center, yerr=[center - lower, upper - center], fmt="o-", capsize=4,
-                  color=COLORS["teal"], lw=1.7, label="Paired 95% CI across images")
-    i = list(x).index(PRIMARY)
-    diff.scatter([x[i]], [center[i]], color=COLORS["persimmon"], zorder=4)
-    diff.annotate(f"σ = {PRIMARY:g}    {center[i]:+.2f} pp", (x[i], center[i]),
-                  xytext=(12, -18), textcoords="offset points", color=COLORS["persimmon"])
-    diff.margins(y=0.17)
-    diff.set(title="B. Augmented minus clean training", xlabel="Test noise σ",
-             ylabel="Accuracy difference (percentage points)")
-    diff.legend(loc="lower right")
-    for panel in (ax, diff):
-        panel.set_xticks([0, 0.05, 0.1, 0.2, 0.3, 0.4], ["0", "0.05", "0.1", "0.2", "0.3", "0.4"])
-    fig.suptitle("Matched ResNet-20 training   |   1,500 shared test images, one training seed")
+
+    gain = points[f"{PRIMARY:g}"]["gain"]
+    center, low, high = np.array([r["primary"]["delta_ci95"] for r in result["per_seed"]]).T * 100
+    y = np.arange(len(center))[::-1]
+    diff.axvline(100 * gain["mean"], ls="--", color=COLORS["persimmon"], lw=1.5,
+                 label=f"Mean {100 * gain['mean']:+.2f} pp    |    Across-seed SD {100 * gain['sd']:.2f} pp")
+    diff.errorbar(center, y, xerr=[center - low, high - center], fmt="o", capsize=5, lw=2,
+                  color=COLORS["teal"], label="95% paired CI across images within each seed")
+    for value, level in zip(center, y):
+        diff.annotate(f"{value:+.2f}", (value, level), xytext=(0, 9), textcoords="offset points",
+                      ha="center", color=COLORS["teal_deep"], bbox=dict(facecolor="white", edgecolor="none", pad=1))
+    diff.set(title=f"B. Augmented minus clean training at σ = {PRIMARY:g}",
+             xlabel="Accuracy difference (percentage points)", ylim=(-1.05, len(y) - 0.45))
+    diff.set_yticks(y, labels=[str(s) for s in result["seeds"]])
+    diff.margins(x=0.12)
+    diff.yaxis.grid(False)
+    diff.legend(loc="lower center", fontsize=8.5, framealpha=1)
+    fig.suptitle("Matched ResNet-20 training   |   1,500 shared test images")
     save_fig(fig, "fig19_matched_training.png")
     plt.close(fig)
 
 
-def main():
-    ap = argparse.ArgumentParser(description=__doc__)
-    ap.add_argument("--device", choices=("cpu", "cuda"), default="cuda" if torch.cuda.is_available() else "cpu")
-    device = ap.parse_args().device
-    pair = torch.load(PAIR_PATH, map_location="cpu", weights_only=True)
-    validate_pair(pair)
-    meta = load_meta()
-    test = torchvision.datasets.CIFAR10(root=str(ROOT / "data"), train=False, download=False)
-    labels = np.asarray(test.targets)
-    check_splits(meta, labels)
-    images = torch.from_numpy(test.data).permute(0, 3, 1, 2).contiguous().float() / 255
+def evaluate_pair(seed, device, meta, images, labels, train_hash):
+    pair = torch.load(checkpoint_path(seed), map_location="cpu", weights_only=True)
+    validate_pair(pair, seed)
+    legacy = seed == MATCHED_SEEDS[0] and "train_ids_sha256" not in pair
+    if not legacy and (pair["split_seed"] != SPLIT_SEED or pair["train_ids_sha256"] != train_hash):
+        raise ValueError("Different training split for seed %s" % seed)
     predictions, hashes = {}, {}
     model = build_model(pretrained=False, device=device)
     for k in ARMS:
@@ -153,7 +155,8 @@ def main():
         predictions[k] = evaluate_model(model, meta, images, labels, device)
     history = pair["history"]
     training = {k: pair[k] for k in ("initial_sha256", "device", "num_workers", "torch_version")}
-    training.update(RECIPE, final_sha256=hashes,
+    training.update(pair["recipe"], final_sha256=hashes, split_seed=SPLIT_SEED,
+                    train_ids_sha256=train_hash, split_reconstructed=legacy,
                     sigma_counts=np.sum([r["sigma_counts"] for r in history], axis=0).tolist(),
                     training_seconds=round(sum(r["seconds"] for r in history), 2))
     result = summarize(predictions["clean"], predictions["aug"])
@@ -161,11 +164,40 @@ def main():
                   split_hashes={k: meta["split_hashes"][k] for k in ("noisy", "clean_train")},
                   fixed_probe_C=LR_C_CLEAN, evaluation_device=device,
                   interval="Pointwise 95% paired t across images, conditional on one trained pair.")
-    plot_matched(result)
-    save_json(ACT_DIR / "matched_noise_results.json", result)
-    log = ROOT / "audit" / "matched_train_log.jsonl"
+
+    suffix = matched_suffix(seed)
+    save_json(ACT_DIR / f"matched_noise{suffix}_results.json", result)
+    log = ROOT / "audit" / f"matched_train{suffix}_log.jsonl"
     log.write_bytes("".join(json.dumps(r, allow_nan=False) + "\n" for r in history).encode("utf8"))
-    print("Matched primary endpoint:", result["by_sigma"][f"{PRIMARY:g}"])
+    print("Matched primary endpoint:", seed, result["by_sigma"][f"{PRIMARY:g}"])
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("--device", choices=("cpu", "cuda"), default="cuda" if torch.cuda.is_available() else "cpu")
+    mode = ap.add_mutually_exclusive_group()
+    mode.add_argument("--seed", type=int, choices=MATCHED_SEEDS, help="Evaluate one pair without updating the summary")
+    mode.add_argument("--summarize-only", action="store_true", help="Rebuild from per-seed result JSON files")
+    args = ap.parse_args()
+    if not args.summarize_only:
+        meta = load_meta()
+        test = torchvision.datasets.CIFAR10(root=str(ROOT / "data"), train=False, download=False)
+        labels = np.asarray(test.targets)
+        check_splits(meta, labels)
+        images = torch.from_numpy(test.data).permute(0, 3, 1, 2).contiguous().float() / 255
+        # The first checkpoint predates storage of the split hash. Reconstruct the
+        # original loader with its fixed split seed and check newer runs against it.
+        loader, _, _ = make_train_val_loaders(ROOT, num_workers=0, seed=SPLIT_SEED)
+        train_hash = ids_hash(loader.dataset.indices)
+        del loader
+        seeds = (args.seed,) if args.seed is not None else MATCHED_SEEDS
+        for seed in seeds:
+            evaluate_pair(seed, args.device, meta, images, labels, train_hash)
+    if args.seed is None:
+        result = load_summary(ACT_DIR)
+        plot_matched(result)
+        save_json(ACT_DIR / "matched_seed_summary.json", result)
+        print("Across-seed results:", result["by_sigma"][f"{PRIMARY:g}"]["gain"])
 
 
 if __name__ == "__main__":

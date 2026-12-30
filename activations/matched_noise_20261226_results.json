@@ -1,0 +1,215 @@
+{
+  "full_clean_test": {
+    "clean": 0.9199,
+    "aug": 0.9047,
+    "delta_ci95": [
+      -0.0152,
+      -0.02098766403282799,
+      -0.00941233596717201
+    ],
+    "n_images": 10000,
+    "trials": 1,
+    "images_higher": 361,
+    "images_lower": 513
+  },
+  "by_sigma": {
+    "0": {
+      "clean": 0.9233333333333333,
+      "aug": 0.9093333333333333,
+      "delta_ci95": [
+        -0.014,
+        -0.028252425763467443,
+        0.0002524257634674426
+      ],
+      "n_images": 1500,
+      "trials": 1,
+      "images_higher": 49,
+      "images_lower": 70
+    },
+    "0.01": {
+      "clean": 0.9108222222222222,
+      "aug": 0.9105777777777778,
+      "delta_ci95": [
+        -0.0002444444444444445,
+        -0.012904541907989979,
+        0.01241565301910109
+      ],
+      "n_images": 1500,
+      "trials": 30,
+      "images_higher": 147,
+      "images_lower": 98
+    },
+    "0.02": {
+      "clean": 0.8718222222222223,
+      "aug": 0.9091333333333333,
+      "delta_ci95": [
+        0.037311111111111114,
+        0.023871896516882388,
+        0.05075032570533984
+      ],
+      "n_images": 1500,
+      "trials": 30,
+      "images_higher": 279,
+      "images_lower": 115
+    },
+    "0.03": {
+      "clean": 0.8047777777777778,
+      "aug": 0.9070222222222222,
+      "delta_ci95": [
+        0.10224444444444444,
+        0.0866233106500424,
+        0.11786557823884648
+      ],
+      "n_images": 1500,
+      "trials": 30,
+      "images_higher": 496,
+      "images_lower": 107
+    },
+    "0.05": {
+      "clean": 0.6076,
+      "aug": 0.8975777777777778,
+      "delta_ci95": [
+        0.2899777777777778,
+        0.26965895635840664,
+        0.3102965991971489
+      ],
+      "n_images": 1500,
+      "trials": 30,
+      "images_higher": 908,
+      "images_lower": 85
+    },
+    "0.1": {
+      "clean": 0.2566,
+      "aug": 0.8688888888888889,
+      "delta_ci95": [
+        0.6122888888888889,
+        0.5911354023968832,
+        0.6334423753808945
+      ],
+      "n_images": 1500,
+      "trials": 30,
+      "images_higher": 1272,
+      "images_lower": 74
+    },
+    "0.2": {
+      "clean": 0.13571111111111112,
+      "aug": 0.7977111111111111,
+      "delta_ci95": [
+        0.662,
+        0.6426208289191108,
+        0.6813791710808893
+      ],
+      "n_images": 1500,
+      "trials": 30,
+      "images_higher": 1394,
+      "images_lower": 72
+    },
+    "0.3": {
+      "clean": 0.12104444444444444,
+      "aug": 0.7076,
+      "delta_ci95": [
+        0.5865555555555556,
+        0.5654281578656898,
+        0.6076829532454214
+      ],
+      "n_images": 1500,
+      "trials": 30,
+      "images_higher": 1350,
+      "images_lower": 119
+    },
+    "0.4": {
+      "clean": 0.11602222222222222,
+      "aug": 0.5986,
+      "delta_ci95": [
+        0.48257777777777777,
+        0.4614254102762507,
+        0.5037301452793048
+      ],
+      "n_images": 1500,
+      "trials": 30,
+      "images_higher": 1322,
+      "images_lower": 133
+    }
+  },
+  "fixed_probes": {
+    "layer3": {
+      "clean": 0.26486666666666664,
+      "aug": 0.8280222222222222,
+      "delta_ci95": [
+        0.5631555555555555,
+        0.542128453076145,
+        0.584182658034966
+      ],
+      "n_images": 1500,
+      "trials": 30,
+      "images_higher": 1284,
+      "images_lower": 79
+    },
+    "pool": {
+      "clean": 0.26406666666666667,
+      "aug": 0.8495111111111111,
+      "delta_ci95": [
+        0.5854444444444445,
+        0.5644323746058791,
+        0.60645651428301
+      ],
+      "n_images": 1500,
+      "trials": 30,
+      "images_higher": 1257,
+      "images_lower": 82
+    }
+  },
+  "gain_change_ci95": [
+    0.6262888888888889,
+    0.6027273695148287,
+    0.649850408262949
+  ],
+  "training": {
+    "initial_sha256": {
+      "clean": "a8c6f2072eaaf34b6ba0947c8548b0688ff0860316f68e95d093379f4ac89093",
+      "aug": "a8c6f2072eaaf34b6ba0947c8548b0688ff0860316f68e95d093379f4ac89093"
+    },
+    "device": "NVIDIA GeForce RTX 4060 Laptop GPU",
+    "num_workers": 2,
+    "torch_version": "2.8.0+cu128",
+    "epochs": 160,
+    "batch_size": 128,
+    "lr": 0.1,
+    "momentum": 0.9,
+    "wd": 0.0005,
+    "seed": 20261226,
+    "model_revision": "786c16252c0fc58ee9adac063f8337cc4a7a497a",
+    "noisy_sigmas": [
+      0.0,
+      0.02,
+      0.05,
+      0.1,
+      0.2
+    ],
+    "clean_sigma": 0.0,
+    "final_sha256": {
+      "clean": "8f6d63585cf5dccc04f2fb848d4e63dab299fc9da0b11e2f2e2cf06954416397",
+      "aug": "a5a07517073ebd31087a41dff39c669cfe559549c21f1f15a2361db72289857a"
+    },
+    "split_seed": 20261225,
+    "train_ids_sha256": "da48e67ab549b28c392adc2e84218b90d7929640c811d7b47d938869d87ef283",
+    "split_reconstructed": false,
+    "sigma_counts": [
+      1438336,
+      1439963,
+      1440318,
+      1440630,
+      1440753
+    ],
+    "training_seconds": 1475.94
+  },
+  "primary_sigma": 0.1,
+  "noise_seed": 51000,
+  "split_hashes": {
+    "noisy": "304ca5df25d6eea2c6c0c5a862ad9a8b1b5981fd1b3f3e3d804d02929958a7da",
+    "clean_train": "cc889b804012952c38d9233f8026864045787b920d55c3545e33509ce398a5e2"
+  },
+  "fixed_probe_C": 1.0,
+  "evaluation_device": "cuda",
+  "interval": "Pointwise 95% paired t across images, conditional on one trained pair."
+}

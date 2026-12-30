@@ -22,7 +22,7 @@
 3. **在带噪数据上重拟合线性探针可以提高十分类正确率**。$\sigma=0.1$ 时，`pool` 重拟合探针达到 {{get:dec.by_layer.pool.per_sigma.0.1.acc.lr_noise_refit_cv|pct:2}}，比网络高 {{get:dec.by_layer.pool.per_sigma.0.1.diff_vs_net_ci95.lr_noise_refit_cv.0|pp:2}} 个百分点。与低噪声下采用同一重拟合流程的结果相比，正确率仍然较低。这个差距衡量当前线性读出的表现，不能换算为丢失了多少类别信息。
 4. **打乱试次后的表现取决于能否重训解码器**。在 `pool` 层，沿用原始解码器时，五种群体规模的正确率都下降。在打乱数据上重新训练后，$N=4,8$ 时正确率仍低于原始组，$N=16,32,64$ 时高于原始组。
 5. **噪声来源决定相关结构，而非仅决定总方差**。独立逐元素随机掩码几乎不产生跨单元噪声相关；通道共享掩码在注入层内部产生相关结构并在该层提升去相关收益，但经空间平均到 `pool` 后跨通道相关消失。注入外部像素噪声则通过共享感受野把跨通道涨落耦合起来，使去相关收益一直延续到 `pool`。
-6. **固定其他训练条件后，噪声增强提高了带噪图像的分类正确率**。在同一初始权重和同一批训练图像上，$\sigma=0.1$ 时干净训练组与噪声增强组的正确率分别为 {{get:matched.by_sigma.0.1.clean|pct:2}} 和 {{get:matched.by_sigma.0.1.aug|pct:2}}。两者相差 {{get:matched.by_sigma.0.1.delta_ci95|ppci:2}} 个百分点（增强减干净，方括号为底图配对 95% 置信区间）。在全部干净测试图像上，差值为 {{get:matched.full_clean_test.delta_ci95.0|spp:2}} 个百分点。结论限于本次训练种子。
+6. **在 $\sigma=0.1$ 时，三个训练种子下的噪声增强组均有更高的分类正确率**。干净训练组与增强组的平均正确率分别为 {{get:matched.by_sigma.0.1.clean|pct:2}} 和 {{get:matched.by_sigma.0.1.aug|pct:2}}。增强组平均高出 **{{get:matched.by_sigma.0.1.gain.mean|pp:2}} 个百分点**，三个差值的样本标准差为 {{get:matched.by_sigma.0.1.gain.sd|pp:2}} 个百分点，范围为 {{get:matched.by_sigma.0.1.gain.min|pp:2}} 至 {{get:matched.by_sigma.0.1.gain.max|pp:2}} 个百分点。在全部干净测试图像上，增强组减干净组的平均差值为 {{get:matched.full_clean_test.gain.mean|spp:2}} 个百分点。
 
 ---
 
@@ -39,7 +39,7 @@
 | RQ4 噪声相关 | `pool` 全部 64 个通道，打乱后相对原始组的正确率差（百分点） | 固定 {{get:noise.shuffle_cv.layers.pool.delta_fixed_minus_orig.4\|spp:2}} [{{get:noise.shuffle_cv.layers.pool.delta_fixed_ci95.4.0\|spp:2}}, {{get:noise.shuffle_cv.layers.pool.delta_fixed_ci95.4.1\|spp:2}}]，重训 {{get:noise.shuffle_cv.layers.pool.delta_shuf_minus_orig.4\|spp:2}} [{{get:noise.shuffle_cv.layers.pool.delta_ci95.4.0\|spp:2}}, {{get:noise.shuffle_cv.layers.pool.delta_ci95.4.1\|spp:2}}] | 固定解码器时下降，重训后高于原始组 |
 | 变异性来源 | $N=64$ 时 `layer3` 去相关收益：像素噪声 / 逐元素掩码 / 通道掩码 | {{get:ino.shuffle_cv_compare.layers.layer3.pixel.delta_acc.3\|spp:2}} / {{get:ino.shuffle_cv_compare.layers.layer3.elem.delta_acc.3\|spp:2}} / {{get:ino.shuffle_cv_compare.layers.layer3.channel.delta_acc.3\|spp:2}}（单位：百分点） | 打乱效应随噪声来源与解码层变化 |
 | 连续旋转调谐 | $\sigma=0.05$ `pool` 留出 $R^2$ 中位 / CRB 等效 RMSE / 实测 MLE RMSE 中位 | $R^2={{get:rot.pilot_gate_sigma_005.pool.median_heldout_R2\|num:3}}$；CRB {{get:rot.results_by_sigma.0.05.pool.median_rmse_crb_equiv_deg\|num:2}}°，实测 MLE {{get:rot.results_by_sigma.0.05.pool.median_rmse_mle_deg\|num:2}}° | 存在强连续调谐；CRB 与实测差距可由相关、模型失配与多峰跳变定量解释 |
-| 噪声增强训练 | 同初始化、同批次训练下的十分类正确率差（增强减干净） | 全部干净测试图像 {{get:matched.full_clean_test.delta_ci95.0|spp:2}} 个百分点，$\sigma=0.1$ 时 {{get:matched.by_sigma.0.1.delta_ci95.0|spp:2}} 个百分点 | 本次训练的带噪增益伴随干净正确率下降 |
+| 噪声增强训练 | 三组配对训练的平均十分类正确率差（增强减干净） | 全部干净测试图像 {{get:matched.full_clean_test.gain.mean|spp:2}} 个百分点，$\sigma=0.1$ 时 {{get:matched.by_sigma.0.1.gain.mean|spp:2}} 个百分点 | 带噪识别改善，干净图像上的平均正确率下降 |
 
 ---
 
@@ -55,7 +55,7 @@
 | RQ4 噪声相关 | 噪声相关强度与空间结构如何？去掉跨单元试次共变（trial-shuffle）后群体线性解码变好还是变差？ | 信号相关 SC、噪声相关 NC、控制空间距离的偏相关、试次打乱后固定解码器与重训解码器的配对比较 | p65（SC/NC 定义），p66–68（Bad/Good noise 几何与相关强度 $c$ 对信息随 $N$ 变化的影响） |
 | 扩展 E1：相关强度与来源 | 相关从 0 连续插值到经验协方差时解码如何变化？内部掩码与外部像素噪声的相关结构是否相同？ | $\Sigma(\rho)=(1-\rho)D+\rho\Sigma_{\mathrm{real}}$ 矩匹配模拟、逐元素/通道共享随机掩码、等迹协方差激活噪声注入探针 | p65–68 延伸；与 Pan et al. (2024)、Preble et al. (2026) 对话 |
 | 扩展 E2：连续旋转与 CRB | 人工单元是否有连续变量（旋转角）调谐？高斯 MLE 与圆重心 COM 谁更准？实测误差与 CRB 差多少、为什么？ | 傅里叶级数调谐拟合、奇偶试次分半验证、圆环 MLE、圆重心 COM、Fisher 信息 $I_F(\theta)$ 与 CRB、独立高斯模拟基准 | p39–40（方向调谐与群体向量示意），p44（COM），p48–49（Fisher 信息与 Cramér–Rao 下界） |
-| 扩展 E3：训练分布与泛化 | 噪声下崩溃是架构极限还是训练分布问题？核心结论对底图抽样与噪声概率分布形状是否稳健？ | 同初始化配对训练、预训练基线与增强模型比较、增强模型内部干净固定/重拟合探针、独立新底图池、均匀分布像素噪声 | L4 解码与噪声相关结论的外部效度检验；训练集外泛化边界 |
+| 扩展 E3：训练分布与泛化 | 噪声下崩溃是架构极限还是训练分布问题？核心结论对底图抽样与噪声概率分布形状是否稳健？ | 三个种子下的同初始化配对训练、预训练基线与增强模型比较、增强模型内部干净固定/重拟合探针、独立新底图池、均匀分布像素噪声 | L4 解码与噪声相关结论的外部效度检验；训练集外泛化边界 |
 
 ---
 
@@ -570,31 +570,37 @@ CRB 等效 RMSE 参考为 $\sqrt{\mathrm{CRB}(\theta)}$（$\theta$ 处局部无�
 
 ### 10.1 训练时加入像素噪声对分类和表征的影响
 
-同架构的预训练模型和从零训练的增强模型在初始化及训练流程上有差异。为了分离训练噪声的影响，我们从同一个初始 ResNet-20 复制出两个模型。两组在同一训练循环中逐批接收相同的图像、标签、裁剪和翻转结果。干净组直接标准化，增强组在标准化前加入随机强度的像素噪声。两组分别更新参数，优化器配置和学习率计划完全相同。
+为分离训练噪声的影响，我们对三个随机种子分别训练一对 ResNet-20。每对模型由同一套初始权重复制而来，在同一训练循环中逐批接收相同的图像、标签、裁剪和翻转结果。干净组直接标准化，增强组在标准化前加入随机强度的像素噪声。两组分别更新参数，优化器配置和学习率计划完全相同。
 
-训练使用 `{{get:matched.training.device|raw}}` 和 PyTorch `{{get:matched.training.torch_version|raw}}`，随机种子为 `{{get:matched.training.seed|int}}`。两组初始权重的 SHA-256 校验值相同，最终权重不同，记录见 `activations/matched_noise_results.json`。`audit/matched_train_log.jsonl` 保存每轮实际噪声档计数、训练指标和内部验证指标。
+训练种子为 `{{get:matched.seeds.0|int}}`、`{{get:matched.seeds.1|int}}` 和 `{{get:matched.seeds.2|int}}`。更换种子会改变初始化、批次顺序、裁剪、翻转和训练噪声。三次实验固定训练与验证划分（划分种子 `{{get:matched.training.split_seed|int}}`）、测试底图及测试噪声，因此可观察训练随机性带来的波动。训练使用 `{{get:matched.devices|raw}}` 和 PyTorch `{{get:matched.training.torch_version|raw}}`。
+
+`activations/matched_noise*_results.json` 记录权重和数据划分的 SHA-256 校验值。每对模型的初始权重相同、最终权重不同，三对之间的初始权重各不相同。本次存档中，首次训练的检查点未保存训练图像索引的校验值，评估时按原划分规则重建，后两次则与训练时保存的校验值核对。`audit/matched_train*_log.jsonl` 保存逐轮噪声档计数和训练、验证指标。
 
 | 配对训练设置 | 两组共用的条件与噪声干预 |
 | --- | --- |
-| 拟合数据 | 只用 CIFAR-10 **训练集**的 50,000 张分层划分为 **45,000 张训练**（每类 4,500 张）+ **5,000 张内部验证**（每类 500 张）；CIFAR-10 测试集**从不参与训练、超参调节或 checkpoint 挑选** |
+| 网络训练数据 | 将 CIFAR-10 训练集的 50,000 张图像分层划分为 **45,000 张训练图像**（每类 4,500 张）和 **5,000 张内部验证图像**（每类 500 张）。网络训练、调参和权重选取均不使用测试集 |
 | 训练噪声 | 干净组 $\sigma=0$。增强组为每个样本独立地从 $\{0,0.02,0.05,0.1,0.2\}$ 等概率抽取 $\sigma$，加高斯噪声后将像素截断至 $[0,1]$ |
 | 常规图像增广与顺序 | 标准 `RandomCrop(32, padding=4)` + `RandomHorizontalFlip` 在加噪前施加；顺序为：随机裁剪/翻转 → 加像素高斯噪声 → 截断 $[0,1]$ → 通道标准化 |
 | 优化器与学习率 | SGD，初始学习率 `lr=0.1`，动量 `momentum=0.9`，权重衰减 `weight_decay=5e-4`，余弦退火 `CosineAnnealingLR(T_max=160)` 降至 0；交叉熵损失，AMP 混合精度，批大小 128 |
-| 权重选取 | 预先指定第 {{get:matched.training.epochs|int}} 轮，两组均用终点权重。验证集仅用于监测，测试集仅用于最终评估 |
+| 权重选取 | 预先指定第 {{get:matched.training.epochs|int}} 轮，六个网络均用终点权重。验证集仅用于监测 |
 | 测试配对 | 使用主实验同一批 {{get:matched.by_sigma.0.1.n_images|int}} 张底图和相同的噪声种子，每档带噪条件下每图 {{get:matched.by_sigma.0.1.trials|int}} 个试次。每个模型在相同底图、档位、试次上接收相同输入 |
 
-#### 同初始化的配对结果
+#### 三个训练种子下的配对结果
 
-![图 19 补充。配对训练的十分类正确率及逐底图差值区间](figures/fig19_matched_training.png)
+主要指标为 $\sigma=0.1$ 的十分类正确率差（增强组减干净组，单位为百分点）。在每个训练种子下，先对每张底图的重复试次取平均，再按底图配对计算差值。下表方括号及图中误差线为每对模型按底图计算的配对差值 95% 置信区间（$t$ 区间），只反映这对模型在不同底图上的变异。
+
+{{table:matched_by_seed}}
+
+![图 19 补充。左图为三个训练种子的平均正确率，右图为各对模型在 σ=0.1 下的正确率差、底图区间与跨种子均值](figures/fig19_matched_training.png)
+
+跨种子汇总时，每对模型贡献一个差值，三次等权取平均。下表最后三列给出差值的均值、样本标准差（分母为 $3-1$）和实际最小值至最大值，单位均为百分点。差值由未取整的正确率计算。各噪声档共用同一批 1,500 张底图，$\sigma=0.1$ 以外的各档用于描述性能随测试噪声的变化。
 
 {{table:matched_training}}
 
-以 $\sigma=0.1$ 的十分类正确率差为主要指标。先对同一底图的重复试次取平均，再计算增强组减去干净组的差值。表和图中每档给出底图配对 $t$ 区间，其他噪声档作描述性参照。区间反映给定这两个模型时的底图抽样变异，不包含重新训练的不确定性。
-
-- **带噪识别**。$\sigma=0.1$ 时，两组正确率分别为 {{get:matched.by_sigma.0.1.clean|pct:2}} 和 {{get:matched.by_sigma.0.1.aug|pct:2}}，差值为 **{{get:matched.by_sigma.0.1.delta_ci95|ppci:2}} 个百分点**。其中 {{get:matched.by_sigma.0.1.images_higher|int}} 张底图上增强组的试次正确率较高，{{get:matched.by_sigma.0.1.images_lower|int}} 张较低。
-- **相同底图上的变化**。表中 $\sigma=0$ 使用同一批 1,500 张底图。逐图计算 $\sigma=0.1$ 的组间差值再减去 $\sigma=0$ 的组间差值，均值及 95% 区间为 {{get:matched.gain_change_ci95|ppci:2}} 个百分点。
-- **全部干净测试图像**。另在全部 10,000 张干净测试图像上，干净组正确率为 {{get:matched.full_clean_test.clean|pct:2}}，增强组为 {{get:matched.full_clean_test.aug|pct:2}}，差值为 {{get:matched.full_clean_test.delta_ci95|ppci:2}} 个百分点。该集合包含表中的 1,500 张底图。
-- **中间表征**。在同一批 1,400 张 `clean_train` 图像上为两个模型的各层分别拟合线性探针，随后冻结参数，测试 $\sigma=0.1$ 下的十分类正确率。`layer3` 从 {{get:matched.fixed_probes.layer3.clean|pct:2}} 到 {{get:matched.fixed_probes.layer3.aug|pct:2}}，`pool` 从 {{get:matched.fixed_probes.pool.clean|pct:2}} 到 {{get:matched.fixed_probes.pool.aug|pct:2}}。增强组的中间特征也更容易被干净图像上训练的读出器利用。
+- **带噪识别**。$\sigma=0.1$ 时，三次配对的正确率差均为正，均值为 **{{get:matched.by_sigma.0.1.gain.mean|spp:2}} 个百分点**，种子间样本标准差为 {{get:matched.by_sigma.0.1.gain.sd|pp:2}} 个百分点。在较弱的 $\sigma=0.01$ 下，差值从 {{get:matched.by_sigma.0.01.gain.min|spp:2}} 到 {{get:matched.by_sigma.0.01.gain.max|spp:2}} 个百分点，三次结果方向不一致。
+- **同一批底图上的变化**。在每个种子下，用 $\sigma=0.1$ 时的组间差值减去 $\sigma=0$ 时的组间差值。三次的平均变化为 {{get:matched.gain_change.mean|spp:2}} 个百分点，种子间样本标准差为 {{get:matched.gain_change.sd|pp:2}} 个百分点。
+- **全部干净测试图像**。在全部 10,000 张干净测试图像上，干净组与增强组的平均正确率分别为 {{get:matched.full_clean_test.clean|pct:2}} 和 {{get:matched.full_clean_test.aug|pct:2}}，平均差值为 {{get:matched.full_clean_test.gain.mean|spp:2}} 个百分点，种子间样本标准差为 {{get:matched.full_clean_test.gain.sd|pp:2}} 个百分点。该集合包含上表的 1,500 张底图。
+- **中间表征**。在同一批 1,400 张 `clean_train` 图像上为每个模型的各层分别拟合线性探针，随后冻结参数，在另一批底图上测试 $\sigma=0.1$ 下的十分类正确率。按干净组、增强组的顺序，`layer3` 的平均正确率分别为 {{get:matched.fixed_probes.layer3.clean|pct:2}}、{{get:matched.fixed_probes.layer3.aug|pct:2}}，`pool` 分别为 {{get:matched.fixed_probes.pool.clean|pct:2}}、{{get:matched.fixed_probes.pool.aug|pct:2}}。两层的组间差值在三个种子间的样本标准差分别为 {{get:matched.fixed_probes.layer3.gain.sd|pp:2}} 和 {{get:matched.fixed_probes.pool.gain.sd|pp:2}} 个百分点。
 
 #### 服务器预训练基线与 M10-D 的补充比较
 
@@ -654,11 +660,11 @@ CRB 等效 RMSE 参考为 $\sqrt{\mathrm{CRB}(\theta)}$（$\theta$ 处局部无�
 
 ### 11.2 扩展分析串起的统一机制链
 
-第 8–10 节分别考察了噪声来源、连续刺激解码与训练分布。第 10.1 节中，训练噪声效应以同初始化的配对实验为依据。
+第 8–10 节分别考察了噪声来源、连续刺激解码与训练分布。第 10.1 节中，训练噪声效应以三个种子下的配对实验为依据。
 
 1. **噪声来源与跨单元相关（E1）**：输入端像素噪声因为被不同通道的感受野共同读取，在网络深层产生了跨通道共享的试次涨落；测试时独立加的随机失活掩码主要产生私有噪声。由此解释了为什么分别重训后的去相关收益在像素噪声下一直延伸到 `pool`（{{get:ino.shuffle_cv_compare.layers.pool.pixel.delta_acc.3|spp:2}} 个百分点），而在掩码条件下只停留在注入层内部（`layer3` 通道掩码 {{get:ino.shuffle_cv_compare.layers.layer3.channel.delta_acc.3|spp:2}} 个百分点，`pool` 降到接近 0）。等总方差的注入实验中，不同协方差结构对分类的影响也有差异。对于固定读出，$\mathbf w^\top\mathbf K\mathbf w$ 给出判别分数的噪声方差。它能否解释分别重训后打乱效应的符号变化，还需直接测量。
 2. **连续刺激下的理论边界由假设前提决定（E2）**：CNN 单元对旋转角有真实、跨试次可复现的调谐（留出 $R^2$ 中位分别为 `layer3` {{get:rot.pilot_gate_sigma_005.layer3.median_heldout_R2|num:2}}、`pool` {{get:rot.pilot_gate_sigma_005.pool.median_heldout_R2|num:2}}），群体高斯 MLE 明显优于简单圆重心 COM；Fisher 信息公式本身经独立高斯模拟基准验证准确（`layer3` 模拟 MSE/CRB 为 {{get:rot.results_by_sigma.0.05.layer3.median_ratio_mse_sim_to_crb|num:3}}）。真实误差远超 CRB 并非“理论失效”，而是同时叠加了跨单元同步噪声相关、有限阶傅里叶曲线拟合失配与环形多峰似然的全局跳峰误差（CRB 只约束局部无偏方差，本就不约束多峰离群跳变）。
-3. **训练分布与带噪识别（E3）**。相同初始化、同一批训练图像下，增强组在 $\sigma=0.1$ 的十分类正确率高出 {{get:matched.by_sigma.0.1.delta_ci95.0|pp:2}} 个百分点。两层的干净固定探针均有改善。该结果支持训练噪声影响中间表征的可读性，具体的噪声方向与判别方向仍需直接测量。
+3. **训练分布与带噪识别（E3）**。更换训练随机种子后，三次配对均观察到增强组在 $\sigma=0.1$ 的十分类正确率更高，平均高出 {{get:matched.by_sigma.0.1.gain.mean|pp:2}} 个百分点。两层的干净固定探针均有改善。该结果支持训练噪声影响中间表征的可读性，具体的噪声方向与判别方向仍需直接测量。
 
 ### 11.3 对神经科学类比的启示：什么可以借鉴，什么不能照搬
 
@@ -680,7 +686,7 @@ CRB 等效 RMSE 参考为 $\sqrt{\mathrm{CRB}(\theta)}$（$\theta$ 处局部无�
 4. **内部掩码只做了单层注入与未重训网络**：内部随机掩码只在 `layer3` 输出注入且基线模型没有按 dropout 训练（Pan et al., 2024 的模型在训练中使用 dropout）。掩码组 $\mathrm{CV}^2$ 与像素噪声也只是网格最接近匹配（高出约 {{get:computed.cv2_elem_excess_pct|num:1}}%–{{get:computed.cv2_chan_excess_pct|num:1}}%），并非精确等 CV²。后续可在训练中引入通道 dropout、并对掩码概率做连续细网格扫描实现 $\mathrm{CV}^2$ 精确匹配（误差 <1%），再在多层同时注入，检验跨层累积的相关结构。
 5. **激活噪声探针未优化协方差**：Preble 探针只测试了三种先验固定的协方差（单位阵、`S_sig`、`S_noise`），没有按 Preble 原方法用“目标扰动下修改图与干净图的协方差差”来构造噪声，也没有测试对抗攻击。负结果只否定“任意固定结构噪声都能提升抗噪”，不否定 Preble 的优化协方差方法。后续若要真正复现 Preble，应按其原论文协方差公式构造针对特定扰动的噪声并在相同扰动族上评估。
 6. **连续旋转任务底图数较少、似然曲线为有限阶傅里叶近似**：`rot` 池只有 20 张底图（旋转基准每个角度组合本身试次多，但跨底图样本量为 20，底图间中位数代表性有限），调谐拟合采用 $M=3$ 且假设跨角度同方差 $v_u$；未估计跨角度方差函数 $v_u(\theta)$ 与非独立高斯全协方差似然，也未计算非局部下界（如 Barankin 界）。后续可扩充旋转底图至 100 张（需更大划分池或复用已验证独立划分），拟合异方差高斯调谐模型与全协方差高斯似然，分离方差调制与曲线形状对 CRB 的贡献。
-7. **配对训练只有一个随机种子**。第 10.1 节控制了初始化、数据顺序、裁剪翻转和优化器设置。模型对只采用一种增强分布及一个训练终点。还需在多个独立初始化下分别配对训练，才能评估增益在不同训练种子间的波动。服务器上的预训练基线与 M10-D 仍属非匹配对照。
+7. **训练重复次数有限**。第 10.1 节的三次配对可以描述本次训练种子之间的波动。只有三个种子，标准差本身仍有较大不确定性。三次使用相同的数据划分、一种训练噪声分布和同一训练终点，无法据此推断换用其他划分、架构或训练方案后的效果。服务器预训练基线与 M10-D 的比较另作补充。
 8. **计算环境与复现范围**。跨硬件或软件版本复算时，边界试次的判决可能改变，进而影响插值阈值或可测单元数。`build_report.py --verify` 检查报告与当前结果文件能否一致重建。跨环境复算仍需单独核对数据和数值。
 
 ---
@@ -701,7 +707,7 @@ export TORCH_HOME=/path/to/bigdisk/torch_cache
 # 完整流程会提取激活、训练 M10-D 及配对模型、运行 11 项分析并生成报告
 python src/run_all.py
 
-# 已有激活、checkpoints/m10d_final.pt 和 checkpoints/matched_noise.pt 时可跳过前两步
+# 跳过前两步需要全部激活、checkpoints/m10d_final.pt 和三个种子各自的 matched_noise*.pt
 # 即使 --skip-extract，也会先逐包校验 manifest、数组形状、底图集合、trial 与标签
 python src/run_all.py --skip-extract --skip-train
 
@@ -709,7 +715,7 @@ python src/run_all.py --skip-extract --skip-train
 python src/build_report.py --verify
 ```
 
-报告的 25 张结果表由 `src/export_tables.py` 从 `activations/` 下的结果 JSON 生成。重算分析后执行 `python src/build_report.py` 更新表格及正文中通过模板引用的数字。`--verify` 逐字节检查报告（含内嵌表格）和 README 与模板生成结果是否一致。第 3.5 节的服务器耗时和训练指标固定读取 `audit/` 存档，本机日志保存在 `logs/`。
+报告的 26 张结果表由 `src/export_tables.py` 从 `activations/` 下的结果 JSON 生成。重算分析后执行 `python src/build_report.py` 更新表格及正文中通过模板引用的数字。`--verify` 逐字节检查报告（含内嵌表格）和 README 与模板生成结果是否一致。第 3.5 节的服务器耗时和训练指标固定读取 `audit/` 存档，本机日志保存在 `logs/`。
 
 ### 13.2 分析脚本、结果 JSON 与图表对照表
 
@@ -725,7 +731,7 @@ python src/build_report.py --verify
 | `analyze_internal_noise.py` | `internal_noise_results.json` | `fig16`–`fig17` | 扩展 E1.2–E1.3（第 8.2–8.3 节） |
 | `analyze_continuous_stimulus.py` | `rotation_results.json` | `fig18` | 扩展 E2（第 9 节） |
 | `train_noise_aug.py` + `analyze_noise_aug.py` | `audit/m10d_train_log.jsonl` + `noise_aug_results.json`（权重 `checkpoints/m10d_final.pt`） | `fig19_noise_augmentation_robustness` | 扩展 E3.1（第 10.1 节） |
-| `train_matched.py` + `analyze_matched.py` | `audit/matched_train_log.jsonl` + `matched_noise_results.json`（权重 `checkpoints/matched_noise.pt`） | `fig19_matched_training` | 配对训练及固定探针（第 10.1 节） |
+| `train_matched.py` + `analyze_matched.py` + `matched_summary.py` | `audit/matched_train*_log.jsonl`、`matched_noise*_results.json`、`matched_seed_summary.json`（权重 `checkpoints/matched_noise*.pt`） | `fig19_matched_training` | 三次配对训练及固定探针（第 10.1 节） |
 | `analyze_robustness.py` | `robustness_results.json` | `fig20` | 扩展 E3.2（第 10.2 节） |
 | 公共基础设施 | `config.py`、`data_utils.py`、`stats_utils.py`、`spawn_cv.py`、`run_all.py`、`export_tables.py`、`build_report.py` | 全部图样式与表格/报告生成 | 全文 |
 

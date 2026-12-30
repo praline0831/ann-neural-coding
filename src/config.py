@@ -26,6 +26,14 @@ N_UNITS_PER_LAYER = 512
 N_POOL_UNITS = 64
 UNIT_SEED = 1234
 SPLIT_SEED = 20261225
+# Keep the data split fixed when repeating the paired training experiment.
+MATCHED_SEEDS = (20261225, 20261226, 20261227)
+
+
+def matched_suffix(seed):
+    """Keep the historical file names for the first matched run."""
+    return "" if seed == MATCHED_SEEDS[0] else f"_{seed}"
+
 
 # Disjoint CIFAR-10 test splits (per class out of 1000 test images per class)
 N_CLEAN_PER_CLASS = 200          # 2000 clean images for templates / clean-fitted readouts

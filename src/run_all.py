@@ -4,7 +4,7 @@
 Usage from repo root:
   python src/run_all.py                      # full pipeline (extraction -> training -> analyses -> report)
   python src/run_all.py --skip-extract       # reuse existing activation bundle directories in activations/
-  python src/run_all.py --skip-train         # reuse m10d_final.pt and matched_noise.pt
+  python src/run_all.py --skip-train         # reuse m10d_final.pt and all three matched pairs
 
 Notes on cache/disk hygiene:
   * Large activation bundles (.npy dirs under activations/<name>/) and model checkpoints are
@@ -20,6 +20,8 @@ import subprocess
 import sys
 import time
 from pathlib import Path
+
+from config import MATCHED_SEEDS, matched_suffix
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -69,7 +71,8 @@ def main():
 
     device = args.device or ("cuda" if __import__("torch").cuda.is_available() else "cpu")
     if args.skip_train:
-        for name in ("m10d_final.pt", "matched_noise.pt"):
+        pairs = [f"matched_noise{matched_suffix(s)}.pt" for s in MATCHED_SEEDS]
+        for name in ["m10d_final.pt", *pairs]:
             if not (ROOT / "checkpoints" / name).is_file():
                 raise FileNotFoundError("--skip-train requires checkpoints/" + name)
     summary = {"device_for_forward": device, "steps": {}}
@@ -95,8 +98,10 @@ def main():
             "train_noise_aug.py",
             ["--epochs", "160", "--batch-size", "128", "--num-workers", "8", "--tag", "m10d", "--resume"],
             "train_noise_aug.log")
-        summary["steps"]["train_matched"] = run_step(
-            "train_matched.py", ["--device", device, "--resume"], "train_matched.log")
+        for seed in MATCHED_SEEDS:
+            summary["steps"][f"train_matched_{seed}"] = run_step(
+                "train_matched.py", ["--device", device, "--seed", str(seed), "--resume"],
+                f"train_matched_{seed}.log")
 
     # Analyses ordered by data dependencies (decoding_results.json before robustness report cross-ref; build_report last)
     analysis_scripts = [

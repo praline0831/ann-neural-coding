@@ -45,3 +45,16 @@ class ReportReproductionTest(unittest.TestCase):
         with patch.object(build_report, "load_json", mismatched_checkpoint):
             with self.assertRaisesRegex(ValueError, "epoch 160"):
                 build_report.generate(ROOT, write_tables=False)
+
+    def test_outdated_seed_summary_is_rejected(self):
+        read_json = build_report.load_json
+
+        def stale_summary(path):
+            data = read_json(path)
+            if path.name == "matched_seed_summary.json":
+                data["by_sigma"]["0.1"]["gain"]["sd"] += 0.1
+            return data
+
+        with patch.object(build_report, "load_json", stale_summary):
+            with self.assertRaisesRegex(ValueError, "summary is stale"):
+                build_report.generate(ROOT, write_tables=False)

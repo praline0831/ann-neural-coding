@@ -1,7 +1,7 @@
 {
   "pptx_filename": "L4_Project_汇报_原生可编辑.pptx",
-  "pptx_sha256": "97529e47d26255a4551ae7dc34bfb82100724ec12988ebd0ffc0f0007b712410",
-  "pptx_bytes": 262133,
+  "pptx_sha256": "c3089ad64035272a6cfd912957e65fda524dc8b9f01f1295055740e267a96a31",
+  "pptx_bytes": 262208,
   "native_inventory": {
     "slide_count": 28,
     "total_shapes": 626,
@@ -128,11 +128,11 @@
     },
     {
       "page": 15,
-      "title": "同初始化训练  ｜  σ=0.1 时增强组高出 57.90 个百分点",
+      "title": "三次配对训练  ｜  σ=0.1 时增强组平均高出 60.70 个百分点",
       "speaker": "成员 3",
       "kind": "必讲",
       "duration_sec": 65,
-      "notes_chars": 316
+      "notes_chars": 333
     },
     {
       "page": 16,
@@ -140,7 +140,7 @@
       "speaker": "成员 3",
       "kind": "必讲",
       "duration_sec": 60,
-      "notes_chars": 247
+      "notes_chars": 254
     },
     {
       "page": 17,
@@ -204,7 +204,7 @@
       "speaker": "成员 4（收尾）",
       "kind": "总结必讲",
       "duration_sec": 50,
-      "notes_chars": 217
+      "notes_chars": 225
     },
     {
       "page": 25,
@@ -242,7 +242,7 @@
   "com_export": {
     "pdf_path": "slides/L4_Project_汇报.pdf",
     "pdf_pages": 28,
-    "pdf_text_chars_extracted": 12900,
+    "pdf_text_chars_extracted": 12886,
     "pdf_raster_image_objects": 0,
     "pdf_first_page_fonts_sample": [
       {
@@ -266,11 +266,11 @@
         "basefont": "BCDHEE+MicrosoftYaHei"
       }
     ],
-    "qa_png_dir": "data/integrated-sdt-check/qa7",
+    "qa_png_dir": "data/integrated-sdt-check/qa8",
     "qa_png_count": 28,
     "overflow_count": 0,
     "overflows": []
   },
-  "pdf_sha256": "cf14651e33458b7ed989ae2e0f62f6e8ed1aee449e0a04751778eb81ce3303b3",
-  "pdf_bytes": 773374
+  "pdf_sha256": "6671c15dd00f75a2f1e12f9bcefb18ae14be94a1d7b7b888e74746c316a777aa",
+  "pdf_bytes": 773339
 }

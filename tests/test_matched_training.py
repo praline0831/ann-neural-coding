@@ -12,8 +12,9 @@ from torch import nn
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 import analyze_matched as experiment
+import matched_summary
 import train_matched
-from config import CONV_LAYERS, MEAN, STD
+from config import CONV_LAYERS, MATCHED_SEEDS, MEAN, STD, matched_suffix
 from data_utils import run_image_pass, to_aligned
 from stats_utils import paired_t_ci
 from train_noise_aug import train_step
@@ -74,13 +75,19 @@ class MatchedTrainingTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             experiment.paired_summary(clean, aug[:, :1])
 
-    def test_archived_pair_and_rejection_of_invalid_history(self):
-        result = json.loads((ROOT / "activations/matched_noise_results.json").read_text("utf8"))
+    def test_archived_pairs_and_rejection_of_invalid_history(self):
+        for seed in MATCHED_SEEDS:
+            with self.subTest(seed=seed):
+                self.check_archived_pair(seed)
+
+    def check_archived_pair(self, seed):
+        suffix = matched_suffix(seed)
+        result = json.loads((ROOT / f"activations/matched_noise{suffix}_results.json").read_text("utf8"))
         cfg = result["training"]
-        rows = (ROOT / "audit/matched_train_log.jsonl").read_text("utf8").splitlines()
+        rows = (ROOT / f"audit/matched_train{suffix}_log.jsonl").read_text("utf8").splitlines()
         pair = {"recipe": {k: cfg[k] for k in train_matched.RECIPE},
                 "initial_sha256": dict(cfg["initial_sha256"]), "history": [json.loads(r) for r in rows]}
-        experiment.validate_pair(pair)
+        experiment.validate_pair(pair, seed)
         np.testing.assert_array_equal(np.sum([r["sigma_counts"] for r in pair["history"]], axis=0),
                                       cfg["sigma_counts"])
         for r in [result["full_clean_test"], *result["by_sigma"].values(), *result["fixed_probes"].values()]:
@@ -90,8 +97,42 @@ class MatchedTrainingTests(unittest.TestCase):
             self.assertGreaterEqual(hi, diff)
         pair["initial_sha256"]["aug"] = "other"
         with self.assertRaisesRegex(ValueError, "Initial"):
-            experiment.validate_pair(pair)
+            experiment.validate_pair(pair, seed)
         pair["initial_sha256"] = cfg["initial_sha256"]
         pair["history"].pop()
         with self.assertRaisesRegex(ValueError, "160"):
-            experiment.validate_pair(pair)
+            experiment.validate_pair(pair, seed)
+
+    def test_across_seed_statistics_use_one_difference_per_pair(self):
+        act = ROOT / "activations"
+        summary = matched_summary.load_summary(act)
+        self.assertEqual(summary, json.loads((act / "matched_seed_summary.json").read_text("utf8")))
+        self.assertEqual(len(set(map(train_matched.checkpoint_path, MATCHED_SEEDS))), 3)
+        for name, key in [("primary", summary["by_sigma"]["0.1"]), ("full_clean", summary["full_clean_test"])]:
+            delta = np.array([r[name]["aug"] - r[name]["clean"] for r in summary["per_seed"]])
+            gain = key["gain"]
+            np.testing.assert_allclose([gain["mean"], gain["sd"], gain["min"], gain["max"]],
+                                       [delta.mean(), delta.std(ddof=1), delta.min(), delta.max()], atol=1e-12)
+
+    def test_incomparable_repetitions_are_rejected(self):
+        runs = [json.loads((ROOT / f"activations/matched_noise{matched_suffix(s)}_results.json").read_text("utf8"))
+                for s in MATCHED_SEEDS]
+        for bad in [runs[:2], [runs[0], runs[0], runs[2]]]:
+            with self.assertRaisesRegex(ValueError, "seed"):
+                matched_summary.summarize_runs(bad)
+        for field, value, error in [
+            ("train_ids_sha256", "wrong", "splits"),
+            ("initial_sha256", runs[0]["training"]["initial_sha256"], "Repeated"),
+        ]:
+            bad = copy.deepcopy(runs)
+            bad[1]["training"][field] = value
+            with self.assertRaisesRegex(ValueError, error):
+                matched_summary.summarize_runs(bad)
+        bad = copy.deepcopy(runs)
+        bad[2]["by_sigma"]["0.1"]["trials"] = 1
+        with self.assertRaisesRegex(ValueError, "trial counts"):
+            matched_summary.summarize_runs(bad)
+        row = runs[0]["by_sigma"]["0.1"]
+        row["clean"], row["aug"] = row["aug"], row["clean"]
+        with self.assertRaisesRegex(ValueError, "augmented minus clean"):
+            matched_summary.summarize_runs(runs)

@@ -7,14 +7,19 @@ import time
 
 import torch
 
-from config import CKPT_DIR, MEAN, MODEL_REVISION, ROOT, SPLIT_SEED, STD
+from config import CKPT_DIR, MATCHED_SEEDS, MEAN, MODEL_REVISION, ROOT, SPLIT_SEED, STD, matched_suffix
 from data_utils import build_model
+from extract_activations import ids_hash
 from train_noise_aug import AUG_SIGMA_CHOICES, eval_tensors, make_train_val_loaders, train_step
 
-PAIR_PATH = CKPT_DIR / "matched_noise.pt"
-RECIPE = dict(epochs=160, batch_size=128, lr=0.1, momentum=0.9, wd=5e-4, seed=SPLIT_SEED,
+RECIPE = dict(epochs=160, batch_size=128, lr=0.1, momentum=0.9, wd=5e-4, seed=MATCHED_SEEDS[0],
               model_revision=MODEL_REVISION, noisy_sigmas=AUG_SIGMA_CHOICES, clean_sigma=0.0)
 ARMS = ("clean", "aug")
+
+
+def checkpoint_path(seed):
+    # Preserve the original pair and never resume one seed from another.
+    return CKPT_DIR / f"matched_noise{matched_suffix(seed)}.pt"
 
 
 def state_hash(model):
@@ -34,12 +39,16 @@ def paired_inputs(x, sigmas, mean, std):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--seed", type=int, default=MATCHED_SEEDS[0], choices=MATCHED_SEEDS,
+                        help="Training randomness only. CIFAR-10 splits remain fixed.")
     parser.add_argument("--num-workers", type=int, default=2)
     parser.add_argument("--resume", action="store_true", help="Continue both arms from the same completed epoch")
     parser.add_argument("--device", choices=("cpu", "cuda"), default="cuda" if torch.cuda.is_available() else "cpu")
     args = parser.parse_args()
     dev = torch.device(args.device)
-    torch.manual_seed(RECIPE["seed"])
+    recipe = dict(RECIPE, seed=args.seed)
+    path = checkpoint_path(args.seed)
+    torch.manual_seed(args.seed)
     torch.backends.cudnn.deterministic = True
     model = build_model(pretrained=False, device=dev)
     models = {"clean": model, "aug": copy.deepcopy(model)}
@@ -52,9 +61,9 @@ def main():
              for k, opt in optim.items()}
     scalers = {k: torch.amp.GradScaler("cuda") if dev.type == "cuda" else None for k in ARMS}
     history = []
-    if PAIR_PATH.exists() and args.resume:
-        ck = torch.load(PAIR_PATH, map_location="cpu", weights_only=True)
-        if ck["recipe"] != RECIPE or ck["initial_sha256"] != initial:
+    if path.exists() and args.resume:
+        ck = torch.load(path, map_location="cpu", weights_only=True)
+        if ck["recipe"] != recipe or ck["initial_sha256"] != initial:
             raise ValueError("Matched checkpoint has different training settings or initialization")
         history = ck["history"]
         if len(history) == RECIPE["epochs"]:
@@ -71,12 +80,15 @@ def main():
             torch.cuda.set_rng_state(ck["cuda_rng"])
         print("Resuming both arms after epoch", len(history), flush=True)
 
-    loader, val_x, val_y = make_train_val_loaders(ROOT, RECIPE["batch_size"], args.num_workers)
+    loader, val_x, val_y = make_train_val_loaders(ROOT, recipe["batch_size"], args.num_workers, seed=SPLIT_SEED)
+    split_hash = ids_hash(loader.dataset.indices)
+    if history and ck.get("train_ids_sha256", split_hash) != split_hash:
+        raise ValueError("Training split differs from the checkpoint")
     sigmas = torch.tensor(AUG_SIGMA_CHOICES, device=dev)
     mean = torch.tensor(MEAN, device=dev).view(1, 3, 1, 1)
     std = torch.tensor(STD, device=dev).view(1, 3, 1, 1)
     CKPT_DIR.mkdir(exist_ok=True)
-    print("Matched training", dev, initial, flush=True)
+    print("Matched training", args.seed, dev, initial, flush=True)
     for epoch in range(len(history) + 1, RECIPE["epochs"] + 1):
         started = time.monotonic()
         record = {"epoch": epoch, "lr": optim["clean"].param_groups[0]["lr"]}
@@ -103,7 +115,8 @@ def main():
         print(json.dumps(record, allow_nan=False), flush=True)
         history.append(record)
         # One atomic checkpoint keeps the two models at exactly the same epoch.
-        pair = dict(recipe=RECIPE, initial_sha256=initial, history=history,
+        pair = dict(recipe=recipe, initial_sha256=initial, history=history,
+                    split_seed=SPLIT_SEED, train_ids_sha256=split_hash,
                     models={k: m.state_dict() for k, m in models.items()},
                     optimizers={k: o.state_dict() for k, o in optim.items()},
                     schedulers={k: s.state_dict() for k, s in sched.items()},
@@ -111,9 +124,9 @@ def main():
                     torch_rng=torch.get_rng_state(), cuda_rng=torch.cuda.get_rng_state() if dev.type == "cuda" else None,
                     device=torch.cuda.get_device_name(dev) if dev.type == "cuda" else "cpu",
                     num_workers=args.num_workers, torch_version=str(torch.__version__))
-        tmp = PAIR_PATH.with_suffix(".tmp")
+        tmp = path.with_suffix(".tmp")
         torch.save(pair, tmp)
-        tmp.replace(PAIR_PATH)
+        tmp.replace(path)
 
 
 if __name__ == "__main__":
