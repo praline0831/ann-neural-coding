@@ -13,8 +13,8 @@ Design discipline:
     derivative mu'_i(theta). Homoscedastic diagonal Gaussian likelihood pairs MLE decoder with
     Fisher I_F(theta) = sum_i (mu'_i)^2 / v_i and CRB(theta) = 1 / I_F(theta).
   * Angle errors are wrapped to [-180, 180). MSE = Bias^2 + Variance identity asserted.
-  * Pre-registered pilot gate: pass if on pool or layer3 (active units) at sigma=0.05 at least 30%
-    of units have held-out tuning R^2 > 0.3 and median amplitude/trial-SD ratio >= 1.0.
+  * Pilot criterion: pass if on pool or layer3 (active units) at sigma=0.05 at least 30%
+    of image-unit pairs have held-out tuning R^2 > 0.3 and median amplitude/trial-SD ratio >= 1.0.
 """
 import json
 import math
@@ -257,10 +257,12 @@ def main():
                 gate_results[layer_key] = {
                     "n_active_units": int(act.sum()),
                     "median_heldout_R2": float(np.median(r2_act)),
-                    "frac_units_heldout_R2_gt_0.3": frac_r2_03,
+                    "n_image_unit_pairs": int(r2_act.size),
+                    "n_pairs_above_threshold": int(np.count_nonzero(r2_act > 0.3)),
+                    "frac_image_unit_pairs_heldout_R2_gt_0.3": frac_r2_03,
                     "median_tuning_snr_amp_over_sd": med_snr,
                     "gate_pass": gate_ok,
-                    "gate_rule": "frac(held-out R^2 > 0.3) >= 0.30 AND median(tuning amplitude / trial SD) >= 1.0",
+                    "gate_rule": "frac(image-unit pairs with held-out R^2 > 0.3) >= 0.30 AND median(tuning amplitude / trial SD) >= 1.0",
                 }
                 gate_pass_any = gate_pass_any or gate_ok
 
@@ -303,7 +305,7 @@ def main():
 
     res = {
         "stimuli": "Base image rotated by angle theta in [0,360) deg (20 independent base images disjoint from main splits; 36 angles, T=30 trials per angle)",
-        "preprocessing": "Uniform Gaussian pre-blur sigma=0.8 px before rotation (grid_sample bilinear, reflection padding) to equalize angle-dependent interpolation blur",
+        "preprocessing": "Uniform Gaussian pre-blur sigma=0.8 px before rotation (grid_sample bilinear, reflection padding) to reduce angle-dependent interpolation blur",
         "split_protocol": "Trials 0,2,...,28 for tuning fit; trials 1,3,...,29 for decoder test evaluation",
         "pilot_gate_sigma_005": gate_results,
         "pilot_gate_pass": bool(gate_pass_any),

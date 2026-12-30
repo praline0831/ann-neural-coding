@@ -512,17 +512,15 @@ $$
 2. 旋转采用双线性插值、`reflection`（镜像反射）边界填充，避免零填充把黑色外框注入画面；
 3. 每个（底图 $\times$ 角度）组合加独立高斯像素噪声（档 $\sigma\in\{0.02, 0.05\}$）并截断 $[0,1]$，共 $T=30$ 个独立试次，网络处于 `eval()` 模式。
 
-### 9.2 调谐曲线拟合、奇偶试次分半与预注册门槛
+### 9.2 调谐曲线的拟合与检验
 
-采用**环形傅里叶级数（$M=3$）**拟合调谐均值曲线。对单元 $u$，设计矩阵 $\Phi(\theta) = [1, \cos\theta, \sin\theta, \dots, \cos 3\theta, \sin 3\theta]$（维度 $P=7$）：
+对每张底图中的每个活跃单元，分别拟合三阶傅里叶曲线。36 个角度共用 7 个系数，基函数为 $1,\cos\theta,\sin\theta,\ldots,\cos3\theta,\sin3\theta$。每个角度用 15 个偶数序号试次拟合，在其余 15 个试次上计算决定系数 $R^2$，衡量曲线能解释多少角度间的平均响应差异。
 
-- **分半防过拟合**：试次按序号奇偶分半，偶数序号试次（$t=0,2,\dots,28$，共 $T_{\text{fit}}=15$ 个）用于估计均值 $\hat{\boldsymbol\mu}_{\text{fit}}$ 与傅里叶系数 $\mathbf c_u = \Phi^\dagger \hat{\boldsymbol\mu}_{\text{fit}}$（`pinv` 最小二乘），奇数序号试次（$t=1,3,\dots,29$，共 $T_{\text{test}}=15$ 个）完全独立地用于计算留出决定系数 $R^2$ 和解码器测试误差。因此曲线拟合与解码测试之间没有试次共享。
-- **跨 $\theta$ 不变的噪声方差假设**：$v_u$ 取偶数试次拟合半在该底图、36 个角度上合并估计的试次方差（对角同方差模型；设小方差下限 $10^{-6}\times$ 正均值方差防除零）。
-- **调谐信噪比与预注册门槛**：定义调谐幅度与试次标准差之比 $\mathrm{SNR}_{\text{tune},u} = (\max_\theta \mu_u(\theta) - \min_\theta \mu_u(\theta)) / \sqrt{v_u}$。事先规定在 $\sigma=0.05$ 下若某层满足“留出 $R^2>0.3$ 的活跃单元比例 $\ge 30\%$ 且调谐 SNR 中位 $\ge 1.0$”则判定预注册调谐门槛通过。
+假设各角度的试次方差相同，取拟合半各角度样本方差的均值 $v$，下限为该底图各单元正方差均值的 $10^{-6}$ 倍。调谐信噪比为拟合曲线的峰谷差除以 $\sqrt v$。两个指标均按底图与单元的组合汇总。预设判据为在 $\sigma=0.05$ 时，至少 30% 的组合满足 $R^2>0.3$，且调谐信噪比中位数不低于 1。
 
 {{table:rotation_gate_table}}
 
-`pool` 和 `layer3` 的门槛均以明显优势**通过**：`pool` 活跃单元的留出 $R^2$ 中位数达 **{{get:rot.pilot_gate_sigma_005.pool.median_heldout_R2|num:3}}**，**{{get:rot.pilot_gate_sigma_005.pool.frac_units_heldout_R2_gt_0.3|pct:1}}** 的单元 $R^2>0.3$，调谐幅度/试次标准差中位达 {{get:rot.pilot_gate_sigma_005.pool.median_tuning_snr_amp_over_sd|num:2}}；`layer3` 留出 $R^2$ 中位也有 {{get:rot.pilot_gate_sigma_005.layer3.median_heldout_R2|num:3}}（{{get:rot.pilot_gate_sigma_005.layer3.frac_units_heldout_R2_gt_0.3|pct:1}} 单元 $R^2>0.3$）。这说明 CNN 中层与汇聚层单元确实具有稳健、可跨试次复现的**连续角度调谐特性**（类似视觉皮层方向/朝向选择性的粗粒度对应）。
+两层都满足预设判据。同一单元在 20 张底图上分别计数。结果表明，在给定底图和角度时，调谐曲线能预测新试次的平均响应。实验没有检验同一条曲线能否推广到新底图或未测角度。
 
 ### 9.3 解码器、Fisher 信息与 CRB 的公式与实现
 

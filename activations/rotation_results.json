@@ -1,23 +1,27 @@
 {
   "stimuli": "Base image rotated by angle theta in [0,360) deg (20 independent base images disjoint from main splits; 36 angles, T=30 trials per angle)",
-  "preprocessing": "Uniform Gaussian pre-blur sigma=0.8 px before rotation (grid_sample bilinear, reflection padding) to equalize angle-dependent interpolation blur",
+  "preprocessing": "Uniform Gaussian pre-blur sigma=0.8 px before rotation (grid_sample bilinear, reflection padding) to reduce angle-dependent interpolation blur",
   "split_protocol": "Trials 0,2,...,28 for tuning fit; trials 1,3,...,29 for decoder test evaluation",
   "pilot_gate_sigma_005": {
     "pool": {
       "n_active_units": 64,
       "median_heldout_R2": 0.6818377335926145,
-      "frac_units_heldout_R2_gt_0.3": 0.934375,
       "median_tuning_snr_amp_over_sd": 2.054539430466962,
       "gate_pass": true,
-      "gate_rule": "frac(held-out R^2 > 0.3) >= 0.30 AND median(tuning amplitude / trial SD) >= 1.0"
+      "gate_rule": "frac(image-unit pairs with held-out R^2 > 0.3) >= 0.30 AND median(tuning amplitude / trial SD) >= 1.0",
+      "n_image_unit_pairs": 1280,
+      "n_pairs_above_threshold": 1196,
+      "frac_image_unit_pairs_heldout_R2_gt_0.3": 0.934375
     },
     "layer3": {
       "n_active_units": 512,
       "median_heldout_R2": 0.5980341628515617,
-      "frac_units_heldout_R2_gt_0.3": 0.84921875,
       "median_tuning_snr_amp_over_sd": 1.926326027998364,
       "gate_pass": true,
-      "gate_rule": "frac(held-out R^2 > 0.3) >= 0.30 AND median(tuning amplitude / trial SD) >= 1.0"
+      "gate_rule": "frac(image-unit pairs with held-out R^2 > 0.3) >= 0.30 AND median(tuning amplitude / trial SD) >= 1.0",
+      "n_image_unit_pairs": 10240,
+      "n_pairs_above_threshold": 8696,
+      "frac_image_unit_pairs_heldout_R2_gt_0.3": 0.84921875
     }
   },
   "pilot_gate_pass": true,

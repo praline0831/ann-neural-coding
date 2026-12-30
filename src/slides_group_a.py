@@ -341,23 +341,23 @@ def build_a1(ctx):
         "从离散判别走向连续估计：旋转角调谐与 Fisher 信息框架",
         "扩展 E2 连续刺激  ·  CONTINUOUS ESTIMATION",
         "数据：rotation_results.json  |  20 张独立底图 × 36 角度（步长 10°）× 30 试次；预模糊 σ=0.8px",
-        "【口头讲稿】接下来把刺激从离散标签换成连续变量——正方形图像的平面旋转角。SDT 研究离散二选一，连续估计就自然引出课件第 48、49 页的 Fisher 信息和 Cramér–Rao 下界。"
-        "实验上我们有两个小心思：第一，旋转前统一加 0.8 像素高斯预模糊，否则 0 度和 45 度的双线性插值模糊程度不同，会伪造角度调谐；第二，30 个试次按奇偶分半，偶数试次拟合三阶傅里叶调谐曲线，奇数试次完全独立测留出 R² 和解码误差。"
-        "预注册门槛定的是留出 R²>0.3 单元比例至少 30%、且调谐幅度除以试次标准差中位至少 1.0。结果两层都大幅超标：pool 留出 R² 中位 0.682，93.4% 的单元超过 0.3。说明 CNN 单元确实有真实的连续角度调谐。",
+        "每张底图上的每个单元都单独拟合一条曲线。对每个角度，取一半试次拟合，另一半检验。"
+        f"例如 pool 有 20 张底图和 64 个单元，得到 {g['pool']['n_image_unit_pairs']} 个组合。"
+        f"其中 {g['pool']['n_pairs_above_threshold']} 个组合的留出 R² 超过 0.3。这个结果只反映同一底图上的跨试次预测。",
         speaker="成员 2", duration_sec=55, kind="必讲",
     )
     add_metric_box(s, 0.55, 1.24, 3.9, 1.66, fnum(g["pool"]["median_heldout_R2"], 3), "pool 留出 R² 中位（σ=0.05）",
-                   accent=TEAL, bg=TEAL_BG, sub_text=f"R²>0.3 单元比例：{fpct(g['pool']['frac_units_heldout_R2_gt_0.3'], 1)}")
+                   accent=TEAL, bg=TEAL_BG, sub_text=f"R²>0.3 的组合占 {fpct(g['pool']['frac_image_unit_pairs_heldout_R2_gt_0.3'], 1)}")
     add_metric_box(s, 4.71, 1.24, 3.9, 1.66, fnum(g["pool"]["median_tuning_snr_amp_over_sd"], 2), "pool 调谐幅度 / 试次 SD 中位",
-                   accent=TEAL, bg=TEAL_BG, sub_text="预注册门槛：≥ 1.0（通过）")
-    add_metric_box(s, 8.87, 1.24, 3.9, 1.66, "预注册门槛通过", "pool 与 layer3 同时通过",
-                   accent=TEAL, bg=TEAL_BG, sub_text="规则：R²>0.3 比例 ≥30% 且 SNR ≥1.0")
+                   accent=TEAL, bg=TEAL_BG, sub_text="按底图与单元的组合统计")
+    add_metric_box(s, 8.87, 1.24, 3.9, 1.66, "均满足判据" if all(x["gate_pass"] for x in g.values()) else "未全部通过", "pool 与 layer3",
+                   accent=TEAL, bg=TEAL_BG, sub_text="组合占比 ≥30% 且信噪比中位数 ≥1")
 
     add_card(s, 0.55, 3.12, 5.95, 3.7, title="刺激与防伪影设计", accent=SLATE, fill=BG_LIGHT)
     add_bullets(s, 0.73, 3.68, 5.6, 3.0, [
-        [("统一预模糊 σ=0.8 px：", {"bold": True}), ("消除双线性插值在 0°/45° 模糊不等的重采样伪影", {})],
+        [("旋转前预模糊 ", {"bold": True}), ("减小不同角度间的插值模糊差异", {})],
         [("奇偶试次分半：", {"bold": True}), ("偶数 15 试次拟合傅里叶曲线，奇数 15 试次独立测试", {})],
-        [("独立底图池：", {"bold": True}), ("20 张 rot 底图与 clean/noisy/rob 全部互斥", {})],
+        [("按底图分别拟合 ", {"bold": True}), ("仅检验相同底图和角度上的新试次", {})],
     ], size=13, space_after_pt=9)
 
     add_card(s, 6.75, 3.12, 6.03, 3.7, title="高斯 MLE、圆重心 COM 与 Fisher 信息", accent=TEAL, fill=BG_LIGHT)

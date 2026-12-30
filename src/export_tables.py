@@ -331,9 +331,12 @@ def build_all_tables(act_dir):
         grows = []
         for lk in ["pool", "layer3"]:
             e = g[lk]
-            grows.append([lk, str(e["n_active_units"]), fnum(e["median_heldout_R2"], 3), pct(e["frac_units_heldout_R2_gt_0.3"], 1),
-                          fnum(e["median_tuning_snr_amp_over_sd"], 2), "通过" if e["gate_pass"] else "未通过"])
-        T["rotation_gate_table"] = md_table(["层（σ=0.05）", "活跃单元数", "留出 R² 中位", "R²>0.3 单元比例", "调谐幅度/试验标准差中位", "预注册门槛判定"], grows)
+            count = f"{e['n_pairs_above_threshold']}/{e['n_image_unit_pairs']}"
+            proportion = pct(e["frac_image_unit_pairs_heldout_R2_gt_0.3"], 1)
+            grows.append([lk, str(e["n_active_units"]), fnum(e["median_heldout_R2"], 3),
+                          f"{count}（{proportion}）", fnum(e["median_tuning_snr_amp_over_sd"], 2),
+                          "通过" if e["gate_pass"] else "未通过"])
+        T["rotation_gate_table"] = md_table(["层（σ=0.05）", "活跃单元数", "留出 R² 中位数", "R²>0.3 的底图与单元组合数（占比）", "调谐信噪比中位数", "预设判据"], grows)
 
         rrows = []
         drows = []
