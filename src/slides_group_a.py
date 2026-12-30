@@ -372,12 +372,13 @@ def build_a1(ctx):
     p05 = rt["results_by_sigma"]["0.05"]["pool"]
     l05 = rt["results_by_sigma"]["0.05"]["layer3"]
     s = ctx.add_slide(
-        "MLE 优于 COM；实测远超 CRB 的三重来源被定量拆开",
-        "扩展 E2 连续刺激  ·  CRB ATTRIBUTION",
+        "角度解码误差随试次打乱而减小，仍高于独立高斯模型的下界",
+        "扩展 E2 连续刺激  ·  ANGULAR ERROR",
         "数据：rotation_results.json（σ=0.05）  |  RMSE 为 20 张底图各自整体 RMSE 的中位数（单位：度）",
-        "【口头讲稿】先看解码器本身：高斯 MLE 明显比简单圆重心 COM 准，layer3 上 MLE 中位 9.52 度，COM 要 43.9 度。但为什么实测 RMSE 远高于 CRB 等效线？"
-        "我们没有停在‘理论比实测低’就结束，而是做了两个受控基准把原因拆开。第一，用完全独立的高斯模拟噪声喂给同一个 MLE 解码器，layer3 的模拟 MSE 除以 CRB 只有 1.018——证明 Fisher 公式和我们的代码实现本身是对的。"
-        "第二，把真实测试试次在每个角度内跨单元打乱去相关，layer3 RMSE 从 9.52 掉到 3.53 度，说明跨单元同步噪声相关是主要推手之一。第三是曲线拟合残差和全局多峰跳峰：pool 的绝对误差中位数其实只有 15 度，但近两成试次跳到 60 度以外，把 RMSE 拉到 58.8 度。CRB 只管真值附近的局部方差，本来就不管跳错峰的离群误差。",
+        "两层的最大似然解码误差都低于圆重心法。在每个角度内独立打乱各单元的试次后，误差进一步下降。"
+        "每个单元的响应分布保持不变，这说明单元间的同步波动会影响解码。"
+        "曲线的留出残差也高于按同一拟合流程得到的高斯模拟参照。大角度错误会拉高均方根误差。"
+        "这些现象可能同时出现，现有对照无法分出各自的贡献。",
         speaker="成员 2", duration_sec=65, kind="必讲",
     )
     cats_rmse = ["pool (σ=0.05)", "layer3 (σ=0.05)"]
@@ -392,13 +393,13 @@ def build_a1(ctx):
 
     add_metric_box(s, 8.3, 1.25, 4.48, 1.42,
                    f"{fnum(l05['median_ratio_mse_sim_to_crb'], 3)}",
-                   "独立高斯模拟 MSE / CRB（layer3，理想=1）",
+                   "独立高斯模拟下的 MSE / CRB（layer3）",
                    accent=TEAL, bg=TEAL_BG)
-    add_card(s, 8.3, 2.85, 4.48, 3.95, title="CRB 与实测差距的三点归因", accent=PERSIMMON, fill=BG_LIGHT)
+    add_card(s, 8.3, 2.85, 4.48, 3.95, title="三项观察", accent=PERSIMMON, fill=BG_LIGHT)
     add_bullets(s, 8.46, 3.38, 4.2, 3.35, [
-        [("① 跨单元噪声相关：", {"bold": True}), (f"去相关后 layer3 RMSE {fnum(l05['median_rmse_mle_deg'], 1)}° → {fnum(l05['median_rmse_mle_shuffled_deg'], 2)}°", {})],
-        [("② 调谐模型失配：", {"bold": True}), (f"pool 模型残差超出期望 {fnum(p05['model_resid_excess_ratio_median'], 2)} 倍", {})],
-        [("③ 全局多峰跳峰：", {"bold": True}), (f"pool 绝对误差中位仅 {fnum(p05['median_abs_ang_err_mle_deg'], 0)}°，但超 60° 误差占 {fpct(p05['median_frac_err_gt_60deg_mle'], 1)}；CRB 不约束局部之外的跳变", {})],
+        f"打乱试次后，layer3 的 RMSE 从 {fnum(l05['median_rmse_mle_deg'], 2)}° 降至 {fnum(l05['median_rmse_mle_shuffled_deg'], 2)}°。",
+        f"pool 的留出残差是高斯模拟参照值的 {fnum(p05['residual_ratio'], 2)} 倍。",
+        f"pool 的绝对角误差中位数为 {fnum(p05['median_abs_ang_err_mle_deg'], 1)}°，误差超过 60° 的试次占比中位数为 {fpct(p05['median_frac_err_gt_60deg_mle'], 1)}。",
     ], size=12.5, space_after_pt=8)
 
     # ---- Slide 12: RQ3 linear probes fork (member 3 begins) ----

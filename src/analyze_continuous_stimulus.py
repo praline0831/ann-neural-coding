@@ -65,6 +65,48 @@ def circular_com(R_flat, theta_pref_rad, baseline_vec):
     return ang
 
 
+RESIDUAL_DRAWS = 1000
+RESIDUAL_SEED = 77301
+
+
+def stabilize_variance(v):
+    """Apply the same within-image variance floor to observations and simulations."""
+    pos = v > 1e-12
+    avg = np.where(pos, v, 0).sum(axis=-1, keepdims=True) / np.maximum(pos.sum(axis=-1, keepdims=True), 1)
+    return np.maximum(v, 1e-6 * np.maximum(avg, 1e-8))
+
+
+def residual_reference(design, n_fit, n_test, variance, active, draws=RESIDUAL_DRAWS):
+    """Parametric null for the median of per-image normalized residuals.
+
+    With a correct Fourier mean, H projects fit noise onto rank p. In that
+    subspace the test-minus-fit noise variance is v*(1/n_test + 1/n_fit);
+    in the orthogonal complement it is v/n_test. The pooled sample variance
+    is independent of both means under the Gaussian model. Simulate these
+    sufficient statistics directly, including estimation and flooring of v.
+    """
+    n_angles = len(design)
+    rank = np.linalg.matrix_rank(design)
+    df = n_angles * (n_fit - 1)
+    rng = np.random.default_rng(RESIDUAL_SEED)
+    medians = []
+    for start in range(0, draws, 32):
+        size = (min(32, draws - start), *variance.shape)
+        v_hat = stabilize_variance(variance * rng.chisquare(df, size) / df)
+        rss = (1 / n_test + 1 / n_fit) * rng.chisquare(rank, size)
+        if rank < n_angles:
+            rss += rng.chisquare(n_angles - rank, size) / n_test
+        norm = (rss / n_angles) * (variance / v_hat)
+        medians.extend(np.median(norm[..., active].mean(axis=-1), axis=-1))
+    return {
+        "rank": int(rank),
+        "known_variance_mean": (1 / n_test + rank / (n_angles * n_fit)),
+        "simulated_median": float(np.median(medians)),
+        "draws": draws,
+        "seed": RESIDUAL_SEED,
+    }
+
+
 def run_full_experiment(arr, angles_deg, active_mask):
     """arr: (K, A, T, U) for one layer. Returns per-image and aggregate results + curves for rep image."""
     K, A, T, U = arr.shape
@@ -95,21 +137,19 @@ def run_full_experiment(arr, angles_deg, active_mask):
     mu_prime_rad = np.einsum("dp,kpu->kdu", DPhi_d, coefs)         # d mu / d theta(rad)
 
     # Variance floor to avoid division by near-zero variance
-    v_pos_mean = np.array([np.mean(var_fit[k][var_fit[k] > 1e-12]) if np.any(var_fit[k] > 1e-12) else 1.0 for k in range(K)])
-    v_floor = np.array([1e-6 * max(v_pos_mean[k], 1e-8) for k in range(K)])[:, None]
-    v_vec = np.maximum(var_fit, v_floor)  # (K, U)
+    v_vec = stabilize_variance(var_fit)
 
     amp = mu_dense.max(axis=1) - mu_dense.min(axis=1)  # (K, U)
     tuning_snr = amp / np.sqrt(v_vec)
 
     # Fisher info on dense grid and on condition grid, homoscedastic model (per rad^2 -> per deg^2)
     conv_rad2_to_deg2 = (math.pi / 180.0) ** 2
-    I_F_dense_deg = np.sum((mu_prime_rad ** 2) / v_vec[:, None, :], axis=2) * conv_rad2_to_deg2  # (K, 720)
+    I_F_dense_deg = np.sum((mu_prime_rad[:, :, active_mask] ** 2) / v_vec[:, None, active_mask], axis=2) * conv_rad2_to_deg2  # (K, 720)
 
     # Condition-grid Fisher info and CRB for angle-resolved comparison
     DPhi_cond = fourier_deriv_design(th_rad)
     mu_prime_cond = np.einsum("ap,kpu->kau", DPhi_cond, coefs)
-    I_F_cond_deg = np.sum((mu_prime_cond ** 2) / v_vec[:, None, :], axis=2) * conv_rad2_to_deg2   # (K, A)
+    I_F_cond_deg = np.sum((mu_prime_cond[:, :, active_mask] ** 2) / v_vec[:, None, active_mask], axis=2) * conv_rad2_to_deg2   # (K, A)
     crb_cond_deg2 = 1.0 / np.maximum(I_F_cond_deg, 1e-12)
 
     # Preferred angles and baselines from fitted curves
@@ -139,10 +179,7 @@ def run_full_experiment(arr, angles_deg, active_mask):
     N_SIM = 30
     theta_true_sim_mat = np.repeat(th_cond_grid[:, None], N_SIM, axis=1)
     rng_sim = np.random.default_rng(77000)
-    # Model residual vs expected sampling variance of fit-half/test-half mean estimates:
-    # E[(mu_test_mean - mu_fit_curve)^2 / v] = 1/T_test + 1/T_fit under exact curve model.
-    T_fit = int(fit_h.shape[2])
-    expected_resid_norm = 1.0 / float(T_test) + 1.0 / float(T_fit)
+    reference = residual_reference(Phi, fit_h.shape[2], T_test, v_vec, active_mask)
     model_resid_norm = np.zeros(K)
 
     for k in range(K):
@@ -218,7 +255,7 @@ def run_full_experiment(arr, angles_deg, active_mask):
         "frac_err_gt_60_mle": frac60_mle_arr,
         "median_abs_err_sim": abs_err_sim_all, "frac_err_gt_60_sim": frac60_sim_all,
         "median_abs_err_shuf": abs_err_shuf_all.mean(axis=0), "frac_err_gt_60_shuf": frac60_shuf_all.mean(axis=0),
-        "model_resid_norm": model_resid_norm, "expected_resid_norm_null": expected_resid_norm,
+        "model_resid_norm": model_resid_norm, "residual_reference": reference,
     }
 
 
@@ -291,8 +328,8 @@ def main():
                     "median_frac_err_gt_60deg_shuf": float(np.median(r["frac_err_gt_60_shuf"])),
                     "median_frac_err_gt_60deg_sim": float(np.median(r["frac_err_gt_60_sim"])),
                     "model_resid_norm_median": float(np.median(r["model_resid_norm"])),
-                    "model_resid_norm_expected_if_exact_curve": float(r["expected_resid_norm_null"]),
-                    "model_resid_excess_ratio_median": float(np.median(r["model_resid_norm"]) / r["expected_resid_norm_null"]),
+                    "residual_reference": r["residual_reference"],
+                    "residual_ratio": float(np.median(r["model_resid_norm"]) / r["residual_reference"]["simulated_median"]),
                     "per_image_rmse_mle_deg": np.sqrt(mean_mle).tolist(),
                     "per_image_rmse_com_deg": np.sqrt(mean_com).tolist(),
                     "per_image_rmse_shuf_deg": np.sqrt(mean_sh).tolist(),

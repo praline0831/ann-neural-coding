@@ -350,14 +350,14 @@ def build_all_tables(act_dir):
                 drows.append(["σ=" + sk, lk, fnum(e["median_abs_ang_err_mle_deg"], 2),
                               fnum(e["median_abs_ang_err_shuf_deg"], 2), fnum(e["median_abs_ang_err_sim_deg"], 2),
                               pct(e["median_frac_err_gt_60deg_mle"], 1), pct(e["median_frac_err_gt_60deg_sim"], 1),
-                              fnum(e["model_resid_norm_median"], 4) + " / " + fnum(e["model_resid_norm_expected_if_exact_curve"], 4)
-                              + "（比值 " + fnum(e["model_resid_excess_ratio_median"], 2) + "）"])
+                              fnum(e["model_resid_norm_median"], 4) + " / " + fnum(e["residual_reference"]["simulated_median"], 4)
+                              + "（比值 " + fnum(e["residual_ratio"], 2) + "）"])
         T["rotation_table"] = md_table(
             ["噪声档", "特征层", "MLE RMSE 中位 (°)", "圆重心 COM RMSE 中位 (°)", "trial 打乱去相关 MLE RMSE 中位 (°)",
              "独立高斯模拟 MLE RMSE 中位 (°)", "CRB 对应 RMSE 中位 (°)", "实测 MSE/CRB 中位", "模拟 MSE/CRB 中位"], rrows)
         T["rotation_diag_table"] = md_table(
             ["噪声档", "特征层", "实测 MLE 绝对角误差中位 (°)", "打乱后绝对角误差中位 (°)", "模拟绝对角误差中位 (°)",
-             r"实测 $\lvert e\rvert>60^\circ$ 比例", r"模拟 $\lvert e\rvert>60^\circ$ 比例", "曲线模型归一化残差 vs 理论期望"], drows)
+             r"实测 $\lvert e\rvert>60^\circ$ 比例", r"模拟 $\lvert e\rvert>60^\circ$ 比例", "归一化残差中位数，实测 / 模拟参照"], drows)
 
     na = load_json(act_dir, "noise_aug_results.json")
     if na:

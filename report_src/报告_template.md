@@ -533,13 +533,13 @@ $$\ln p(\mathbf r \mid \theta) = -\frac{1}{2}\sum_{u} \frac{\big(r_u - \mu_u(\th
 
 $$\hat\theta_{\mathrm{COM}} = \operatorname{atan2}\!\left(\sum_u w_u \sin\theta_{\text{pref},u},\ \sum_u w_u \cos\theta_{\text{pref},u}\right) \pmod{360^\circ}.$$
 
-- **局部 Fisher 信息与 CRB**：在独立同方差高斯似然下，$\mathrm{Var}_{\text{Fisher}}\big(\hat\theta\big)$ 的 Fisher 信息为对数似然对 $\theta$ 一阶导平方的期望。由解析导数 $\mu_u'(\theta)$（对 $\theta$ 以弧度求导后乘 $(\pi/180)^2$ 换算到每度平方 $\mathrm{deg}^{-2}$）得
+**Fisher 信息与下界**。若单元噪声相互独立、服从高斯分布，且各单元的方差不随角度变化，Fisher 信息可由调谐曲线的斜率计算。下式中导数以弧度为单位，系数 $(\pi/180)^2$ 将信息换算为每平方度。
 
 $$I_F(\theta) = \left(\frac{\pi}{180}\right)^2 \sum_{u} \frac{\big[\mu_u'(\theta)\big]^2}{v_u},\qquad \mathrm{CRB}(\theta) = \frac{1}{I_F(\theta)}.$$
 
-CRB 等效 RMSE 参考为 $\sqrt{\mathrm{CRB}(\theta)}$（$\theta$ 处局部无偏估计的理论方差下界开方），整体标量参考取 36 个角度 CRB 的均值 $\overline{\mathrm{CRB}}$ 再开方（记为“CRB 对应 RMSE”）。误差一律使用**环形包裹误差** $e(\hat\theta,\theta) = \big((\hat\theta - \theta + 180^\circ) \bmod 360^\circ\big) - 180^\circ \in [-180^\circ, 180^\circ)$，避免 $359^\circ$ 估计与 $0^\circ$ 真值被算成 $359^\circ$ 大误差；每张底图的指标为该底图所有角度与试次的平均，再在 20 张底图上报告中位数。
+在这一模型和局部无偏等条件下，Cramér–Rao 下界（CRB）给出估计方差的下限。我们对每张底图的 36 个角度取 CRB 均值，再开平方，得到与均方根误差（RMSE）单位相同的参照。实际解码器可能有偏，且真实响应存在相关性，不能要求实测误差达到这一下界。
 
-### 9.4 结果：MLE 优于 COM，CRB 差距的实验归因
+### 9.4 旋转角解码误差与模型检验
 
 ![Fig 18. 连续旋转调谐曲线、群体 Fisher 信息、分角度 RMSE 与多基准对比](figures/fig18_continuous_tuning_fisher_crb.png)
 
@@ -547,17 +547,19 @@ CRB 等效 RMSE 参考为 $\sqrt{\mathrm{CRB}(\theta)}$（$\theta$ 处局部无�
 
 {{table:rotation_diag_table}}
 
-*注（表格比值口径）*：`median_ratio_mse_to_crb` 是**先对每张底图求 36 角度的平均 MSE 与平均逐点 CRB 的比值，再对 20 张底图取中位数**（中位数之比不等于比值的中位数，因此不要直接用表中的两个 RMSE 中位数平方相除来核对它）；同理 `median_ratio_mse_sim_to_crb` 是模拟噪声比值的中位数。所有 RMSE 都是“每张底图整体 RMSE 跨 20 张底图的中位数”。
+对每张底图，先将角度误差折回 $[-180^\circ,180^\circ)$，再计算各项指标。表中报告 20 张底图的中位数。MSE/CRB 先在每张底图内用平均均方误差除以平均 CRB，再跨底图取中位数。
 
-这套结果把 Fisher/CRB 分析讲出了一个**自洽验证 + 机制归因**的完整故事，而不是简单展示“理论线远低于实测线”：
+**解码误差**。在两个噪声水平下，两层的高斯最大似然解码（MLE）误差均低于圆重心法（COM）。在 $\sigma=0.05$ 时，按底图和角度分别打乱各单元的试次后，`pool` 的 RMSE 中位数从 {{get:rot.results_by_sigma.0.05.pool.median_rmse_mle_deg|num:2}}° 降至 {{get:rot.results_by_sigma.0.05.pool.median_rmse_mle_shuffled_deg|num:2}}°，`layer3` 从 {{get:rot.results_by_sigma.0.05.layer3.median_rmse_mle_deg|num:2}}° 降至 {{get:rot.results_by_sigma.0.05.layer3.median_rmse_mle_shuffled_deg|num:2}}°。这提示单元间的同步波动会影响解码精度。
 
-1. **高斯 MLE 的误差中位数低于圆重心 COM**：在 $\sigma=0.05$ 时，`pool` 高斯 MLE 的整体 RMSE 中位为 **{{get:rot.results_by_sigma.0.05.pool.median_rmse_mle_deg|num:2}}°**，而圆重心 COM 达 **{{get:rot.results_by_sigma.0.05.pool.median_rmse_com_deg|num:2}}°**（`layer3` 差距更悬殊：MLE **{{get:rot.results_by_sigma.0.05.layer3.median_rmse_mle_deg|num:2}}°** vs COM **{{get:rot.results_by_sigma.0.05.layer3.median_rmse_com_deg|num:2}}°**）。COM 只做线性加权平均，忽略了偏好角重叠的基线背景与多峰调谐结构，在非高斯重尾调谐曲线上偏差很大；考虑完整平方残差（模板均值与模板能量）的 MLE 明显更准。
-2. **Fisher 信息与 CRB 的数学实现经“独立高斯模拟基准”严格验证**：直接拿真实 ANN 激活与对角高斯 CRB 比，无法区分“CRB 公式/代码算错”与“真实数据不满足高斯独立假设”。为此我们在拟合好的调谐曲线均值 $\mu_{\text{fit}}(\theta)$ 附近**人工生成严格独立同方差高斯噪声**（每角度 30 个模拟试次），用同一个 `circular_mle` 解码器测试：在 `layer3` 上，独立高斯模拟 MLE 的 MSE/CRB 比值中位在 $\sigma=0.02$ 和 $\sigma=0.05$ 分别为 **{{get:rot.results_by_sigma.0.02.layer3.median_ratio_mse_sim_to_crb|num:3}}** 和 **{{get:rot.results_by_sigma.0.05.layer3.median_ratio_mse_sim_to_crb|num:3}}**——几乎精确等于理论值 1！在 `pool` 上该比值为 {{get:rot.results_by_sigma.0.02.pool.median_ratio_mse_sim_to_crb|num:3}} 和 {{get:rot.results_by_sigma.0.05.pool.median_ratio_mse_sim_to_crb|num:3}}（略大于 1，源于有限样本下宽调谐曲线似然偏离局部二次型、非渐近效率略损，RMSE 对应为 {{get:rot.results_by_sigma.0.05.pool.median_rmse_sim_indep_gauss_deg|num:2}}° 对 CRB {{get:rot.results_by_sigma.0.05.pool.median_rmse_crb_equiv_deg|num:2}}°）。这证明 **Fisher 公式、单位换算与 MLE 实现本身是正确且自洽的**；真实数据 MSE 远高于 CRB（实测 MSE/CRB 中位在 `pool` $\sigma=0.05$ 为 {{get:rot.results_by_sigma.0.05.pool.median_ratio_mse_to_crb|num:2}}），只能来自真实数据偏离“对角独立高斯 + 精确曲线模型 + 局部无偏”这三条假设。
-3. **归因一：跨单元噪声相关（trial-shuffle 去相关干预）**。CRB 公式假设各单元噪声独立，把它们的局部 Fisher 信息简单相加 $\sum (\mu')^2/v_u$，相当于默认 64 个单元的噪声能彼此独立地平均抵消。但前面已证明 `pool` 有强跨单元正相关。我们在留出测试试次中**对每个角度内的试次轴跨单元独立打乱**（保持均值和方差、只去掉同步共涨落）再用同一解码器测试：在 $\sigma=0.05$ 下，`layer3` MLE RMSE 中位从 **{{get:rot.results_by_sigma.0.05.layer3.median_rmse_mle_deg|num:2}}° 降到 {{get:rot.results_by_sigma.0.05.layer3.median_rmse_mle_shuffled_deg|num:2}}°**，`pool` 从 **{{get:rot.results_by_sigma.0.05.pool.median_rmse_mle_deg|num:2}}° 降到 {{get:rot.results_by_sigma.0.05.pool.median_rmse_mle_shuffled_deg|num:2}}°**！去相关让解码误差大幅收窄（尽管尚未回到 CRB 水平，剩余差距由下述两点解释），直接证明**跨单元同步涨落把单次角度估计整体推向错误方向，是实测误差超出对角高斯 CRB 的首要原因之一**。
-4. **归因二：调谐曲线模型失配**。CRB 公式里的 $\mu_u(\theta)$ 是真实条件均值曲线，而我们用的是 $M=3$ 傅里叶截断曲线。图 18A 的散点与拟合线显示部分单元的调谐轮廓并非光滑三阶正弦。我们计算归一化模型残差 $\frac{1}{36\,U}\sum_{a,u}\big(\hat\mu_{u,\text{test}}(\theta_a) - \mu_{u,\text{fit}}(\theta_a)\big)^2 / v_u$：若傅里叶模型完全正确，在奇偶分半各 15 试次下其理论期望仅为 $\frac{1}{15}+\frac{1}{15}\approx0.1333$（两半均值估计各自的抽样方差之和）。实测该比值的中位数在 `layer3` 为理论期望的 **{{get:rot.results_by_sigma.0.05.layer3.model_resid_excess_ratio_median|num:2}} 倍**（$\sigma=0.02$ 时达 {{get:rot.results_by_sigma.0.02.layer3.model_resid_excess_ratio_median|num:2}} 倍），在 `pool` 为 **{{get:rot.results_by_sigma.0.05.pool.model_resid_excess_ratio_median|num:2}} 倍**（$\sigma=0.02$ 时达 {{get:rot.results_by_sigma.0.02.pool.model_resid_excess_ratio_median|num:2}} 倍）。曲线拟合残差超出纯抽样方差，意味着解码时“真实均值函数”与“似然里写入的 $\mu_u(\theta)$”之间存在系统偏差，MLE 会朝错误模板拟合方向偏移。
-5. **归因三：CRB 只管“局部方差”，不管“全局多峰跳峰离群误差”——也是理解 pool 大 RMSE 的关键**。看表 `rotation_diag_table` 里**绝对角误差的中位数**：在 $\sigma=0.05$ `pool` 上，实测 MLE 的**绝对角误差中位数只有 {{get:rot.results_by_sigma.0.05.pool.median_abs_ang_err_mle_deg|num:2}}°**（远小于 {{get:rot.results_by_sigma.0.05.pool.median_rmse_mle_deg|num:2}}° 的 RMSE！），而 RMSE 之所以被拉到 {{get:rot.results_by_sigma.0.05.pool.median_rmse_mle_deg|num:2}}°，是因为存在少量“跳到相距很远的错误峰”的大偏差试次——实测 **$|e|>60^\circ$ 的误差占比中位数高达 {{get:rot.results_by_sigma.0.05.pool.median_frac_err_gt_60deg_mle|pct:1}}**，而同样 MLE 在独立高斯模拟中的 $|e|>60^\circ$ 占比只有 **{{get:rot.results_by_sigma.0.05.pool.median_frac_err_gt_60deg_sim|pct:2}}**。角度似然函数在 $[0,360)$ 圆环上有多个局部峰，一旦噪声让错误的峰略占优势，MLE 的误差就是几十度甚至上百度的跳变；**CRB 是对“估计量围绕真值的无偏局部方差”的下界，本来就不约束多峰似然下的全局离群跳变概率**（在统计理论中，这类全局行为需用 Barankin 界等非局部下界或后验尾部概率分析，而非 CRB）。这也解释了为什么 CRB 与 RMSE 在 `pool` 的比值差异大于 `layer3`：`pool` 只有 64 个较宽调谐的单元，调谐曲线重叠度更高、全局多峰竞争更强；而 `layer3` 有 512 个调谐更尖锐的单元，多峰跳变比例极低（`layer3` $\sigma=0.05$ 绝对误差中位只有 {{get:rot.results_by_sigma.0.05.layer3.median_abs_ang_err_mle_deg|num:2}}°，去相关后整体 RMSE 已降到 {{get:rot.results_by_sigma.0.05.layer3.median_rmse_mle_shuffled_deg|num:2}}°）。
+**调谐曲线的留出残差**。将留出半的角度均值与拟合曲线之差平方，除以该单元的拟合半方差，再对角度和单元取平均。若真实均值能由三阶傅里叶曲线表示、试次独立且方差已知，36 个角度的拟合值只占 7 个自由度。因此归一化残差的期望为
 
-这一小节给出的方法论启示比单纯摆一条 CRB 线更有价值：**在环形刺激估计中报告解码精度，必须同时区分典型误差（绝对误差中位数）与重尾跳变误差（RMSE、$|e|$ 大偏差比例），并用独立高斯模拟与去相关干预把理论下界和真实噪声结构之间的桥梁搭起来。**
+$$
+\frac{1}{T_{\rm test}}+\frac{7}{36T_{\rm fit}}=\frac{1}{15}+\frac{7}{36\times15}\approx0.0796.
+$$
+
+实际分析需要估计方差并跨底图取中位数。为匹配这一过程，我们以拟合曲线和方差为参数，在独立同方差高斯模型下模拟 {{get:rot.results_by_sigma.0.05.pool.residual_reference.draws|int}} 次。每次分别模拟曲线空间内的 7 个分量与正交空间内的 29 个分量，重新估计方差（504 个自由度），应用相同的方差下限和汇总规则。以各次残差中位数的中位数为参照。两层的实测值均高于该参照，提示曲线形状或噪声假设与真实响应有差异。
+
+**大角度误差**。在 $\sigma=0.05$ 时，`pool` 的绝对角误差中位数为 {{get:rot.results_by_sigma.0.05.pool.median_abs_ang_err_mle_deg|num:2}}°，绝对误差超过 60° 的试次占比中位数为 {{get:rot.results_by_sigma.0.05.pool.median_frac_err_gt_60deg_mle|pct:1}}。大误差对 RMSE 的影响更大。相关波动、模型偏差和大角度误差可能同时出现，现有对照无法分别量化它们的贡献。
 
 ---
 
@@ -679,7 +681,7 @@ CRB 等效 RMSE 参考为 $\sqrt{\mathrm{CRB}(\theta)}$（$\theta$ 处局部无�
 第 8–10 节分别考察了噪声来源、连续刺激解码与训练分布。第 10.1 节中，训练噪声效应以三个种子下的配对实验为依据。
 
 1. **噪声来源与跨单元相关（E1）**：输入端像素噪声因为被不同通道的感受野共同读取，在网络深层产生了跨通道共享的试次涨落；测试时独立加的随机失活掩码主要产生私有噪声。由此解释了为什么分别重训后的去相关收益在像素噪声下一直延伸到 `pool`（{{get:ino.shuffle_cv_compare.layers.pool.pixel.delta_acc.3|spp:2}} 个百分点），而在掩码条件下只停留在注入层内部（`layer3` 通道掩码 {{get:ino.shuffle_cv_compare.layers.layer3.channel.delta_acc.3|spp:2}} 个百分点，`pool` 降到接近 0）。等总方差的注入实验中，不同协方差结构对分类的影响也有差异。对于固定读出，$\mathbf w^\top\mathbf K\mathbf w$ 给出判别分数的噪声方差。它能否解释分别重训后打乱效应的符号变化，还需直接测量。
-2. **连续刺激下的理论边界由假设前提决定（E2）**：CNN 单元对旋转角有真实、跨试次可复现的调谐（留出 $R^2$ 中位分别为 `layer3` {{get:rot.pilot_gate_sigma_005.layer3.median_heldout_R2|num:2}}、`pool` {{get:rot.pilot_gate_sigma_005.pool.median_heldout_R2|num:2}}），群体高斯 MLE 明显优于简单圆重心 COM；Fisher 信息公式本身经独立高斯模拟基准验证准确（`layer3` 模拟 MSE/CRB 为 {{get:rot.results_by_sigma.0.05.layer3.median_ratio_mse_sim_to_crb|num:3}}）。真实误差远超 CRB 并非“理论失效”，而是同时叠加了跨单元同步噪声相关、有限阶傅里叶曲线拟合失配与环形多峰似然的全局跳峰误差（CRB 只约束局部无偏方差，本就不约束多峰离群跳变）。
+2. **旋转角估计（E2）**。在相同底图和角度上，最大似然解码的误差低于圆重心法。打乱试次后误差下降，说明单元间的联合波动影响解码。独立高斯模型提供了比较基准，其假设与真实响应之间仍有差距。
 3. **训练分布与带噪识别（E3）**。更换训练随机种子后，三次配对均观察到增强组在 $\sigma=0.1$ 的十分类正确率更高，平均高出 {{get:matched.by_sigma.0.1.gain.mean|pp:2}} 个百分点。两层的干净固定探针均有改善，与带噪重拟合探针的绝对差距也在三个种子下分别缩小。结果提示干净条件下学到的线性读出更容易迁移到带噪图像。噪声方向与判别方向仍需直接测量。
 
 ### 11.3 对神经科学类比的启示：什么可以借鉴，什么不能照搬

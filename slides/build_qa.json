@@ -1,7 +1,7 @@
 {
   "pptx_filename": "L4_Project_汇报_原生可编辑.pptx",
-  "pptx_sha256": "a4a0a654a5f66b2a16c6e8fda74136fc4644c52ce4d6f6fecd1e4db44a67a6f1",
-  "pptx_bytes": 261606,
+  "pptx_sha256": "1f7f17a7a6791175e198ddfd0e9f48df74ac136409501ad84e8234040df19407",
+  "pptx_bytes": 261276,
   "native_inventory": {
     "slide_count": 28,
     "total_shapes": 627,
@@ -96,11 +96,11 @@
     },
     {
       "page": 11,
-      "title": "MLE 优于 COM；实测远超 CRB 的三重来源被定量拆开",
+      "title": "角度解码误差随试次打乱而减小，仍高于独立高斯模型的下界",
       "speaker": "成员 2",
       "kind": "必讲",
       "duration_sec": 65,
-      "notes_chars": 431
+      "notes_chars": 180
     },
     {
       "page": 12,
@@ -242,7 +242,7 @@
   "com_export": {
     "pdf_path": "slides/L4_Project_汇报.pdf",
     "pdf_pages": 28,
-    "pdf_text_chars_extracted": 12829,
+    "pdf_text_chars_extracted": 12799,
     "pdf_raster_image_objects": 0,
     "pdf_first_page_fonts_sample": [
       {
@@ -266,11 +266,11 @@
         "basefont": "BCDHEE+MicrosoftYaHei"
       }
     ],
-    "qa_png_dir": "data/integrated-sdt-check/rev2",
+    "qa_png_dir": "data/integrated-sdt-check/rev3",
     "qa_png_count": 28,
     "overflow_count": 0,
     "overflows": []
   },
-  "pdf_sha256": "862000fbd7fe456a0b00a21ee66e68c310f2053e59ce8832649c7621707b5676",
-  "pdf_bytes": 771804
+  "pdf_sha256": "c87cb946a1a41047566cb14a61554d6cd52b9c4f9e4651454518862b2b6c51d5",
+  "pdf_bytes": 767013
 }

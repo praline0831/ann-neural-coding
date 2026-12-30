@@ -120,7 +120,7 @@ python src/build_slides.py --export-pdf
 | 第 7 节（RQ4） | SC/NC、控制空间距离偏相关、试次打乱后固定解码器与重训解码器的配对比较 | `analyze_noise.py` | `noise_results.json` | `fig13`–`fig14` | `noise_nc_summary`、`noise_spatial_bins`、`noise_shuffle_cv` |
 | 第 8.1 节（E1） | 相关强度插值模拟 $\Sigma(\rho)$ 与真实/打乱锚点；高斯上界警示图 | `analyze_corr_sweep.py` | `corr_sweep_results.json` | `fig15`、`figA1` | `corr_sweep_table` |
 | 第 8.2–8.3 节（E1） | 逐元素/通道共享内部掩码；等迹激活噪声协方差注入探针（Preble 对照） | `analyze_internal_noise.py` | `internal_noise_results.json` | `fig16`–`fig17` | `internal_cv_nc`、`internal_shuffle_table`、`preble_probe_table` |
-| 第 9 节（E2） | 旋转角连续调谐、奇偶试次分半、高斯 MLE vs 圆 COM、Fisher 与 CRB 归因 | `analyze_continuous_stimulus.py` | `rotation_results.json` | `fig18` | `rotation_gate_table`、`rotation_table`、`rotation_diag_table` |
+| 第 9 节（E2） | 旋转角连续调谐、奇偶试次分半、高斯 MLE vs 圆 COM、Fisher 信息、CRB 与残差模拟参照 | `analyze_continuous_stimulus.py` | `rotation_results.json` | `fig18` | `rotation_gate_table`、`rotation_table`、`rotation_diag_table` |
 | 第 10.1 节（E3） | 噪声增强训练 ResNet-20 对照、干净固定/重拟合表征探针 | `train_noise_aug.py` + `analyze_noise_aug.py` | `noise_aug_results.json` + `audit/m10d_train_log.jsonl` | `fig19_noise_augmentation_robustness` | `m10d_robustness`、`m10d_probes` |
 | 第 10.1 节（E3） | 三次配对训练、相同试次测试、固定与重拟合探针对照 | `train_matched.py` + `analyze_matched.py` + `matched_summary.py` | `matched_noise*_results.json`、`matched_seed_summary.json`、`audit/matched_train*_log.jsonl` | `fig19_matched_training`、`fig19_matched_probes` | `matched_by_seed`、`matched_training`、`matched_probes`、`matched_probe_reductions` |
 | 第 10.2 节（E3） | 独立新底图池（`rob`）与均匀分布像素噪声稳健性 | `analyze_robustness.py` | `robustness_results.json` | `fig20` | `robustness_table` |
