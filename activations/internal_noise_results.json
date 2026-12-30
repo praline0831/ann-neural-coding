@@ -109,6 +109,9 @@
     }
   },
   "shuffle_cv_compare": {
+    "C": 1.0,
+    "train_trials_per_image": 4,
+    "test_trials_per_image": 30,
     "n_draws": 4,
     "n_shuffle_reps": 2,
     "cv_folds": 3,

@@ -1,7 +1,7 @@
 {
   "pptx_filename": "L4_Project_汇报_原生可编辑.pptx",
-  "pptx_sha256": "1f7f17a7a6791175e198ddfd0e9f48df74ac136409501ad84e8234040df19407",
-  "pptx_bytes": 261276,
+  "pptx_sha256": "c8865bbb544b283c6b486e00f1a0cc3e5e279da7eca613875b20ed2a3e21c5b1",
+  "pptx_bytes": 261267,
   "native_inventory": {
     "slide_count": 28,
     "total_shapes": 627,
@@ -188,7 +188,7 @@
       "speaker": "成员 4",
       "kind": "必讲",
       "duration_sec": 55,
-      "notes_chars": 466
+      "notes_chars": 475
     },
     {
       "page": 23,
@@ -242,7 +242,7 @@
   "com_export": {
     "pdf_path": "slides/L4_Project_汇报.pdf",
     "pdf_pages": 28,
-    "pdf_text_chars_extracted": 12799,
+    "pdf_text_chars_extracted": 12767,
     "pdf_raster_image_objects": 0,
     "pdf_first_page_fonts_sample": [
       {
@@ -266,11 +266,11 @@
         "basefont": "BCDHEE+MicrosoftYaHei"
       }
     ],
-    "qa_png_dir": "data/integrated-sdt-check/rev3",
+    "qa_png_dir": "data/integrated-sdt-check/rev4",
     "qa_png_count": 28,
     "overflow_count": 0,
     "overflows": []
   },
-  "pdf_sha256": "c87cb946a1a41047566cb14a61554d6cd52b9c4f9e4651454518862b2b6c51d5",
-  "pdf_bytes": 767013
+  "pdf_sha256": "95d71c6afb0f2224a4bab7d8d136110db5601f680a6108e80662945f539139ef",
+  "pdf_bytes": 766362
 }

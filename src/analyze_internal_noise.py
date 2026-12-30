@@ -302,6 +302,7 @@ def main():
     # Shuffle CV decoding test for the 3 sources on layer3 and pool via shared spawn engine
     N_sh = [8, 16, 32, 64]
     D_dr, R_sh, CV_f = 4, 2, 3
+    shuffle_c, train_trials = 1.0, 4
     rng = np.random.default_rng(20261229)
     cond_arrays = {}
     tasks = []
@@ -323,7 +324,8 @@ def main():
             meta_rows.append((tag_s, label_s, layer_tag, tag_j))
 
     collected, nonconv_tot = run_spawn_cv_jobs(
-        cond_arrays, y_rep, n_img, T, tasks, method='logreg', C=1.0, n_splits=CV_f,
+        cond_arrays, y_rep, n_img, T, tasks, method='logreg', C=shuffle_c, n_splits=CV_f,
+        train_trials_per_img=train_trials,
         max_workers=6, cache_dir=ACT_DIR / '_work', cache_tag='internal_noise')
 
     shuffle_compare = {}
@@ -347,7 +349,8 @@ def main():
         "cv2_grid": {"pixel_layer3": pix_cv2_l3, "pixel_pool": pix_cv2_pool, "masks": mask_cv2_l3},
         "matched_pair_selection": best_choice,
         "nc_compare": nc_compare,
-        "shuffle_cv_compare": {"n_draws": D_dr, "n_shuffle_reps": R_sh, "cv_folds": CV_f, "n_nonconverged": nonconv_tot, "layers": shuffle_compare},
+        "shuffle_cv_compare": {"C": shuffle_c, "train_trials_per_image": train_trials,
+                               "test_trials_per_image": T, "n_draws": D_dr, "n_shuffle_reps": R_sh, "cv_folds": CV_f, "n_nonconverged": nonconv_tot, "layers": shuffle_compare},
         "fc_activation_noise_probe": inj_results,
     }
     save_json(ACT_DIR / "internal_noise_results.json", res)
