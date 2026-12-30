@@ -224,14 +224,14 @@ def build_a1(ctx):
     # ---- Slide 7: RQ2 criterion drift (member 2 begins) ----
     sd = D["sdt"]
     s = ctx.add_slide(
-        "猫狗二选一  ｜  固定判据下的预测逐渐偏向猫",
+        "猫狗二选一  ｜  默认判据下，判猫比例随噪声增强先升后降",
         "RQ2 信号检测论  ·  RESPONSE BIAS",
         "数据：sdt_results.json  |  猫 vs 狗任务，半 B 留出（猫狗各 75 底图，每图 30 试次）",
         notes_text=(
-            "【口头讲稿】下面进入信号检测论。先看一个很容易被忽略的现象：如果不调整分类判据，直接看默认 argmax 的猫狗正确率（图中灰色方块虚线），在 σ=0.05 就掉到 78%，σ=0.1 只剩 54.3%。"
-            f"但看右上角的类均衡判猫比例：从 σ=0.01 的 {fpct(sd['network_default_frac_predict_cat'][0], 1)}（接近无偏的 50%）一路涨到 σ=0.05 的 {fpct(sd['network_default_frac_predict_cat'][3], 1)}、σ=0.1 的 {fpct(sd['network_default_frac_predict_cat'][4], 1)}，σ=0.2 更是到 {fpct(sd['network_default_frac_predict_cat'][5], 1)}。"
-            "也就是说噪声使网络判别分数相对判猫门槛整体偏向猫一侧，模型大量猜猫，dog 试次被大批误判成 cat，均衡正确率自然跌向 50%。"
-            f"同时感受性并没有跌到零：σ=0.05 时 margin 的 AUC 还有 {fnum(sd['auc_curves']['net_margin'][3], 3)}。所以在 SDT 里必须把判据和感受性分开，用半 A 学阈值再测半 B。"
+            "测试集中猫狗数量相同。判猫比例为 50% 意味着两种预测同样频繁。"
+            f"随着噪声增大，判猫比例在 σ 为 0.2 时达到 {fpct(sd['network_default_frac_predict_cat'][5], 1)}，"
+            f"随后降到 {fpct(sd['network_default_frac_predict_cat'][7], 1)}。"
+            "判猫比例描述预测偏向。AUC 衡量模型区分猫和狗的能力，两者要分开看。"
         ),
         speaker="成员 2", duration_sec=60, kind="必讲",
     )
@@ -243,10 +243,10 @@ def build_a1(ctx):
                    [("默认 argmax 正确率", pc_def, GRAY, True),
                     ("logit margin（半 A 学阈值）", pc_mrg, TEAL, False)],
                    y_min=0.45, y_max=1.0, y_num_fmt="0%", legend_size=11)
-    add_card(s, 8.3, 1.28, 4.48, 1.2, title="默认判据判为猫的比例（均衡样本应为 50%）", accent=PERSIMMON, fill=PERSIMMON_BG)
+    add_card(s, 8.3, 1.28, 4.48, 1.2, title="判猫比例（50% 表示两种预测等频）", accent=PERSIMMON, fill=PERSIMMON_BG)
     fc_arr = sd["network_default_frac_predict_cat"]
-    add_text(s, 8.45, 1.78, 4.18, 0.62, f"{fpct(fc_arr[0])}  →  {fpct(fc_arr[3])}  →  {fpct(fc_arr[4])}", size=23, bold=True, color=PERSIMMON, align=PP_ALIGN.CENTER)
-    add_text(s, 8.45, 2.34, 4.18, 0.32, "σ = 0.01  →  0.05  →  0.1", size=11, color=GRAY, align=PP_ALIGN.CENTER)
+    add_text(s, 8.45, 1.78, 4.18, 0.62, f"{fpct(fc_arr[0])}  →  {fpct(fc_arr[5])}  →  {fpct(fc_arr[7])}", size=23, bold=True, color=PERSIMMON, align=PP_ALIGN.CENTER)
+    add_text(s, 8.45, 2.34, 4.18, 0.32, "σ = 0.01  →  0.2  →  0.4", size=11, color=GRAY, align=PP_ALIGN.CENTER)
 
     add_metric_box(s, 8.3, 2.72, 2.16, 1.9, fnum(sd["auc_curves"]["net_margin"][3], 3), "margin AUC\n@ σ=0.05", accent=TEAL, bg=TEAL_BG)
     add_metric_box(s, 10.62, 2.72, 2.16, 1.9, fnum(sd["auc_curves"]["net_margin"][4], 3), "margin AUC\n@ σ=0.1", accent=TEAL, bg=TEAL_BG)
@@ -308,11 +308,12 @@ def build_a1(ctx):
     # ---- Slide 9: all-units pair-matched comparison ----
     au = sd["all_units_thresholds"]
     s = ctx.add_slide(
-        "逐单元配对类别对比较：去掉“任务难度不公”后结论不变",
+        "在相同类别对上，多数可测单元的抗噪阈值低于网络",
         "RQ2 信号检测论  ·  PAIR-MATCHED",
         "数据：sdt_results.json (all_units_thresholds)  |  单元与网络在同一 (p, n) 类别对上测阈值",
-        "【口头讲稿】有同学会问：很多 layer3 单元偏好的是汽车或鸟，不是猫狗，让它们做猫狗比较吃亏。我们专门做了公平对照：对每个单元，挑它自己最偏好的类别 p 和最不偏好的类别 n，让它做 p 对 n 的区分；同时让网络在完全同一个 (p,n) 类别对上用 margin 测阈值，两边用一模一样的判据规则。"
-        "这样比完之后，在半 A 学阈值规则下，488 个双可测单元里 100% 的单元 σ* 低于同任务的网络，单元比网络的比值中位是 0.451，反过来网络能承受约 2.22 倍的噪声。即使阈值在干净集学死后固定不动，也有 89.6% 的单元低于网络。",
+        "每个单元选取平均响应最高和最低的两个类别，网络也在同一对类别上测试。我们只统计双方都能测出阈值的单元。"
+        f"在半 A 学习判据时，{au['halfA_learned']['n_measurable_both']} 个单元共涉及 {au['halfA_learned']['n_distinct_ordered_pairs']} 个有序类别对。"
+        "同一个类别对可能被多个单元选中，表中按单元计数。",
         speaker="成员 2", duration_sec=55, kind="必讲",
     )
     ha = au["halfA_learned"]
@@ -324,14 +325,14 @@ def build_a1(ctx):
                    ("同配对网络 σ* 中位", [ha["median_net_sigma"], cf_["median_net_sigma"]], TEAL)],
                   y_min=0.0, y_max=0.15, y_num_fmt="0.00", label_fmt="0.0000", label_size=10)
     add_metric_box(s, 7.55, 1.3, 2.5, 1.95, fpct(ha["frac_unit_sigma_less_than_net"], 0), "单元 σ* 低于网络\n（半 A 同规则）", accent=TEAL, bg=TEAL_BG,
-                   sub_text=f"n = {ha['n_measurable_both']} 个双可测单元")
+                   sub_text=f"{ha['n_measurable_both']} 个可测单元")
     add_metric_box(s, 10.28, 1.3, 2.5, 1.95, fpct(cf_["frac_unit_sigma_less_than_net"], 1), "单元 σ* 低于网络\n（干净固定规则）", accent=SLATE, bg=BG_LIGHT,
-                   sub_text=f"n = {cf_['n_measurable_both']} 个双可测单元")
-    add_card(s, 7.55, 3.48, 5.23, 3.32, title="与 Britten MT（L4 p31）方向相反", accent=TEAL, fill=BG_LIGHT)
+                   sub_text=f"{cf_['n_measurable_both']} 个可测单元")
+    add_card(s, 7.55, 3.48, 5.23, 3.32, title="统计单位与比较范围", accent=TEAL, fill=BG_LIGHT)
     add_bullets(s, 7.72, 4.02, 4.92, 2.7, [
         f"单元/网络比值中位：{fnum(ha['median_unit_over_net_ratio'], 3)}（半 A）/ {fnum(cf_['median_unit_over_net_ratio'], 3)}（干净固定）",
-        "结构原因：网络读出整合全部 64 通道加权求和，群体冗余充分释放",
-        "噪声原因：像素噪声对 CNN 是训练外 OOD 扰动，不同于 MT 物理相干度",
+        f"半 A 学判据时，{ha['n_measurable_both']} 个单元对应 {ha['n_distinct_ordered_pairs']} 个有序类别对。",
+        "同一类别对可重复出现。先逐单元计算比值，再取中位数。",
     ], size=12.8, space_after_pt=9)
 
     # ---- Slide 10: E2 rotation method and tuning gate (member 2 continues) ----

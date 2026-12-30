@@ -18,7 +18,7 @@
 核心发现如下：
 
 1. **选择性、沉默与变异性是三个不同维度**。深层类别均值稀疏度高于浅层（`layer3` 中位 $S={{get:basics.clean_sparseness.layer3.s_class_median|num:3}}$），但单图 ReLU 精确零激活比例在卷积层高达约三分之一；尺度无关的试次变异 $\mathrm{CV}^2$ 在单空间位置深层单元上远大于空间汇聚后的 `pool` 特征。
-2. **猫狗二选一任务中，网络的抗噪阈值点估计高于代表单元**。统一评分方向后，在半 A 选出代表单元，在半 B 评估。按各单元偏好的类别对逐一比较，多数可测单元的阈值也低于网络。默认判据下的判猫比例随噪声上升，需结合 AUC 区分预测偏向和分辨能力的变化。
+2. **猫狗二选一任务中，网络的抗噪阈值点估计高于代表单元**。对每个单元及网络使用相同的类别对，多数可测单元的阈值也低于网络。默认判据下，判猫比例随噪声增强先升后降。
 3. **在带噪数据上重拟合线性探针可以提高十分类正确率**。$\sigma=0.1$ 时，`pool` 重拟合探针达到 {{get:dec.by_layer.pool.per_sigma.0.1.acc.lr_noise_refit_cv|pct:2}}，比网络高 {{get:dec.by_layer.pool.per_sigma.0.1.diff_vs_net_ci95.lr_noise_refit_cv.0|pp:2}} 个百分点。与低噪声下采用同一重拟合流程的结果相比，正确率仍然较低。这个差距衡量当前线性读出的表现，不能换算为丢失了多少类别信息。
 4. **打乱试次后的表现取决于能否重训解码器**。在 `pool` 层，沿用原始解码器时，五种群体规模的正确率都下降。在打乱数据上重新训练后，$N=4,8$ 时正确率仍低于原始组，$N=16,32,64$ 时高于原始组。
 5. **噪声来源决定相关结构，而非仅决定总方差**。独立逐元素随机掩码几乎不产生跨单元噪声相关；通道共享掩码在注入层内部产生相关结构并在该层提升去相关收益，但经空间平均到 `pool` 后跨通道相关消失。注入外部像素噪声则通过共享感受野把跨通道涨落耦合起来，使去相关收益一直延续到 `pool`。
@@ -33,7 +33,7 @@
 | RQ1 编码基础 | `layer3` 类别均值稀疏度 $S$ 中位数 / 单图零激活比例 | $S={{get:basics.clean_sparseness.layer3.s_class_median\|num:3}}$，零激活比例 {{get:basics.clean_sparseness.layer3.zero_fraction_clean_mean\|pct:1}} | 类均值集中度高与单图频繁静默并存，二者不可混同 |
 | RQ1 试次变异 | $\sigma=0.1$ 时 `layer3` 单点单元 vs `pool`（GAP）的 $\mathrm{CV}^2$ 中位 | {{get:basics.cv2_by_sigma.single.layer3.median.4\|num:3}} vs {{get:basics.cv2_by_sigma.single.pool.median.4\|num:3}} | 空间汇聚与通道整合大幅压低单试次相对涨落 |
 | RQ2 神经 vs 心理阈值 | 猫狗任务 $\sigma^*$（越大越耐噪）：网络 margin（半 A 学阈值）vs 代表单神经元 #{{get:sdt.best_unit_selected_on_halfA.unit_index\|int}} | 网络 {{get:sdt.thresholds.net_margin_learnA_pc.sigma_star\|num:4}} [{{get:sdt.thresholds.net_margin_learnA_pc.ci95.0\|num:4}}, {{get:sdt.thresholds.net_margin_learnA_pc.ci95.1\|num:4}}]；单神经元 {{get:sdt.thresholds.unit_rep_learnA_pc.sigma_star\|num:4}} | 网络阈值点估计更高，中位单元在最小噪声档已低于 75% |
-| RQ2 预测偏向 | 网络默认 `fc` 判猫比例随 $\sigma$ 变化 | $\sigma=0.01$ 时 {{get:sdt.network_default_frac_predict_cat.0\|pct:1}} $\to$ $\sigma=0.1$ 时 {{get:sdt.network_default_frac_predict_cat.4\|pct:1}} | 固定判据下，正确率同时受预测偏向和感受性变化影响 |
+| RQ2 预测偏向 | 默认判据下的判猫比例（$\sigma=0.01,0.2,0.4$） | {{get:sdt.network_default_frac_predict_cat.0\|pct:1}} → {{get:sdt.network_default_frac_predict_cat.5\|pct:1}} → {{get:sdt.network_default_frac_predict_cat.7\|pct:1}} | 判猫比例先升后降，结合 AUC 判断类别区分能力 |
 | RQ3 线性读出 | $\sigma=0.1$ 时 `pool` 网络 / 干净固定 LR / 重拟合 LR（CV） | {{get:dec.by_layer.pool.per_sigma.0.1.acc.net_logits\|pct:1}} / {{get:dec.by_layer.pool.per_sigma.0.1.acc.lr_clean_fixed\|pct:1}} / {{get:dec.by_layer.pool.per_sigma.0.1.acc.lr_noise_refit_cv\|pct:1}} | 重拟合高于两种固定读出，仍低于同一协议的低噪声结果 |
 | RQ3 模板 MLE | $\sigma=0.01$ 时 `pool` 完整泊松 MLE vs 网络 `logits` | {{get:dec.by_layer.pool.per_sigma.0.01.acc.poisson_mle_full\|pct:2}} vs {{get:dec.by_layer.pool.per_sigma.0.01.acc.net_logits\|pct:2}} | 分布内单试次泊松模板即可支撑近网络水平的分类 |
 | RQ4 噪声相关 | `pool` 全部 64 个通道，打乱后相对原始组的正确率差（百分点） | 固定 {{get:noise.shuffle_cv.layers.pool.delta_fixed_minus_orig.4\|spp:2}} [{{get:noise.shuffle_cv.layers.pool.delta_fixed_ci95.4.0\|spp:2}}, {{get:noise.shuffle_cv.layers.pool.delta_fixed_ci95.4.1\|spp:2}}]，重训 {{get:noise.shuffle_cv.layers.pool.delta_shuf_minus_orig.4\|spp:2}} [{{get:noise.shuffle_cv.layers.pool.delta_ci95.4.0\|spp:2}}, {{get:noise.shuffle_cv.layers.pool.delta_ci95.4.1\|spp:2}}] | 固定解码器时下降，重训后高于原始组 |
@@ -220,25 +220,22 @@ $$\mathrm{CV}^2_u(\sigma) = \frac{\frac{1}{N}\sum_{j=1}^{N} \mathrm{Var}_{t=1,\d
 
 {{table:sdt_pc_table}}
 
-关于图 6 和阈值表，必须强调四条精确事实（全部直接由半 B 曲线数组与阈值计算得出）：
-
-1. **默认判据保持不变，预测越来越偏向猫**。图 6B 黑线（网络默认 fc 判据）在 $\sigma=0.01$ 时正确率为 {{get:sdt.thresholds.net_default_pc.pc_curve.0|pct:1}}，到 $\sigma=0.05$ 降到 {{get:sdt.thresholds.net_default_pc.pc_curve.3|pct:1}}、$\sigma=0.1$ 降到 {{get:sdt.thresholds.net_default_pc.pc_curve.4|pct:1}}，对应 $\sigma^*={{get:sdt.thresholds.net_default_pc.sigma_star|num:4}}$（95% CI {{get:sdt.thresholds.net_default_pc.ci95|ci:4}}）。但与此同时，类均衡判猫比例（真猫试次被判为猫的比例与真狗试次被误判为猫的比例各占 50% 的平均）从 $\sigma=0.01$ 的 **{{get:sdt.network_default_frac_predict_cat.0|pct:1}}** 变为 $\sigma=0.05$ 的 {{get:sdt.network_default_frac_predict_cat.3|pct:1}}、$\sigma=0.1$ 的 **{{get:sdt.network_default_frac_predict_cat.4|pct:1}}**、$\sigma=0.2$ 的 {{get:sdt.network_default_frac_predict_cat.5|pct:1}}。升至 {{get:sdt.network_default_frac_predict_cat.4|pct:1}} 说明噪声使判别分数分布相对固定判猫门槛整体偏向猫一侧，大量 dog 试次被误判为 cat。在 SDT 语言里，这是固定判据下的预测偏向与感受性下降的叠加，而非纯粹 $d'$ 降到 0（对比之下，同一 $\sigma=0.05$ 网络 margin AUC 仍高达 {{get:sdt.auc_curves.net_margin.3|num:3}}，半 A 学阈值后的正确率仍有 {{get:sdt.thresholds.net_margin_learnA_pc.pc_curve.3|pct:1}}）。
+1. **默认判据下，判猫比例先升后降**。在猫狗各占一半的测试试次中，判猫比例从 $\sigma=0.01$ 时的 {{get:sdt.network_default_frac_predict_cat.0|pct:1}} 升至 $\sigma=0.2$ 时的 {{get:sdt.network_default_frac_predict_cat.5|pct:1}}，随后降至 $\sigma=0.4$ 时的 {{get:sdt.network_default_frac_predict_cat.7|pct:1}}。50% 表示两种预测同样频繁。判猫比例描述预测偏向，AUC 衡量类别得分的区分能力。
 2. **在半 A 重新学判据后，网络 margin 的 $\sigma^*$ 提升到 {{get:sdt.thresholds.net_margin_learnA_pc.sigma_star|num:4}}**（95% CI {{get:sdt.thresholds.net_margin_learnA_pc.ci95|ci:4}}）。噪声重拟合 pool 线性读出（权重与阈值都在半 A 学）的 $\sigma^*$ 点估计最高，为 **{{get:sdt.thresholds.lr_refit_pool_pc.sigma_star|num:4}}**（95% CI {{get:sdt.thresholds.lr_refit_pool_pc.ci95|ci:4}}）。干净固定 LogReg 在 pool 和 layer3 上的 $\sigma^*$ 分别为 {{get:sdt.thresholds.lr_clean_pool_pc.sigma_star|num:4}} 和 {{get:sdt.thresholds.lr_clean_layer3_pc.sigma_star|num:4}}，重拟合 layer3 的 $\sigma^*$ 为 {{get:sdt.thresholds.lr_refit_layer3_pc.sigma_star|num:4}}（CI {{get:sdt.thresholds.lr_refit_layer3_pc.ci95|ci:4}}）。各曲线的区间只描述相应阈值的估计精度。比较同一批底图上的阈值差异需要配对分析。
 3. **两种判据下的代表单元阈值**。代表单元 #{{get:sdt.best_unit_selected_on_halfA.unit_index|int}} 在半 A 学习判据时，$\sigma^*={{get:sdt.thresholds.unit_rep_learnA_pc.sigma_star|num:4}}$（95% CI {{get:sdt.thresholds.unit_rep_learnA_pc.ci95|ci:4}}）。固定干净判据时，$\sigma^*={{get:sdt.thresholds.unit_rep_cleanfix_pc.sigma_star|num:4}}$（95% CI {{get:sdt.thresholds.unit_rep_cleanfix_pc.ci95|ci:4}}）。在同样由半 A 学习判据的条件下，网络的阈值点估计更高。区间分别针对各自的阈值，未检验配对差异。
 4. **典型（中位表现）固定单神经元在最小噪声档就低于 75%，不能给出可插值的 $\sigma^*$**。图 6A 中红色菱形实线是固定单元 #{{get:sdt.median_perf_unit_selected_on_halfA.unit_index|int}} 自身的半 B 曲线（$\sigma=0.01$ 时正确率为 {{get:sdt.thresholds.unit_medfixed_learnA_pc.pc_curve.0|pct:2}}），蓝灰虚线是 127 个猫狗偏好固定单元平均后的期望曲线（$\sigma=0.01$ 时为 {{get:sdt.thresholds.unit_pop_mean_learnA_pc.pc_curve.0|pct:2}}）——两条曲线都**从 $\sigma=0.01$ 起就低于 75% 阈值线**。表中对它们如实报告“最小噪声档已低于 75%”（不外推）。这也提醒一个重要的统计陷阱：若对每张图先跨单元取“当图中位单元的正确率”再对图求平均，会得到 $\sigma=0.01$ 时高达 {{get:sdt.thresholds.unit_pop_median_learnA_pc.pc_curve.0|pct:1}} 的数值，但那是**随图片更换身份的虚拟统计量**（在图 A 上高分的 64 个单元和在图 B 上高分的 64 个单元不是同一批），并不是任何一个固定神经元或固定解码器的真实曲线。本项目在阈值估计中只采用**固定单元自身曲线**或**跨单元平均曲线**，保证曲线与阈值严格同源。
 
 ![Fig 7. 全层逐单元阈值散点与比值分布：同一判据规则下单元与网络对比](figures/fig07_threshold_scatter_ratio.png)
 
-### 5.4 全层逐单元配对类别任务比较：公平控制任务难度后的结论
+### 5.4 在相同类别对上比较单元和网络的阈值
 
-单独比较猫狗 2AFC 有一个潜在争议：很多 `layer3` 单元的偏好类别根本不是猫或狗（512 个单元中只有 127 个偏好猫或狗），让它们硬做猫狗区分相当于让“只对汽车/卡车敏感”的单元做不擅长的任务。为此，本项目做了第二层**逐单元配对类别对（pair-matched）比较**：对每个干净偏好类别 $p\ne n$（其中 $p$ 为该单元类均值最高的类别，$n$ 为类均值最低的类别）的单元，在**该单元自己的“$p$ vs $n$ 判别任务”**上测量单单元 $\sigma^*$；同时让**网络在同一个 $(p,n)$ 类别对上**用 `logit_p - logit_n` margin（按同一判据学习规则）测量对应的网络 $\sigma^*$，再逐单元计算比值 $\sigma^*_{\text{unit}} / \sigma^*_{\text{net}}$。
+对每个 `layer3` 单元，选择干净图像上平均响应最高的类别 $p$ 和最低的类别 $n$。单元用激活值区分这两类图像，网络用两类输出得分之差区分。两者采用相同的判据学习规则。只有两条曲线均能估计阈值的单元才纳入比较。
 
 {{table:sdt_allunits_threshold}}
 
-因为每个单元对应的任务类别对 $(p,n)$ 不同，网络在不同类别对上的 $\sigma^*$ 也不同（表中的“网络 σ* 中位”是这 488/483 个配对类别对网络 σ* 的中位数，不是猫狗单一类别的网络 σ*），**逐单元先算比值再取中位数**是最公平的汇总口径。结果非常稳健：
+统计以单元为单位。在半 A 学习判据时，{{get:sdt.all_units_thresholds.halfA_learned.n_measurable_both|int}} 个可测单元涉及 {{get:sdt.all_units_thresholds.halfA_learned.n_distinct_ordered_pairs|int}} 个不同的有序类别对 $(p,n)$。多个单元可对应同一类别对，其网络阈值也会重复计入。表中先逐单元计算阈值比，再取中位数。
 
-- **半 A 学判据规则（两边都允许按当前噪声在半 A 重新学阈值）**：512 个单元中有 {{get:sdt.all_units_thresholds.halfA_learned.n_measurable_both|int}} 个单元与对应网络曲线都满足阈值可测条件；其中 **{{get:sdt.all_units_thresholds.halfA_learned.frac_unit_sigma_less_than_net|pct:1}}** 的单元 $\sigma^*$ 低于网络，单元/网络比值中位数为 **{{get:sdt.all_units_thresholds.halfA_learned.median_unit_over_net_ratio|num:3}}**（IQR {{get:sdt.all_units_thresholds.halfA_learned.q1_ratio|num:3}}–{{get:sdt.all_units_thresholds.halfA_learned.q3_ratio|num:3}}），等价地网络/单元比值中位为 **{{get:sdt.all_units_thresholds.halfA_learned.median_net_over_unit_ratio|num:2}}**（网络能承受约 2.2 倍于单神经元的噪声强度）。
-- **干净固定判据规则（阈值在干净集学好后两边都不随噪声调整）**：双可测单元 {{get:sdt.all_units_thresholds.clean_fixed.n_measurable_both|int}} 个中，**{{get:sdt.all_units_thresholds.clean_fixed.frac_unit_sigma_less_than_net|pct:1}}** 的单元 $\sigma^*$ 低于网络，比值中位 **{{get:sdt.all_units_thresholds.clean_fixed.median_unit_over_net_ratio|num:3}}**（网络/单元中位比值 {{get:sdt.all_units_thresholds.clean_fixed.median_net_over_unit_ratio|num:2}}）。少数比值大于 1 的单元（图 7 下排散点中位于对角线上方的点）客观存在，所以干净固定口径下我们如实写“{{get:sdt.all_units_thresholds.clean_fixed.frac_unit_sigma_less_than_net|pct:1}}”而不写“全部”。
+在半 A 学习判据时，{{get:sdt.all_units_thresholds.halfA_learned.frac_unit_sigma_less_than_net|pct:1}} 的可测单元阈值低于网络。使用干净图像确定并固定判据时，{{get:sdt.all_units_thresholds.clean_fixed.n_measurable_both|int}} 个可测单元中有 {{get:sdt.all_units_thresholds.clean_fixed.frac_unit_sigma_less_than_net|pct:1}} 的阈值低于网络。两种规则下可测的单元集合可能不同。
 
 ### 5.5 与 Britten et al. (1992) MT 经典结论的对照
 

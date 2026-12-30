@@ -434,7 +434,8 @@ def main():
     res["all_units_thresholds"] = {
         "n_layer3_units": U,
         "status_counts_halfA_learned": status_A,
-        "halfA_learned": dict(summarize_threshold_pair(unit_sigma_A, net_sigma_A), unit_values=unit_sigma_A, net_values=net_sigma_A),
+        "halfA_learned": dict(summarize_threshold_pair(unit_sigma_A, net_sigma_A), unit_values=unit_sigma_A,
+                              net_values=net_sigma_A, n_distinct_ordered_pairs=len(set(pair_keys))),
         "clean_fixed": dict(summarize_threshold_pair(unit_sigma_C, net_sigma_C), unit_values=unit_sigma_C, net_values=net_sigma_C),
         "pair_index_pairs": pair_keys,
     }

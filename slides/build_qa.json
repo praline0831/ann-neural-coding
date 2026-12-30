@@ -1,7 +1,7 @@
 {
   "pptx_filename": "L4_Project_汇报_原生可编辑.pptx",
-  "pptx_sha256": "c8865bbb544b283c6b486e00f1a0cc3e5e279da7eca613875b20ed2a3e21c5b1",
-  "pptx_bytes": 261267,
+  "pptx_sha256": "9e7aeb2e916f4b5dec052be4e25c59569ea247d6acd7c6efca7140c0ffbe2070",
+  "pptx_bytes": 260493,
   "native_inventory": {
     "slide_count": 28,
     "total_shapes": 627,
@@ -64,11 +64,11 @@
     },
     {
       "page": 7,
-      "title": "猫狗二选一  ｜  固定判据下的预测逐渐偏向猫",
+      "title": "猫狗二选一  ｜  默认判据下，判猫比例随噪声增强先升后降",
       "speaker": "成员 2",
       "kind": "必讲",
       "duration_sec": 60,
-      "notes_chars": 374
+      "notes_chars": 148
     },
     {
       "page": 8,
@@ -80,11 +80,11 @@
     },
     {
       "page": 9,
-      "title": "逐单元配对类别对比较：去掉“任务难度不公”后结论不变",
+      "title": "在相同类别对上，多数可测单元的抗噪阈值低于网络",
       "speaker": "成员 2",
       "kind": "必讲",
       "duration_sec": 55,
-      "notes_chars": 313
+      "notes_chars": 145
     },
     {
       "page": 10,
@@ -242,7 +242,7 @@
   "com_export": {
     "pdf_path": "slides/L4_Project_汇报.pdf",
     "pdf_pages": 28,
-    "pdf_text_chars_extracted": 12767,
+    "pdf_text_chars_extracted": 12726,
     "pdf_raster_image_objects": 0,
     "pdf_first_page_fonts_sample": [
       {
@@ -266,11 +266,11 @@
         "basefont": "BCDHEE+MicrosoftYaHei"
       }
     ],
-    "qa_png_dir": "data/integrated-sdt-check/rev4",
+    "qa_png_dir": "data/integrated-sdt-check/rev5",
     "qa_png_count": 28,
     "overflow_count": 0,
     "overflows": []
   },
-  "pdf_sha256": "95d71c6afb0f2224a4bab7d8d136110db5601f680a6108e80662945f539139ef",
-  "pdf_bytes": 766362
+  "pdf_sha256": "04d1e500a01310efb4d3b52c78b260078dbfc51d5e04b6814acaef369f126899",
+  "pdf_bytes": 761323
 }
