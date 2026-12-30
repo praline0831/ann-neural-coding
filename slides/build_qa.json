@@ -1,7 +1,7 @@
 {
   "pptx_filename": "L4_Project_汇报_原生可编辑.pptx",
-  "pptx_sha256": "b84cf752b29d1d03030e72d1733fe781a55566e555006e56f2a2cf924dd75565",
-  "pptx_bytes": 262425,
+  "pptx_sha256": "4521af06dd2124be21beee621b6ec5a53c1980d8b86d0c160868e4e70bdc7e8c",
+  "pptx_bytes": 262092,
   "native_inventory": {
     "slide_count": 28,
     "total_shapes": 627,
@@ -224,11 +224,11 @@
     },
     {
       "page": 27,
-      "title": "【Q&A 备查】等总方差激活噪声探针（Preble 对照）",
+      "title": "等总方差下，噪声结构如何影响分类？",
       "speaker": "成员 4（答疑）",
       "kind": "Q&A 备查",
       "duration_sec": 0,
-      "notes_chars": 347
+      "notes_chars": 170
     },
     {
       "page": 28,
@@ -242,7 +242,7 @@
   "com_export": {
     "pdf_path": "slides/L4_Project_汇报.pdf",
     "pdf_pages": 28,
-    "pdf_text_chars_extracted": 12956,
+    "pdf_text_chars_extracted": 12884,
     "pdf_raster_image_objects": 0,
     "pdf_first_page_fonts_sample": [
       {
@@ -266,11 +266,11 @@
         "basefont": "BCDHEE+MicrosoftYaHei"
       }
     ],
-    "qa_png_dir": "data/integrated-sdt-check/qa9",
+    "qa_png_dir": "data/integrated-sdt-check/rev1",
     "qa_png_count": 28,
     "overflow_count": 0,
     "overflows": []
   },
-  "pdf_sha256": "1e5d85a12c9d508dabfaa54c153165db88fe584170eb9a794a38ef9d527c63c1",
-  "pdf_bytes": 772937
+  "pdf_sha256": "010f0c39747946d150536e8bf7a7adeb961aee06e82e8790e7549fff14dc767e",
+  "pdf_bytes": 773637
 }

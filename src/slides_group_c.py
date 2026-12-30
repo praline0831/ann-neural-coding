@@ -129,10 +129,10 @@ def build_c(ctx):
     pr = ino["fc_activation_noise_probe"]
     e05 = pr["by_ext_sigma"]["0.05"]
     s = ctx.add_slide(
-        "【Q&A 备查】等总方差激活噪声探针（Preble 对照）",
+        "等总方差下，噪声结构如何影响分类？",
         "备查页 · 答辩提问用（不占正讲时间）  ·  E1 噪声协方差探针",
-        "数据：internal_noise_results.json (fc_activation_noise_probe)  |  注入迹 tr(K)=γ·tr(S_sig) 严格相同",
-        "【答疑提示（成员 4 准备）】如果老师问 Preble 2026 你们复现了吗：如实回答——我们做的是简化矩匹配探针，不是原方法复现。Preble 原文（arXiv:2606.13801）用修改图和干净图下的激活协方差构造噪声，测试对抗攻击和自然图像修改；我们测试的是三种事先固定的协方差（单位阵、干净类均值信号协方差、σ=0.1 噪声协方差），网络 fc 也不重训。在这个设定下三种注入都降低准确率，所以是阴性结果，不能写‘推翻 Preble’。但同总方差下结构差异巨大：σ=0.05 最大 γ 档各向同性掉约 38 个点，沿 S_sig 只掉约 14 个点，说明决定伤害的是 wᵀKw 而不是总方差。",
+        "外部噪声 σ=0.05  |  tr(K)=γ·tr(S_sig)  |  差值与 95% 区间以无注入组为基线",
+        "固定网络权重，在分类层输入端加入高斯噪声。每个强度下三组总方差一致。看右表，γ 为 1 时，各向同性组的降幅最小，经验噪声协方差组的降幅最大。外部噪声 σ 为 0.1 时，少数组的正确率略有提高，但区间均包含零。这里没有检验针对特定扰动优化的协方差。",
         speaker="成员 4（答疑）", duration_sec=0, kind="Q&A 备查",
     )
     g_labels = [f"{x:g}" for x in pr["gamma_values"]]
@@ -151,9 +151,9 @@ def build_c(ctx):
     add_table(s, 8.15, 1.4, 4.63, 2.85,
               ["结构 (γ=1, σ=0.05)", "准确率", "差值", "95% CI (pp)"],
               p_rows, col_widths=[1.25, 0.85, 0.95, 1.3], font_size=10.8, header_size=10, row_height=0.62)
-    add_card(s, 8.15, 4.48, 4.63, 2.3, title="与 Preble (2026) 的精确差异", accent=PERSIMMON, fill=PERSIMMON_BG)
+    add_card(s, 8.15, 4.48, 4.63, 2.3, title="结论与适用范围", accent=PERSIMMON, fill=PERSIMMON_BG)
     add_text(s, 8.32, 5.0, 4.3, 1.65,
-             "Preble：用修改图/干净图激活协方差针对目标扰动构造结构噪声，测对抗与自然修改；\n本探针：先验固定通用协方差 + 未重训权重 → 阴性增益、强几何效应，互不否定。",
+             "γ=1 时，各向同性组的正确率降幅最小。三种预设结构均未显示稳定增益。\nPreble 等（2026）依据目标扰动构造噪声，本实验未检验该方法。",
              size=11.5, color=DARK)
 
     # ---- Slide 28: Backup Gaussian log-det bound & reproduction ----

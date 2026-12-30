@@ -97,6 +97,109 @@ def forward_with_fc_noise(model, base_cpu, sigma_ext, L_eta, n_trials, seed_pix,
     return out_logits
 
 
+def trace_matched_factor(shape, target):
+    """Return the actual float32 injection factor, with tr(L L.T) = target."""
+    shape = np.asarray(shape, dtype=np.float64)
+    w, v = np.linalg.eigh((shape + shape.T) / 2)
+    if not (target > 0 and w.mean() > 0):
+        raise ValueError("Covariance and target must have positive trace")
+    # Regularization changes the trace even for an already normalized shape.
+    w = np.maximum(w, 1e-4 * w.mean())
+    K = (v * (w * (target / w.sum()))) @ v.T
+    L = np.linalg.cholesky(K).astype(np.float32)
+    if not np.isclose(np.sum(L.astype(np.float64) ** 2), target, rtol=2e-7, atol=0):
+        raise ValueError("Injected covariance trace does not match target")
+    return L
+
+
+def run_fc_probe(clean, d1):
+    yc = aligned_labels(clean)
+    arrP_pix = to_aligned(d1, "pool")[0]
+    n_img, T, _ = arrP_pix.shape
+    # ---------------- Preble-inspired activation-noise covariance probe on fc inputs ----------------
+    model = build_model(pretrained=True, device=torch.device("cuda" if torch.cuda.is_available() else "cpu"))
+    dev = next(model.parameters()).device
+    dataset = torchvision.datasets.CIFAR10(root=str(ROOT / "data"), train=False, download=False,
+                                           transform=torchvision.transforms.ToTensor())
+    sorted_uids = np.sort(np.unique(d1["image_idx"]).astype(int))
+    base_sorted_cpu = torch.stack([dataset[int(i)][0] for i in sorted_uids]).float()
+
+    pool_clean_arr = to_aligned(clean, "pool")[0][:, 0, :]
+    f_pool_cls = np.stack([pool_clean_arr[yc == c].mean(axis=0) for c in range(10)], axis=1)  # (64, 10)
+    fc_center = f_pool_cls - f_pool_cls.mean(axis=1, keepdims=True)
+    S_sig_pool = fc_center @ fc_center.T / 9.0
+    tr_sig = float(np.trace(S_sig_pool))
+    resid_pool = arrP_pix - arrP_pix.mean(axis=1, keepdims=True)
+    S_noise_pool = np.einsum("itj,itk->jk", resid_pool, resid_pool) / float(n_img * (T - 1))
+    structures = {
+        "isotropic": np.eye(len(S_sig_pool)),
+        "signal_aligned": S_sig_pool,
+        "empirical_noise": S_noise_pool,
+    }
+    gammas = [0.1, 0.3, 0.6, 1.0]
+    ext_sigmas = [0.05, 0.1]
+    T_inj = 20
+    seed_pix_inj = 61234
+    seed_eta_inj = 73456
+
+    inj_results = {
+        "gamma_values": gammas, "ext_sigmas": ext_sigmas, "trials": T_inj,
+        "signal_trace": tr_sig, "seed_pixel": seed_pix_inj, "seed_activation": seed_eta_inj,
+        "method_note": "For each covariance shape, floor eigenvalues at 1e-4 times their mean, then rescale to gamma * trace(S_sig). Paired external and activation draws across structures.",
+        "by_ext_sigma": {},
+    }
+    for s_ext in ext_sigmas:
+        base_logits = forward_with_fc_noise(model, base_sorted_cpu, s_ext, None, T_inj, seed_pix_inj, seed_eta_inj, device=str(dev))
+        base_pred = base_logits.argmax(axis=2)  # (n_img, T_inj)
+        y_true = np.asarray([int(dataset[int(i)][1]) for i in sorted_uids], dtype=np.int64)
+        base_im_acc = (base_pred == y_true[:, None]).mean(axis=1)
+
+        entry_s = {"baseline_acc": float(base_im_acc.mean()), "baseline_ci95": list(paired_t_ci(base_im_acc)[1:]), "curves": {}}
+        for st_name, M_struct in structures.items():
+            accs_m, los, his, d_m, d_lo, d_hi = [], [], [], [], [], []
+            traces = []
+            for g in gammas:
+                target = g * tr_sig
+                L_eta = trace_matched_factor(M_struct, target)
+                traces.append(float(np.sum(L_eta.astype(np.float64) ** 2)))
+                lg = forward_with_fc_noise(model, base_sorted_cpu, s_ext, L_eta, T_inj, seed_pix_inj, seed_eta_inj, device=str(dev))
+                im_acc = (lg.argmax(axis=2) == y_true[:, None]).mean(axis=1)
+                m, lo, hi = paired_t_ci(im_acc)
+                dm, dlo, dhi = paired_t_ci(im_acc - base_im_acc)
+                accs_m.append(m); los.append(lo); his.append(hi)
+                d_m.append(dm); d_lo.append(dlo); d_hi.append(dhi)
+            entry_s["curves"][st_name] = {"acc": accs_m, "acc_ci95": [los, his], "diff_vs_baseline": d_m, "diff_ci95": [d_lo, d_hi]}
+            entry_s["curves"][st_name]["injected_trace"] = traces
+        inj_results["by_ext_sigma"][f"{s_ext:g}"] = entry_s
+    return inj_results
+
+
+def plot_fc_probe(results):
+    plt = setup_matplotlib()
+    from config import COLORS
+    gammas = results["gamma_values"]
+    fig17, (ax1, ax2) = plt.subplots(1, 2, figsize=(12.5, 4.8))
+    for ax, s_ext in [(ax1, 0.05), (ax2, 0.1)]:
+        entry = results["by_ext_sigma"][f"{s_ext:g}"]
+        base_acc, base_ci = entry["baseline_acc"], entry["baseline_ci95"]
+        ax.axhspan(base_ci[0], base_ci[1], color="gray", alpha=0.2)
+        ax.axhline(base_acc, color="black", ls="--", lw=1.5, label="No injected activation noise (γ=0)")
+        for st_name, col_s, lab in [("isotropic", COLORS["slate"], "Isotropic activation noise"),
+                                     ("signal_aligned", COLORS["persimmon"], "Signal-aligned (S_sig)"),
+                                     ("empirical_noise", COLORS["teal"], "Empirical noise covariance")]:
+            vals = entry["curves"][st_name]["acc"]
+            ax.plot(gammas, vals, "o-", color=col_s, lw=2, label=lab)
+        ax.set_xlabel("γ: injected variance trace / signal variance trace")
+        ax.set_ylabel("10-class accuracy under external pixel noise")
+        ax.set_ylim(0.0, base_acc * 1.4)
+        ax.set_title("External pixel noise σ=%g on inputs (γ=0 baseline %.1f%%)" % (s_ext, 100 * base_acc))
+        ax.legend(fontsize=8, loc="lower left")
+    fig17.suptitle("Fig 17. Structured activation noise at fc input vs external perturbation robustness (trace-matched variance)", y=1.02)
+    fig17.tight_layout()
+    save_fig(fig17, "fig17_activation_noise_robustness.png")
+    plt.close(fig17)
+
+
 def main():
     meta = load_meta()
     clean, _ = load_dataset(meta, "clean")
@@ -236,64 +339,7 @@ def main():
             d_dict['shuf_acc'].append(float(ms.mean()))
         shuffle_compare.setdefault(layer_tag, {})[tag_s] = d_dict
 
-    # ---------------- Preble-inspired activation-noise covariance probe on fc inputs ----------------
-    model = build_model(pretrained=True, device=torch.device("cuda" if torch.cuda.is_available() else "cpu"))
-    dev = next(model.parameters()).device
-    dataset = torchvision.datasets.CIFAR10(root=str(ROOT / "data"), train=False, download=False,
-                                           transform=torchvision.transforms.ToTensor())
-    sorted_uids = np.sort(np.unique(d1["image_idx"]).astype(int))
-    base_sorted_cpu = torch.stack([dataset[int(i)][0] for i in sorted_uids]).float()
-
-    pool_clean_arr = to_aligned(clean, "pool")[0][:, 0, :]
-    f_pool_cls = np.stack([pool_clean_arr[yc == c].mean(axis=0) for c in range(10)], axis=1)  # (64, 10)
-    fc_center = f_pool_cls - f_pool_cls.mean(axis=1, keepdims=True)
-    S_sig_pool = fc_center @ fc_center.T / 9.0
-    tr_sig = float(np.trace(S_sig_pool))
-    resid_pool = arrP_pix - arrP_pix.mean(axis=1, keepdims=True)
-    S_noise_pool = np.einsum("itj,itk->jk", resid_pool, resid_pool) / float(n_img * (T - 1))
-    tr_noise = float(np.trace(S_noise_pool))
-
-    structures = {
-        "isotropic": np.eye(64),
-        "signal_aligned": S_sig_pool / tr_sig,     # trace-normalized to 1
-        "empirical_noise": S_noise_pool / tr_noise, # trace-normalized to 1
-    }
-    gammas = [0.1, 0.3, 0.6, 1.0]
-    ext_sigmas = [0.05, 0.1]
-    T_inj = 20
-    seed_pix_inj = 61234
-    seed_eta_inj = 73456
-
-    inj_results = {"gamma_values": gammas, "ext_sigmas": ext_sigmas, "trials": T_inj,
-                   "method_note": "Gaussian noise eta added to fc input (pool) in eval mode. Covariance K scaled to trace(K) = gamma * trace(S_sig_pool) so all structures inject IDENTICAL total variance and differ only in geometry. Compared on identical external pixel-noise trials (paired seed draws). Inspired by Preble et al. 2026 structured activation noise hypothesis; simplified moment-matched probe, not a replication of their optimized covariance.", "by_ext_sigma": {}}
-
-    inj_plot = {}
-    for s_ext in ext_sigmas:
-        base_logits = forward_with_fc_noise(model, base_sorted_cpu, s_ext, None, T_inj, seed_pix_inj, seed_eta_inj, device=str(dev))
-        base_pred = base_logits.argmax(axis=2)  # (n_img, T_inj)
-        y_true = np.asarray([int(dataset[int(i)][1]) for i in sorted_uids], dtype=np.int64)
-        base_im_acc = (base_pred == y_true[:, None]).mean(axis=1)
-
-        entry_s = {"baseline_acc": float(base_im_acc.mean()), "baseline_ci95": list(paired_t_ci(base_im_acc)[1:]), "curves": {}}
-        plot_curves = {}
-        for st_name, M_struct in structures.items():
-            accs_m, los, his, d_m, d_lo, d_hi = [], [], [], [], [], []
-            for g in gammas:
-                K = (float(g) * tr_sig) * M_struct  # trace(K) = g * tr_sig exactly
-                w_eig, v_eig = np.linalg.eigh(0.5 * (K + K.T))
-                floor_eig = 1e-4 * (float(np.trace(K)) / 64.0)
-                K_pd = (v_eig * np.maximum(w_eig, floor_eig)) @ v_eig.T
-                L_eta = np.linalg.cholesky(K_pd)
-                lg = forward_with_fc_noise(model, base_sorted_cpu, s_ext, L_eta, T_inj, seed_pix_inj, seed_eta_inj, device=str(dev))
-                im_acc = (lg.argmax(axis=2) == y_true[:, None]).mean(axis=1)
-                m, lo, hi = paired_t_ci(im_acc)
-                dm, dlo, dhi = paired_t_ci(im_acc - base_im_acc)
-                accs_m.append(m); los.append(lo); his.append(hi)
-                d_m.append(dm); d_lo.append(dlo); d_hi.append(dhi)
-            entry_s["curves"][st_name] = {"acc": accs_m, "acc_ci95": [los, his], "diff_vs_baseline": d_m, "diff_ci95": [d_lo, d_hi]}
-            plot_curves[st_name] = (accs_m, d_m, d_lo, d_hi)
-        inj_results["by_ext_sigma"][f"{s_ext:g}"] = entry_s
-        inj_plot[s_ext] = (base_im_acc.mean(), entry_s["baseline_ci95"], plot_curves)
+    inj_results = run_fc_probe(clean, d1)
 
     res = {
         "model_has_native_dropout": False,
@@ -352,25 +398,7 @@ def main():
     save_fig(fig16, "fig16_internal_vs_input_noise.png")
     plt.close(fig16)
 
-    fig17, (ax1, ax2) = plt.subplots(1, 2, figsize=(12.5, 4.8))
-    for ax, s_ext in [(ax1, 0.05), (ax2, 0.1)]:
-        base_acc, base_ci, pcur = inj_plot[s_ext]
-        ax.axhspan(base_ci[0], base_ci[1], color="gray", alpha=0.2)
-        ax.axhline(base_acc, color="black", ls="--", lw=1.5, label="No injected activation noise (γ=0)")
-        for st_name, col_s, lab in [("isotropic", COLORS["slate"], "Isotropic activation noise"),
-                                     ("signal_aligned", COLORS["persimmon"], "Signal-aligned (S_sig)"),
-                                     ("empirical_noise", COLORS["teal"], "Empirical noise covariance")]:
-            vals, _, _, _ = pcur[st_name]
-            ax.plot(gammas, vals, "o-", color=col_s, lw=2, label=lab)
-        ax.set_xlabel("γ: injected variance trace / signal variance trace")
-        ax.set_ylabel("10-class accuracy under external pixel noise")
-        ax.set_ylim(0.0, 1.0)
-        ax.set_title("External pixel noise σ=%g on inputs (γ=0 baseline %.1f%%)" % (s_ext, 100 * base_acc))
-        ax.legend(fontsize=8, loc="upper right")
-    fig17.suptitle("Fig 17. Structured activation noise at fc input vs external perturbation robustness (trace-matched variance)", y=1.02)
-    fig17.tight_layout()
-    save_fig(fig17, "fig17_activation_noise_robustness.png")
-    plt.close(fig17)
+    plot_fc_probe(inj_results)
 
     print("Internal noise analysis done. Match choice:", best_choice)
     print("Shuffle nonconv:", nonconv_tot)

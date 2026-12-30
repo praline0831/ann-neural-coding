@@ -251,11 +251,6 @@ def build_context(act_dir, repo_root):
         "cs_l3_sim1_real_abs_diff_pp": 100.0 * abs(
             ctx["cs"]["layers"]["layer3"]["rho_cv_acc"]["1"]["mean"][4] - ctx["cs"]["layers"]["layer3"]["real_anchor"]["mean"][4]
         ),
-        "preble_iso_over_sig_damage_ratio_s005": abs(
-            ctx["ino"]["fc_activation_noise_probe"]["by_ext_sigma"]["0.05"]["curves"]["isotropic"]["diff_vs_baseline"][3]
-        ) / abs(
-            ctx["ino"]["fc_activation_noise_probe"]["by_ext_sigma"]["0.05"]["curves"]["signal_aligned"]["diff_vs_baseline"][3]
-        ),
         "base_pool_01_refit_minus_cf_pp": 100.0 * (
             ctx["dec"]["by_layer"]["pool"]["per_sigma"]["0.1"]["acc"]["lr_noise_refit_cv"]
             - ctx["dec"]["by_layer"]["pool"]["per_sigma"]["0.1"]["acc"]["lr_clean_fixed"]

@@ -418,7 +418,7 @@ $$\mathbb E_{\pi}[\mathrm{Var}_{\text{shuf}}(\text{margin})] - \mathrm{Var}_{\te
 
 1. **相关强度插值模拟**：把跨单元噪声协方差在“纯独立（对角阵）”与“真实经验协方差”之间连续插值，看解码准确率随相关强度如何变化，并用真实数据锚点检验模拟的有效性；
 2. **内部随机掩码对照（dropout 型扰动）**：在网络内部注入随机失活掩码替代外部输入加噪，区分“外部共享感受野耦合噪声”与“内部独立随机失活”产生的相关结构，直接对接 dropout 相关变异研究（Pan et al., 2024）；
-3. **等总方差激活噪声协方差探针**：在 `fc` 输入端注入总方差严格相同、只改变协方差几何方向的噪声，检验 Preble et al. (2026) 关于“结构化激活噪声提升网络鲁棒性”的命题在我们的简化设定下是否成立。
+3. **激活噪声的协方差结构**。在总方差相同的条件下，比较三种噪声对固定分类器的影响。
 
 ### 8.1 受控相关强度插值模拟与经验协方差锚点
 
@@ -478,28 +478,25 @@ Pan et al. (2024)（*Neural Computation*, 36(4), 621–644，已核实 DOI `10.1
    而在空间平均后的 `pool` 特征上（表下三行），像素噪声仍保持强劲的 **{{get:ino.shuffle_cv_compare.layers.pool.pixel.delta_acc.3|spp:2}} 个百分点**（95% CI {{get:ino.shuffle_cv_compare.layers.pool.pixel.delta_ci95.3|ppci:2}}；$N=8$ 时为 {{get:ino.shuffle_cv_compare.layers.pool.pixel.delta_acc.0|spp:2}} 个百分点，再次复现了小 N 负、大 N 正的转换），而通道掩码在 `pool` 的 Δ 只剩 {{get:ino.shuffle_cv_compare.layers.pool.channel.delta_acc.3|spp:2}} 个百分点（95% CI {{get:ino.shuffle_cv_compare.layers.pool.channel.delta_ci95.3|ppci:2}} 擦边跨 0），逐元素掩码为 {{get:ino.shuffle_cv_compare.layers.pool.elem.delta_acc.3|spp:2}} 个百分点（CI 跨 0）。
 4. **一句话总结变异性来源**：外部输入像素噪声之所以能在 `pool` 上形成强相关并限制大群体线性解码，是因为**同一批扰动像素被不同通道的卷积核与重叠感受野共同读取**，噪声在传播中被“跨通道绑定”；而测试时临时加的独立随机失活掩码（尤其逐元素掩码）本质上更接近“各单元各自的私有波动”，方差虽大，却并不自动产生那种限制群体编码的跨通道相关结构。这也是与 Pan et al. (2024) 对照时必须强调的边界：Pan 等研究的是训练/前向传播全网络累积的 dropout 相关变异，而本文是在单个层输出处注入瞬时掩码，两者相关变异来源和累积层级不同，不能混称同一机制。
 
-### 8.3 等总方差激活噪声协方差探针：检验 Preble et al. (2026) 的几何命题
+### 8.3 总方差相同时，噪声的协方差结构如何影响分类？
 
-Preble、Venkatesh、Mihalas 与 Harris（2026，arXiv:2606.13801，arXiv 官网核实摘要）的核心发现是：**利用“修改输入与干净输入下激活的协方差”构造结构化相关噪声注入人工网络，可以显著提升网络对对抗攻击和自然图像修改的鲁棒性**；同时他们也发现结构效应具有扰动类型特异性（自然图像修改的噪声结构跨修改类型迁移较差，而对抗攻击的噪声结构可跨攻击类型泛化）。
+Preble 等（2026）根据图像受扰前后的激活构造噪声，研究其对网络鲁棒性的影响。我们考察一个范围更窄的问题。在固定的 ResNet-20 中，向分类层输入的 64 维 `pool` 特征加入零均值高斯噪声，改变协方差结构，比较十分类正确率。
 
-本项目的探针是对这一思想的**简化矩匹配检验**（不是原方法复现，边界写清）：在预训练 ResNet-20（`eval()` 模式、权重完全固定）的 **`fc` 输入端（`pool` 64 维激活）**叠加高斯随机向量 $\boldsymbol\eta \sim \mathcal N(\mathbf 0, \mathbf K)$。协方差矩阵 $\mathbf K$ 统一缩放到**完全相同的迹** $\mathrm{tr}(\mathbf K)=\gamma\,\mathrm{tr}(\mathbf S_{\mathrm{sig}})$，保证三种结构注入的**总方差一模一样、只差协方差几何方向**（特征值设下限 $10^{-4}\mathrm{tr}(\mathbf K)/64$ 后做 Cholesky 分解保证正定）：
+三种协方差的初始矩阵分别为单位阵、干净图像上 10 个类别均值向量的样本协方差 $S_{\mathrm{sig}}$，以及 $\sigma=0.1$ 时各底图试次残差的合并协方差 $S_{\mathrm{noise}}$。先将特征值下限设为该矩阵平均特征值的 $10^{-4}$ 倍，再统一缩放，使最终协方差 $K$ 满足
 
-- `isotropic`：$\mathbf K_{\text{iso}} \propto \mathbf I_{64}$（各向同性，向所有特征方向均匀撒噪声）；
-- `signal_aligned`：$\mathbf K_{\text{sig}} = (\gamma\,\mathrm{tr}(\mathbf S_{\mathrm{sig}}))\,\mathbf S_{\mathrm{sig}}/\mathrm{tr}(\mathbf S_{\mathrm{sig}})$，其中 $\mathbf S_{\mathrm{sig}}$ 为**干净 `pool` 10 个类均值向量的样本协方差**（沿类均值差异最大的方向注入更多噪声）；
-- `empirical_noise`：$\mathbf K_{\text{emp}} \propto \mathbf S_{\text{noise}}$，其中 $\mathbf S_{\text{noise}}$ 为 **$\sigma=0.1$ 外部像素噪声下 `pool` 的试次残差经验协方差**（按底图减去试次均值后的协方差）。
+$$
+\mathrm{tr}(K)=\gamma\,\mathrm{tr}(S_{\mathrm{sig}}),\qquad \gamma\in\{0.1,0.3,0.6,1.0\}.
+$$
 
-注入强度 $\gamma\in\{0.1, 0.3, 0.6, 1.0\}$（$\gamma$ 是注入总方差与干净类均值信号协方差迹之比），外部输入像素噪声档为 $\sigma_{\text{ext}}\in\{0.05, 0.1\}$，每条件 20 个试次，共 1,500 张主带噪底图。**所有 $\gamma$ 和所有协方差结构之间共用完全相同的外部噪声样本和注入标准正态随机数种子（严格配对）**，95% CI 为 1,500 张底图配对差值 $t$ 区间。与 Preble 方法的本质区别在于：Preble 用**修改图与干净图之间**的协方差针对目标扰动学习噪声结构，而我们测试的是**事先指定的通用协方差（单位阵 / 干净信号协方差 / 外部噪声协方差）**，且网络 `fc` 不做任何重训适配。
+矩阵的迹是各维方差之和。我们核对了实际用于生成噪声的分解矩阵 $L$，使 $\mathrm{tr}(LL^\top)$ 与目标总方差一致。外部像素噪声标准差取 0.05 和 0.1。每个条件使用相同的 1,500 张底图，每图 20 个试次。各组共用相同的外部扰动和标准正态随机数。表中 95% 置信区间按底图计算相对无注入基线的配对差值，未校正多重比较。
 
 ![Fig 17. 等总方差不同协方差结构的激活噪声注入对外部像素噪声鲁棒性的影响](figures/fig17_activation_noise_robustness.png)
 
 {{table:preble_probe_table}}
 
-结果是明确的**阴性鲁棒性增益 + 强几何效应**，两点都要诚实报告：
+在 $\sigma_{\mathrm{ext}}=0.05$、$\gamma=1$ 时，各向同性组的正确率降幅最小。相对无注入基线，各向同性、信号协方差和经验噪声协方差三组的变化依次为 **{{get:ino.fc_activation_noise_probe.by_ext_sigma.0.05.curves.isotropic.diff_vs_baseline.3|spp:2}}、{{get:ino.fc_activation_noise_probe.by_ext_sigma.0.05.curves.signal_aligned.diff_vs_baseline.3|spp:2}} 和 {{get:ino.fc_activation_noise_probe.by_ext_sigma.0.05.curves.empirical_noise.diff_vs_baseline.3|spp:2}} 个百分点**。
 
-1. **在我们这组预设协方差与未经适配的干净网络上，没有观察到注入内部噪声带来外部扰动鲁棒性的提升**：所有三种结构、所有 $\gamma>0$ 档的准确率都**低于**不注入时的基线（图 17 所有曲线都位于黑色虚线基线下方；即使 $\gamma=0.1$ 最小档，外部 $\sigma=0.05$ 时 `signal_aligned` 也从基线 {{get:ino.fc_activation_noise_probe.by_ext_sigma.0.05.baseline_acc|pct:2}} 略降到 {{get:ino.fc_activation_noise_probe.by_ext_sigma.0.05.curves.signal_aligned.acc.0|pct:2}}）。这与 Preble 报道的“结构化噪声提升鲁棒性”方向**不同**，最直接的解释来自设定差异而非互相否定：Preble 的增益依赖**利用修改图/干净图协方差构造的特定扰动匹配结构**并针对对抗攻击或特定自然图像修改测试；我们注入的是通用单位阵或干净信号协方差，没有把判别边界推离扰动方向，额外加入任何方差对未重训的 `fc` 权重而言都只是净增扰动。因此我们既不宣称“推翻 Preble”，也不宣称“复现了 Preble 的鲁棒性提升”。
-2. **在总方差严格相等的前提下，协方差几何对伤害程度的影响巨大（在 $\sigma_{\text{ext}}=0.05$、$\gamma=1$ 处各向同性伤害幅度约为 `S_sig` 伤害幅度的 {{get:computed.preble_iso_over_sig_damage_ratio_s005|num:2}} 倍）**：同样是外部 $\sigma=0.05$、$\gamma=1.0$ 的最大注入档，各向同性噪声把准确率从 {{get:ino.fc_activation_noise_probe.by_ext_sigma.0.05.baseline_acc|pct:2}} 砸到 **{{get:ino.fc_activation_noise_probe.by_ext_sigma.0.05.curves.isotropic.acc.3|pct:2}}**（相对基线 **{{get:ino.fc_activation_noise_probe.by_ext_sigma.0.05.curves.isotropic.diff_vs_baseline.3|spp:2}} 个百分点**，95% CI {{get:ino.fc_activation_noise_probe.by_ext_sigma.0.05.curves.isotropic.diff_ci95.0.3|spp:2}} 到 {{get:ino.fc_activation_noise_probe.by_ext_sigma.0.05.curves.isotropic.diff_ci95.1.3|spp:2}}），而沿信号协方差 `S_sig` 只降到 **{{get:ino.fc_activation_noise_probe.by_ext_sigma.0.05.curves.signal_aligned.acc.3|pct:2}}**（差值 {{get:ino.fc_activation_noise_probe.by_ext_sigma.0.05.curves.signal_aligned.diff_vs_baseline.3|spp:2}} 个百分点），沿经验噪声协方差也只降到 **{{get:ino.fc_activation_noise_probe.by_ext_sigma.0.05.curves.empirical_noise.acc.3|pct:2}}**（{{get:ino.fc_activation_noise_probe.by_ext_sigma.0.05.curves.empirical_noise.diff_vs_baseline.3|spp:2}} 个百分点）。外部 $\sigma=0.1$ 下方向一致：基线 {{get:ino.fc_activation_noise_probe.by_ext_sigma.0.1.baseline_acc|pct:2}} 在各向同性注入后跌到 {{get:ino.fc_activation_noise_probe.by_ext_sigma.0.1.curves.isotropic.acc.3|pct:2}}（{{get:ino.fc_activation_noise_probe.by_ext_sigma.0.1.curves.isotropic.diff_vs_baseline.3|spp:2}} 个百分点），而 `signal_aligned` 保持在 {{get:ino.fc_activation_noise_probe.by_ext_sigma.0.1.curves.signal_aligned.acc.3|pct:2}}（仅 {{get:ino.fc_activation_noise_probe.by_ext_sigma.0.1.curves.signal_aligned.diff_vs_baseline.3|spp:2}} 个百分点，95% CI {{get:ino.fc_activation_noise_probe.by_ext_sigma.0.1.curves.signal_aligned.diff_ci95.0.3|spp:2}} 到 {{get:ino.fc_activation_noise_probe.by_ext_sigma.0.1.curves.signal_aligned.diff_ci95.1.3|spp:2}}）。
-
-为什么各向同性噪声比沿 `S_sig` 或 `S_noise` 的噪声**毒得多**（在总方差相同的情况下）？从 `fc` 线性读出的几何看，`fc` 判别不同类别的超平面主要沿少数判别法向 $\mathbf w_{c_1,c_2}$ 区分细粒度特征差异；各向同性噪声 $\mathbf K\propto\mathbf I$ 把方差均匀铺到全部 64 个正交方向上（包括 `fc` 最敏感的那些高判别权重方向），对 margin 方差的贡献是 $\mathbf w^\top \mathbf I \mathbf w = \|\mathbf w\|^2$ 全额计入。而 `S_sig`（类均值协方差）的方差高度集中在**整体亮度/尺度/激活范数等少数大类主导方向上**，这些方向的特征模式虽然方差大，但与细粒度区分超平面的法向重叠较少（甚至部分落在被 ReLU 截断或 GAP 均值化的零空间/弱权重子空间内），因此在迹（总方差）相同的情况下对决策 margin 的实际扰动更小。这一点用 $w^\top K w$ 一行公式就能说清：**破坏分类决策的不是噪声的总方差 $\mathrm{tr}(\mathbf K)$，而是噪声协方差在判别权重方向上的二次型 $\mathbf w^\top \mathbf K \mathbf w$**——这也正是 Preble et al. (2026) “结构比总量重要”的核心思想在另一个方向上的独立印证。
+在 $\sigma_{\mathrm{ext}}=0.1$ 时，部分条件下正确率略有上升，但这些差值的置信区间均包含零。现有结果未显示三种预设噪声能稳定提高正确率。对固定的分类权重差向量 $w$，噪声在判别分数上的方差为 $w^\top K w$。即使总方差相同，这个投影方差也可能不同。其与分类错误的关系还需直接测量。
 
 ---
 
@@ -705,7 +702,7 @@ CRB 等效 RMSE 参考为 $\sqrt{\mathrm{CRB}(\theta)}$（$\theta$ 处局部无�
 2. **解码方法的局限**。LogReg 使用线性决策边界。对角高斯 MLE 的方差随类别变化，判别函数含二次项。两者都只代表特定的读出方法。可以用相同的底图分折和训练试次数比较线性与非线性探针，检验其他方法能否提高留出正确率。
 3. **像素噪声属于分布外外部扰动**：像素高斯/均匀噪声覆盖了自然图像的局部相关结构（自然图像像素高度相关，独立像素噪声破坏了这种相关性）。后续可加入更贴近自然退化的扰动（如散粒噪声 Poisson 噪声、离焦模糊、随机遮挡、对比度变化），检验 Britten 式神经-心理阈值接近性是否在生态扰动下部分恢复。
 4. **内部掩码只做了单层注入与未重训网络**：内部随机掩码只在 `layer3` 输出注入且基线模型没有按 dropout 训练（Pan et al., 2024 的模型在训练中使用 dropout）。掩码组 $\mathrm{CV}^2$ 与像素噪声也只是网格最接近匹配（高出约 {{get:computed.cv2_elem_excess_pct|num:1}}%–{{get:computed.cv2_chan_excess_pct|num:1}}%），并非精确等 CV²。后续可在训练中引入通道 dropout、并对掩码概率做连续细网格扫描实现 $\mathrm{CV}^2$ 精确匹配（误差 <1%），再在多层同时注入，检验跨层累积的相关结构。
-5. **激活噪声探针未优化协方差**：Preble 探针只测试了三种先验固定的协方差（单位阵、`S_sig`、`S_noise`），没有按 Preble 原方法用“目标扰动下修改图与干净图的协方差差”来构造噪声，也没有测试对抗攻击。负结果只否定“任意固定结构噪声都能提升抗噪”，不否定 Preble 的优化协方差方法。后续若要真正复现 Preble，应按其原论文协方差公式构造针对特定扰动的噪声并在相同扰动族上评估。
+5. **激活噪声的适用范围**。本研究只测试了三种预设协方差和高斯像素扰动。对于按特定扰动构造的协方差以及对抗攻击，仍需单独评估。
 6. **连续旋转任务底图数较少、似然曲线为有限阶傅里叶近似**：`rot` 池只有 20 张底图（旋转基准每个角度组合本身试次多，但跨底图样本量为 20，底图间中位数代表性有限），调谐拟合采用 $M=3$ 且假设跨角度同方差 $v_u$；未估计跨角度方差函数 $v_u(\theta)$ 与非独立高斯全协方差似然，也未计算非局部下界（如 Barankin 界）。后续可扩充旋转底图至 100 张（需更大划分池或复用已验证独立划分），拟合异方差高斯调谐模型与全协方差高斯似然，分离方差调制与曲线形状对 CRB 的贡献。
 7. **训练重复次数有限**。第 10.1 节的三次配对可以描述本次训练种子之间的波动。只有三个种子，标准差本身仍有较大不确定性。三次使用相同的数据划分、一种训练噪声分布和同一训练终点，无法据此推断换用其他划分、架构或训练方案后的效果。服务器预训练基线与 M10-D 的比较另作补充。
 8. **计算环境与复现范围**。跨硬件或软件版本复算时，边界试次的判决可能改变，进而影响插值阈值或可测单元数。`build_report.py --verify` 检查报告与当前结果文件能否一致重建。跨环境复算仍需单独核对数据和数值。
