@@ -224,7 +224,6 @@ def build_context(act_dir, repo_root):
         "pool_fixed_ci_position": (
             "区间完全低于 0" if fixed_hi < 0 else "区间完全高于 0" if fixed_lo > 0 else "区间包含 0"
         ),
-        "sdt_recompute_note": ctx["sdt"]["protocol"].get("representative_recompute", ""),
         "split_max_pairwise_overlap_images": max(overlaps),
         "clean_total_images": len(splits["clean"]),
         "clean_halfA_count": len(splits["clean_train"]),

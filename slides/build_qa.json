@@ -1,10 +1,10 @@
 {
   "pptx_filename": "L4_Project_汇报_原生可编辑.pptx",
-  "pptx_sha256": "875d8d657a4fe129628239f5057f18bd5640ace91fcacc0d731f1f5cb93dd500",
-  "pptx_bytes": 260019,
+  "pptx_sha256": "b78eecc45907115d5d2bc7f759c24f69de018e8f9c1f1c2347101f7993daff30",
+  "pptx_bytes": 255799,
   "native_inventory": {
     "slide_count": 28,
-    "total_shapes": 627,
+    "total_shapes": 626,
     "text_shapes_nonempty": 324,
     "native_charts": 16,
     "native_tables": 10,
@@ -20,15 +20,15 @@
       "speaker": "成员 1",
       "kind": "封面",
       "duration_sec": 30,
-      "notes_chars": 217
+      "notes_chars": 125
     },
     {
       "page": 2,
-      "title": "一个对照问题：单神经元和整体行为，谁的抗噪极限更高？",
+      "title": "单个单元与网络整体，谁的抗噪阈值更高？",
       "speaker": "成员 1",
       "kind": "必讲",
       "duration_sec": 55,
-      "notes_chars": 195
+      "notes_chars": 126
     },
     {
       "page": 3,
@@ -36,23 +36,23 @@
       "speaker": "成员 1",
       "kind": "必讲",
       "duration_sec": 45,
-      "notes_chars": 265
+      "notes_chars": 137
     },
     {
       "page": 4,
-      "title": "底图严格互斥：半 A 学习与挑选，半 B 只做一次评估",
+      "title": "底图分组  ｜  用半 A 选单元和学习判据，用半 B 评估",
       "speaker": "成员 1",
       "kind": "必讲",
       "duration_sec": 55,
-      "notes_chars": 268
+      "notes_chars": 113
     },
     {
       "page": 5,
-      "title": "RQ1：类均值稀疏度随深度上升，但单图静默在 pool 消失",
+      "title": "深层的类别偏好更集中，零激活比例没有同步上升",
       "speaker": "成员 1",
       "kind": "必讲",
       "duration_sec": 50,
-      "notes_chars": 345
+      "notes_chars": 129
     },
     {
       "page": 6,
@@ -60,7 +60,7 @@
       "speaker": "成员 1",
       "kind": "必讲",
       "duration_sec": 50,
-      "notes_chars": 264
+      "notes_chars": 146
     },
     {
       "page": 7,
@@ -76,7 +76,7 @@
       "speaker": "成员 2",
       "kind": "必讲",
       "duration_sec": 65,
-      "notes_chars": 318
+      "notes_chars": 270
     },
     {
       "page": 9,
@@ -108,7 +108,7 @@
       "speaker": "成员 3",
       "kind": "必讲",
       "duration_sec": 60,
-      "notes_chars": 228
+      "notes_chars": 222
     },
     {
       "page": 13,
@@ -116,7 +116,7 @@
       "speaker": "成员 3",
       "kind": "可伸缩页",
       "duration_sec": 45,
-      "notes_chars": 342
+      "notes_chars": 123
     },
     {
       "page": 14,
@@ -124,7 +124,7 @@
       "speaker": "成员 3",
       "kind": "必讲",
       "duration_sec": 55,
-      "notes_chars": 325
+      "notes_chars": 289
     },
     {
       "page": 15,
@@ -132,7 +132,7 @@
       "speaker": "成员 3",
       "kind": "必讲",
       "duration_sec": 65,
-      "notes_chars": 333
+      "notes_chars": 327
     },
     {
       "page": 16,
@@ -140,7 +140,7 @@
       "speaker": "成员 3",
       "kind": "必讲",
       "duration_sec": 60,
-      "notes_chars": 294
+      "notes_chars": 288
     },
     {
       "page": 17,
@@ -148,7 +148,7 @@
       "speaker": "成员 3",
       "kind": "可伸缩页",
       "duration_sec": 45,
-      "notes_chars": 177
+      "notes_chars": 171
     },
     {
       "page": 18,
@@ -156,7 +156,7 @@
       "speaker": "成员 4",
       "kind": "必讲",
       "duration_sec": 55,
-      "notes_chars": 227
+      "notes_chars": 178
     },
     {
       "page": 19,
@@ -164,7 +164,7 @@
       "speaker": "成员 4",
       "kind": "必讲",
       "duration_sec": 65,
-      "notes_chars": 288
+      "notes_chars": 282
     },
     {
       "page": 20,
@@ -172,7 +172,7 @@
       "speaker": "成员 4",
       "kind": "必讲",
       "duration_sec": 65,
-      "notes_chars": 212
+      "notes_chars": 206
     },
     {
       "page": 21,
@@ -180,7 +180,7 @@
       "speaker": "成员 4",
       "kind": "可伸缩页",
       "duration_sec": 45,
-      "notes_chars": 250
+      "notes_chars": 204
     },
     {
       "page": 22,
@@ -192,11 +192,11 @@
     },
     {
       "page": 23,
-      "title": "局限与可检验的下一步：哪些结论还需要再推一步？",
+      "title": "研究局限与后续实验",
       "speaker": "成员 4",
       "kind": "必讲",
       "duration_sec": 40,
-      "notes_chars": 307
+      "notes_chars": 114
     },
     {
       "page": 24,
@@ -204,23 +204,23 @@
       "speaker": "成员 4（收尾）",
       "kind": "总结必讲",
       "duration_sec": 50,
-      "notes_chars": 243
+      "notes_chars": 237
     },
     {
       "page": 25,
-      "title": "【Q&A 备查】AUC 与等方差高斯 d′：感受性指标细节",
+      "title": "AUC 与等方差高斯 d′：感受性指标细节",
       "speaker": "成员 2（答疑）",
       "kind": "Q&A 备查",
       "duration_sec": 0,
-      "notes_chars": 223
+      "notes_chars": 115
     },
     {
       "page": 26,
-      "title": "【Q&A 备查】模板解码全表与泊松 −f 项数值",
+      "title": "模板解码全表与泊松 −f 项数值",
       "speaker": "成员 3（答疑）",
       "kind": "Q&A 备查",
       "duration_sec": 0,
-      "notes_chars": 248
+      "notes_chars": 113
     },
     {
       "page": 27,
@@ -232,17 +232,17 @@
     },
     {
       "page": 28,
-      "title": "【Q&A 备查】高斯 log-det 上界为何不能直接当类别 MI",
+      "title": "为什么高斯模型的上界会超过十个类别的熵？",
       "speaker": "成员 4（答疑）/ 全员",
       "kind": "Q&A 备查",
       "duration_sec": 0,
-      "notes_chars": 336
+      "notes_chars": 147
     }
   ],
   "com_export": {
     "pdf_path": "slides/L4_Project_汇报.pdf",
     "pdf_pages": 28,
-    "pdf_text_chars_extracted": 12644,
+    "pdf_text_chars_extracted": 11642,
     "pdf_raster_image_objects": 0,
     "pdf_first_page_fonts_sample": [
       {
@@ -257,20 +257,20 @@
       },
       {
         "ext": "ttf",
-        "type": "TrueType",
-        "basefont": "BCDGEE+TimesNewRomanPSMT"
+        "type": "Type0",
+        "basefont": "BCDGEE+MicrosoftYaHei"
       },
       {
         "ext": "ttf",
-        "type": "Type0",
-        "basefont": "BCDHEE+MicrosoftYaHei"
+        "type": "TrueType",
+        "basefont": "BCDHEE+TimesNewRomanPSMT"
       }
     ],
-    "qa_png_dir": "data/integrated-sdt-check/rev6",
+    "qa_png_dir": "data/integrated-sdt-check/rev8",
     "qa_png_count": 28,
     "overflow_count": 0,
     "overflows": []
   },
-  "pdf_sha256": "248bf66c30894508a895eccc553c9988a3956617070ce4e5882ecdf8a849c80f",
-  "pdf_bytes": 756367
+  "pdf_sha256": "23658f261208fb9803f1a1c871668fc7cca361d386650b2816088c10447c5eae",
+  "pdf_bytes": 737294
 }

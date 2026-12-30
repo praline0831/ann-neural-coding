@@ -30,3 +30,16 @@ class ProbeReportTest(unittest.TestCase):
                 docs, _ = build_report.generate(ROOT, write_tables=False)
                 expected = build_report.format_value(interval, "ppci:2")
                 self.assertIn(f"{expected} 个百分点**，{label}", docs["报告.md"])
+
+    def test_execution_note_stays_out_of_academic_report(self):
+        read_json = build_report.load_json
+
+        def with_note(path):
+            data = read_json(path)
+            if path.name == "sdt_results.json":
+                data["protocol"]["representative_recompute"] = "EXECUTION_NOTE_SENTINEL"
+            return data
+
+        with patch.object(build_report, "load_json", with_note):
+            docs, _ = build_report.generate(ROOT, write_tables=False)
+        self.assertNotIn("EXECUTION_NOTE_SENTINEL", docs["报告.md"])

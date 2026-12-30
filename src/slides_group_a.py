@@ -19,10 +19,8 @@ def build_a1(ctx):
     # ---- Slide 1: Cover ----
     s = ctx.add_cover(
         notes_text=(
-            "【开场讲稿】各位老师、同学好。我们的项目题目是“把人工神经网络看作神经群体”。"
-            "我们选择课件 L4 第 70 页给出的项目建议：把神经科学里研究神经编码、解码和信息的方法，用到卷积神经网络 ResNet-20 的内部单元上。"
-            "输入噪声增强时，原网络的正确率会降低。换用带噪数据重新训练的线性读出，能够改善多少？"
-            "（提醒：汇报前请在封面括号处填入四位组员姓名。）"
+        "同一张图像加上噪声后，网络可能判断错误。此时，内部单元中还保留着多少能用来区分类别的信息？"
+        "我们记录 ResNet-20 对重复刺激的响应，比较单元、群体和网络输出的表现。"
         ),
         speaker="成员 1",
         duration_sec=30,
@@ -30,8 +28,8 @@ def build_a1(ctx):
     add_rect(s, 0, 0, 13.333, 7.5, fill=WHITE)
     add_rect(s, 0, 0, 0.22, 7.5, fill=TEAL)
     add_text(s, 0.85, 0.85, 11.6, 0.36, "《系统和计算神经科学导论》  ·  L4 Project", size=15, bold=True, color=TEAL)
-    add_text(s, 0.85, 1.5, 11.6, 1.0, "把人工神经网络看作神经群体", size=40, bold=True, color=DARK)
-    add_text(s, 0.85, 2.55, 11.6, 0.65, "ResNet-20 在像素噪声下的编码、解码、信息与噪声相关分析", size=23, color=SLATE)
+    add_text(s, 0.85, 1.5, 11.6, 1.0, "像素噪声下的视觉编码与群体解码", size=40, bold=True, color=DARK)
+    add_text(s, 0.85, 2.55, 11.6, 0.65, "从单个单元到网络输出，噪声如何影响图像分类？", size=23, color=SLATE)
     add_rect(s, 0.85, 3.42, 3.2, 0.04, fill=PERSIMMON)
     labels = ["调谐与试次变异", "信号检测论与阈值", "线性/模板解码与信息", "噪声相关与训练分布"]
     for i, lab in enumerate(labels):
@@ -40,25 +38,24 @@ def build_a1(ctx):
         add_rect(s, x, 3.85, 2.75, 0.04, fill=TEAL if i % 2 == 0 else TEAL_MID)
         add_text(s, x + 0.05, 3.93, 2.65, 0.5, lab, size=13.5, bold=True, color=DARK,
                  align=PP_ALIGN.CENTER)
-    add_text(s, 0.85, 5.35, 11.6, 0.4, "小组成员：（姓名 1）  ·  （姓名 2）  ·  （姓名 3）  ·  （姓名 4）", size=16, color=DARK)
-    add_text(s, 0.85, 5.88, 11.6, 0.36, "实验对象：CIFAR-10 预训练 ResNet-20（开源权重）  |  权重离线固定 · 测试底图严格互斥划分", size=12.5, color=GRAY)
+    add_text(s, 0.85, 5.35, 11.6, 0.4, "CIFAR-10 图像分类  ·  ResNet-20", size=16, color=DARK)
+    add_text(s, 0.85, 5.88, 11.6, 0.36, "固定模型的响应分析与三组配对训练实验", size=13, color=GRAY)
     add_text(s, 11.6, 7.08, 1.18, 0.28, "1 / %d" % ctx.total_pages, size=10, color=GRAY, align=PP_ALIGN.RIGHT)
 
     # ---- Slide 2: Question map and headline answers ----
     s = ctx.add_slide(
-        "一个对照问题：单神经元和整体行为，谁的抗噪极限更高？",
+        "单个单元与网络整体，谁的抗噪阈值更高？",
         "研究问题  ·  QUESTION MAP",
-        "对照：课件 L4 p23–31 Britten et al. (1992) MT 实验  |  结果源：各模块 results.json",
-        "【口头讲稿】在生物视觉里有一个经典结论：Britten 等人 1992 年在猕猴 MT 区发现，单神经元的运动方向阈值和心理物理阈值差不多在同一对角线上。"
-        "在这项猫狗二选一任务中，网络的抗噪阈值点估计高于半 A 选出的代表单元。后面还会检查其他类别对。"
-        "接下来介绍四个研究问题，并讨论噪声来源、连续变量估计与训练条件。",
+        "生物视觉参照  |  Britten 等（1992），猕猴运动方向辨别实验",
+        "Britten 等人发现，在特定的运动方向辨别任务中，多数受测神经元的辨别能力接近猕猴的行为表现。"
+        "我们在图像分类任务中比较网络和单元，再考察群体读出、噪声来源和训练条件的影响。",
         speaker="成员 1", duration_sec=55, kind="必讲",
     )
     add_card(s, 0.55, 1.28, 4.1, 5.55, title="生物参照：Britten MT (1992)", accent=SLATE, fill=BG_LIGHT)
     add_text(s, 0.7, 1.88, 3.8, 0.6, "“单神经元 ≈ 行为阈值”", size=21, bold=True, color=SLATE, align=PP_ALIGN.CENTER)
     add_bullets(s, 0.75, 2.75, 3.7, 3.9, [
-        "课件 L4 p31 原图：神经测量与心理测量阈值散点沿对角线分布",
-        "本项目的猫狗任务中，网络阈值更高",
+        "在随机点运动任务中，神经元和猕猴的辨别阈值接近",
+        "猫狗二选一中，网络阈值的点估计更高",
         [("网络 margin ", {}), (f"σ* = {fnum(D['sdt']['thresholds']['net_margin_learnA_pc']['sigma_star'], 4)}", {"bold": True, "color": TEAL})],
         [(f"代表单元 #{D['sdt']['best_unit_selected_on_halfA']['unit_index']} ", {}), (f"σ* = {fnum(D['sdt']['thresholds']['unit_rep_learnA_pc']['sigma_star'], 4)}", {"bold": True, "color": PERSIMMON})],
     ], size=13, space_after_pt=9)
@@ -84,10 +81,9 @@ def build_a1(ctx):
     s = ctx.add_slide(
         "实验对象与神经元定义：追踪固定空间位置的激活",
         "实验设计  ·  MODEL & UNITS",
-        f"权重 SHA-256 前 16 位：{m['weight_sha256'][:16]}…  |  抽样种子 unit_seed={m['unit_seed']}  |  模型：chenyaofo ResNet-20",
-        "【口头讲稿】我们把 CNN 特征图上的单元类比成神经元。每个卷积层不是只取通道平均，而是在全部通道和空间位置里固定随机抽 512 个具体坐标 (c,h,w) 的单元，保证加噪前后追踪的是同一个空间感受野。"
-        "另外单独取 fc 输入的 pool，它是 layer3 全局空间平均后的 64 个通道，用来对比‘单空间位置单元’和‘空间汇聚特征’的差别。"
-        "所有网络前向都在 eval 模式下进行，批归一化用训练好的运行统计量，内部掩码 hook 会真实传到下游网络。",
+        f"模型来源  |  chenyaofo/pytorch-cifar-models  |  单元抽样种子 {m['unit_seed']}",
+        "一个卷积单元由通道和空间位置共同确定。每层固定抽取 512 个单元，比较它们在不同噪声水平下的响应。"
+        "最后一层卷积输出在空间上取平均，得到 64 个通道的 pool 特征。我们比较平均前后的相对变异。",
         speaker="成员 1", duration_sec=45, kind="必讲",
     )
     stages = [
@@ -97,7 +93,7 @@ def build_a1(ctx):
         ("layer2", "32×16×16", "抽样 512 个\n单空间单元", TEAL, 1.65),
         ("layer3", "64×8×8", "抽样 512 个\n单空间单元", TEAL, 1.65),
         ("GAP → pool", "64 通道", "全部 64 个\n空间平均通道", PERSIMMON, 1.65),
-        ("fc logits", "10 类", "网络默认行为\nlogits.argmax", SLATE, 1.55),
+        ("fc logits", "10 类", "网络分类\n得分最高的类别", SLATE, 1.55),
     ]
     xx = 0.5
     centers = []
@@ -117,20 +113,19 @@ def build_a1(ctx):
         "同一通道不同空间位置对应图像不同区域，感受野不同",
         "pool = layer3 全局空间平均（GAP），代表通道汇聚后读出",
     ], size=13.5, space_after_pt=8)
-    add_card(s, 6.75, 4.45, 6.03, 2.35, title="严格离线可复现", accent=SLATE, fill=BG_LIGHT)
+    add_card(s, 6.75, 4.45, 6.03, 2.35, title="如何比较重复试次？", accent=SLATE, fill=BG_LIGHT)
     add_bullets(s, 6.92, 4.98, 5.75, 1.75, [
-        "权重离线缓存加载，SHA-256 固定；eval() 模式下 BN 用运行统计",
-        "掩码 hook 返回缩放后张量，确保掩码真实传播到 pool 与 logits",
+        "固定网络参数和采样位置，重复呈现同一底图",
+        "同一底图与试次在不同噪声水平共用一组随机扰动",
     ], size=13.5, space_after_pt=8)
 
     # ---- Slide 4: Disjoint splits and anti-leakage ----
     s = ctx.add_slide(
-        "底图严格互斥：半 A 学习与挑选，半 B 只做一次评估",
-        "实验设计  ·  DATA DISCIPLINE",
-        "数据：CIFAR-10 测试集 10,000 张分层划分  |  四主池两两最大交集 = 0 张（程序断言）  |  split_seed=20261225",
-        "【口头讲稿】做神经科学阈值得特别注意选择偏差和底图泄漏。我们把 CIFAR-10 测试集每类 1000 张切成四个互斥主池，代码里强制断言两两交集为零。"
-        "信号检测实验将主带噪池 1500 张再平分成两半：半 A 用来挑代表神经元、学阈值和重拟合权重；半 B 完全留出，只用来测曲线、AUC、σ* 和置信区间。"
-        "所有交叉验证都按底图 GroupKFold 分折，标准差和 scaler 只在训练折拟合；算置信区间时，独立单元是底图而不是同一底图的 30 次重复试次。",
+        "底图分组  ｜  用半 A 选单元和学习判据，用半 B 评估",
+        "实验设计  ·  DATA SPLITS",
+        "CIFAR-10 测试集按类别分层抽样  |  四组底图互不重叠",
+        "一张底图的不同试次共享图像内容，因此我们按底图划分数据。"
+        "二选一任务在半 A 挑选单元和拟合判据，在半 B 评估。十分类重拟合使用按底图分组的交叉验证。",
         speaker="成员 1", duration_sec=55, kind="必讲",
     )
     rows_bar = [
@@ -155,22 +150,21 @@ def build_a1(ctx):
         if i in (0, 1):
             add_rect(s, 2.25, yy + 0.91, 5.95, 0.02, fill=BORDER)
 
-    add_card(s, 8.5, 1.28, 4.28, 5.52, title="四条防过拟合纪律", accent=TEAL, fill=BG_LIGHT)
+    add_card(s, 8.5, 1.28, 4.28, 5.52, title="选择、训练与评估", accent=TEAL, fill=BG_LIGHT)
     add_bullets(s, 8.68, 1.86, 3.95, 4.85, [
-        [("代表单元不挑测试集：", {"bold": True}), (f"#{D['sdt']['best_unit_selected_on_halfA']['unit_index']} 按半 A 定向 AUC 选出", {})],
-        [("判据规则写清：", {"bold": True}), ("固定判据与半 A 学阈值两种口径并排报告", {})],
-        [("训练试次去冗余：", {"bold": True}), ("十分类主探针 训练折每图只用前 4 个试次拟合，测试用全部 30 个试次", {})],
-        [("底图配对区间：", {"bold": True}), ("1,000 次底图 bootstrap 或底图配对 t 区间，不把试次当独立样本", {})],
+        f"按半 A 的 AUC 选择单元 #{D['sdt']['best_unit_selected_on_halfA']['unit_index']}",
+        "比较固定判据和半 A 学习的判据",
+        "十分类线性探针每张训练图取 4 个试次，每张测试图取 30 个试次",
+        "按底图计算配对区间，同一底图的试次放在一起",
     ], size=12.8, space_after_pt=10)
 
     # ---- Slide 5: RQ1 sparseness vs silence ----
     s = ctx.add_slide(
-        "RQ1：类均值稀疏度随深度上升，但单图静默在 pool 消失",
+        "深层的类别偏好更集中，零激活比例没有同步上升",
         "RQ1 编码基础  ·  SPARSENESS",
-        "数据：basics_results.json  |  干净前向 2,000 底图；活跃单元为干净均值 >1e-4 的固定单元集",
-        "【口头讲稿】先看 RQ1。我们把两个容易混淆的概念分开：一个是 Treves–Rolls 型类均值稀疏度 S，衡量 10 个类别均值轮廓有多集中，全类相等为 0、只对一类响应为 1；另一个是单张图上的 ReLU 精确零激活比例。"
-        "图中深青柱是类均值稀疏度 S、柿色柱是单图零激活比例，对比可以看到：类均值稀疏度从浅层约 0.01–0.02 升到 layer3 和 pool 的约 0.47–0.50，跟深层选择性增强一致。"
-        "但单图精确零激活比例在卷积层高达 15%–37%，到了 pool 反而降到 0——因为 pool 对 64 个空间位置做了非负平均，几乎不会再精确为 0。所以‘深层稀疏’要看你指的是哪一种稀疏。",
+        "干净前向 2,000 底图；活跃单元为干净均值 >1e-4 的固定单元集",
+        "稀疏度描述一个单元的平均响应集中在哪些类别上。十类均值相等时为零，只有一类响应时为 0.9。"
+        "另一个指标统计单张图像上的零激活比例。右边两层的稀疏度相近，但空间平均后的零激活比例更低。",
         speaker="成员 1", duration_sec=50, kind="必讲",
     )
     layers = ["relu", "layer1", "layer2", "layer3", "pool"]
@@ -180,23 +174,22 @@ def build_a1(ctx):
     add_bar_chart(s, 0.55, 1.6, 7.5, 5.2, ["relu\n(stem)", "layer1", "layer2", "layer3", "pool\n(GAP)"],
                   [("类均值稀疏度 S 中位", s_med, TEAL), ("单图零激活比例均值", z_frac, PERSIMMON)],
                   y_min=0.0, y_max=0.62, y_num_fmt="0%", label_fmt="0%", label_size=10)
-    add_card(s, 8.35, 1.28, 4.43, 2.15, title="两个指标的定义", accent=SLATE, fill=BG_LIGHT)
+    add_card(s, 8.35, 1.28, 4.43, 2.15, title="类均值稀疏度与零激活比例", accent=SLATE, fill=BG_LIGHT)
     add_text(s, 8.55, 1.82, 4.05, 0.55, "S = 1 − (Σ μc)² / (10 Σ μc²)", size=17, bold=True, color=DARK, align=PP_ALIGN.CENTER)
-    add_text(s, 8.55, 2.42, 4.05, 0.9, "S=0 类均值全平；S=1 仅一类有响应\n零激活比例 = 单图 r=0 的频率", size=12, color=DARK, align=PP_ALIGN.CENTER)
+    add_text(s, 8.55, 2.42, 4.05, 0.9, "各类均值相等时 S=0，仅一类响应时 S=0.9\n零激活比例表示响应为零的频率", size=12, color=DARK, align=PP_ALIGN.CENTER)
     add_card(s, 8.35, 3.65, 4.43, 3.15, title="关键结论", accent=TEAL, fill=BG_LIGHT)
     add_bullets(s, 8.52, 4.2, 4.12, 2.5, [
         [("类均值集中化：", {"bold": True}), (f"layer3 S 中位 {fnum(b['clean_sparseness']['layer3']['s_class_median'], 3)}", {})],
-        [("单图静默不同步：", {"bold": True}), (f"layer3 零激活 {fpct(b['clean_sparseness']['layer3']['zero_fraction_clean_mean'])}，pool 为 {fpct(b['clean_sparseness']['pool']['zero_fraction_clean_mean'], 0)}", {})],
+        [("零激活比例 ", {"bold": True}), (f"layer3 零激活 {fpct(b['clean_sparseness']['layer3']['zero_fraction_clean_mean'])}，pool 为 {fpct(b['clean_sparseness']['pool']['zero_fraction_clean_mean'], 0)}", {})],
     ], size=12.8, space_after_pt=8)
 
     # ---- Slide 6: RQ1 CV2 spatial pooling ----
     s = ctx.add_slide(
         "空间平均后的 pool 特征相对变异较小",
         "RQ1 编码基础  ·  TRIAL VARIABILITY",
-        "数据：basics_results.json  |  CV² = 平均试次内方差 / (平均激活)²，跨 σ 固定同一活跃单元集",
-        "【口头讲稿】为什么不用 Fano factor 跨层直接比？因为 CNN 激活是连续值，乘以常数 a 方差放大 a²，Fano 也跟着变 a 倍；CV² 是方差除以均值平方，尺度不变，跨层比较公平。"
-        "右图画了 CV² 中位数随噪声的变化。在 σ=0.1 时，layer2 和 layer3 的单空间位置单元 CV² 中位数超过 1.1，意味着试次标准差已经超过平均激活本身。"
-        "空间平均后，pool 的相对变异更小。这组统计本身无法说明分类准确率会提高多少。",
+        "CV² = 平均试次内方差 / (平均激活)²，跨 σ 固定同一活跃单元集",
+        "不同层的激活尺度不同。把激活同时乘以一个正数，方差和均值的平方会按相同倍数变化，因此二者的比值便于跨层比较。"
+        "在 σ 为 0.1 时，layer3 单个位置的变异系数平方中位数约为 1.13，空间平均后约为 0.25。",
         speaker="成员 1", duration_sec=50, kind="必讲",
     )
     sigs = b["cv2_by_sigma"]["sigmas"]
@@ -226,7 +219,7 @@ def build_a1(ctx):
     s = ctx.add_slide(
         "猫狗二选一  ｜  默认判据下，判猫比例随噪声增强先升后降",
         "RQ2 信号检测论  ·  RESPONSE BIAS",
-        "数据：sdt_results.json  |  猫 vs 狗任务，半 B 留出（猫狗各 75 底图，每图 30 试次）",
+        "猫 vs 狗任务，半 B 留出（猫狗各 75 底图，每图 30 试次）",
         notes_text=(
             "测试集中猫狗数量相同。判猫比例为 50% 意味着两种预测同样频繁。"
             f"随着噪声增大，判猫比例在 σ 为 0.2 时达到 {fpct(sd['network_default_frac_predict_cat'][5], 1)}，"
@@ -263,11 +256,11 @@ def build_a1(ctx):
     s = ctx.add_slide(
         "猫狗任务的 75% 阈值 σ* ｜ 网络的点估计高于代表单元",
         "RQ2 信号检测论  ·  THRESHOLD σ*",
-        "数据：sdt_results.json  |  σ* 为半 B 正确率降至 75% 对应噪声；越大越耐噪；95% 区间为 10 组 jackknife",
-        "【口头讲稿】阈值指标 σ* 定义为正确率降到 75% 时的噪声大小。注意方向：75% 是 50% 随机猜和 100% 之间的一半，σ* 越大说明越能扛噪声。"
+        "σ* 为半 B 正确率降至 75% 对应噪声；越大越耐噪；95% 区间为 10 组 jackknife",
+        "把正确率降至 75% 时的噪声标准差定义为抗噪阈值。阈值越高，在同一正确率下能承受的噪声就越强。"
         f"先按干净响应统一方向，让高分都代表猫。半 A 选出的 #{u_rep_id} 在半 B 的 σ* 为 {th['unit_rep_learnA_pc']['sigma_star']:.4f}，网络 margin 为 {th['net_margin_learnA_pc']['sigma_star']:.4f}，重拟合 pool 为 {th['lr_refit_pool_pc']['sigma_star']:.4f}。这些是各自的点估计，未检验配对差异。"
         f"中位表现固定单元 #{u_med_id} 和 {sd['n_catdog_preferring_layer3_units']} 个候选单元的平均曲线在最小噪声档就低于 75%，因此不外推阈值。"
-        "按每张图片分别取跨单元正确率中位数，会随图片更换单元，不能把它解释成某个固定单元的表现。",
+        "候选单元的汇总曲线和单个固定单元的曲线需要分开解释。",
         speaker="成员 2", duration_sec=65, kind="必讲",
     )
     add_metric_box(s, 0.55, 1.24, 3.9, 1.66,
@@ -310,7 +303,7 @@ def build_a1(ctx):
     s = ctx.add_slide(
         "在相同类别对上，多数可测单元的抗噪阈值低于网络",
         "RQ2 信号检测论  ·  PAIR-MATCHED",
-        "数据：sdt_results.json (all_units_thresholds)  |  单元与网络在同一 (p, n) 类别对上测阈值",
+        "单元与网络在同一 (p, n) 类别对上测阈值",
         "每个单元选取平均响应最高和最低的两个类别，网络也在同一对类别上测试。我们只统计双方都能测出阈值的单元。"
         f"在半 A 学习判据时，{au['halfA_learned']['n_measurable_both']} 个单元共涉及 {au['halfA_learned']['n_distinct_ordered_pairs']} 个有序类别对。"
         "同一个类别对可能被多个单元选中，表中按单元计数。",
@@ -341,7 +334,7 @@ def build_a1(ctx):
     s = ctx.add_slide(
         "从离散判别走向连续估计：旋转角调谐与 Fisher 信息框架",
         "扩展 E2 连续刺激  ·  CONTINUOUS ESTIMATION",
-        "数据：rotation_results.json  |  20 张独立底图 × 36 角度（步长 10°）× 30 试次；预模糊 σ=0.8px",
+        "20 张独立底图 × 36 角度（步长 10°）× 30 试次；预模糊 σ=0.8px",
         "每张底图上的每个单元都单独拟合一条曲线。对每个角度，取一半试次拟合，另一半检验。"
         f"例如 pool 有 20 张底图和 64 个单元，得到 {g['pool']['n_image_unit_pairs']} 个组合。"
         f"其中 {g['pool']['n_pairs_above_threshold']} 个组合的留出 R² 超过 0.3。这个结果只反映同一底图上的跨试次预测。",
@@ -375,7 +368,7 @@ def build_a1(ctx):
     s = ctx.add_slide(
         "角度解码误差随试次打乱而减小，仍高于独立高斯模型的下界",
         "扩展 E2 连续刺激  ·  ANGULAR ERROR",
-        "数据：rotation_results.json（σ=0.05）  |  RMSE 为 20 张底图各自整体 RMSE 的中位数（单位：度）",
+        "σ=0.05  |  图中报告 20 张底图的均方根误差中位数，单位为度",
         "两层的最大似然解码误差都低于圆重心法。在每个角度内独立打乱各单元的试次后，误差进一步下降。"
         "每个单元的响应分布保持不变，这说明单元间的同步波动会影响解码。"
         "曲线的留出残差也高于按同一拟合流程得到的高斯模拟参照。大角度错误会拉高均方根误差。"
@@ -411,8 +404,8 @@ def build_a1(ctx):
     s = ctx.add_slide(
         "十分类解码  ｜  带噪重拟合提高了高噪声下的正确率",
         "RQ3 群体解码  ·  LINEAR PROBES",
-        "数据来自 decoding_results.json  |  1,500 张底图配对 bootstrap，括号内为 95% 置信区间，pp 表示百分点",
-        f"【口头讲稿】在 σ=0.1 时，网络正确率为 {fpct(pool_dec['0.1']['acc']['net_logits'], 2)}，干净固定探针为 {fpct(pool_dec['0.1']['acc']['lr_clean_fixed'], 2)}。后者减前者为 {fspp(fixed[0])} 个百分点，95% 区间为 {fci(fixed[1:])}。"
+        "1,500 张底图配对 bootstrap，括号内为 95% 置信区间，pp 表示百分点",
+        f"在 σ=0.1 时，网络正确率为 {fpct(pool_dec['0.1']['acc']['net_logits'], 2)}，干净固定探针为 {fpct(pool_dec['0.1']['acc']['lr_clean_fixed'], 2)}。后者减前者为 {fspp(fixed[0])} 个百分点，95% 区间为 {fci(fixed[1:])}。"
         f"带噪重拟合探针比网络高 {100*refit[0]:.2f} 个百分点，比干净固定探针高 {100*(refit[0]-fixed[0]):.2f} 个百分点。训练底图、试次数和正则化都有差别。重拟合仍低于低噪声时的 {fpct(pool_dec['0.01']['acc']['lr_noise_refit_cv'], 2)}。这些差距衡量当前线性解码表现，不能换算成信息损失。",
         speaker="成员 3", duration_sec=60, kind="必讲",
     )
