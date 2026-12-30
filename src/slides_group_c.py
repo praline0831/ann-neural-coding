@@ -48,7 +48,7 @@ def build_c(ctx):
         "总结  ·  TAKEAWAYS",
         "全文数字与表格由 src/build_report.py 自动生成并通过 --verify 字节级校验  |  汇报完毕，欢迎提问",
         "【总结讲稿】本项目用同一架构比较单个单元、线性读出和整体网络在噪声下的表现。"
-        "网络阈值的点估计高于代表单元。重拟合提高了高噪声下的正确率，但仍低于低噪声下的表现。pool 用全部通道时，打乱试次使固定读出的正确率下降，重训后才超过原始组。增强模型的干净固定探针在噪声下仍有较高正确率。三个种子的配对实验都观察到带噪识别改善，同时完整干净测试集的平均正确率有所下降。",
+        "网络阈值的点估计高于代表单元。重拟合提高了高噪声下的正确率，但仍低于低噪声下的表现。pool 用全部通道时，打乱试次使固定读出的正确率下降，重训后才超过原始组。增强训练后，两层固定探针与带噪重拟合探针的正确率更接近。这个观察限于三个训练种子。三个种子的配对实验都观察到带噪识别改善，同时完整干净测试集的平均正确率有所下降。",
         speaker="成员 4（收尾）", duration_sec=50, kind="总结必讲",
     )
     add_card(s, 0.55, 1.22, 12.23, 0.92, accent=TEAL, fill=TEAL_BG)
@@ -62,7 +62,7 @@ def build_c(ctx):
         ("1 · 单神经元 vs 群体行为", f"网络 margin σ* = {fnum(sdt['thresholds']['net_margin_learnA_pc']['sigma_star'], 4)}\n代表单元 #{sdt['best_unit_selected_on_halfA']['unit_index']} σ* = {fnum(sdt['thresholds']['unit_rep_learnA_pc']['sigma_star'], 4)}\n同一半 B 上比较阈值点估计", TEAL),
         ("2 · 固定读出与重拟合", f"σ=0.1 pool 网络 {fpct(pool_acc['net_logits'])}\n干净固定探针 {fpct(pool_acc['lr_clean_fixed'])}\n重拟合探针 {fpct(pool_acc['lr_noise_refit_cv'])}", SLATE),
         ("3 · 试次打乱与解码器重训", f"pool 全部 64 个通道，相对原始组\n固定读出 {fspp(pool_shuffle['delta_fixed_minus_orig'][4])} pp\n重训读出 {fspp(pool_shuffle['delta_shuf_minus_orig'][4])} pp", TEAL_MID),
-        ("4 · 三次配对训练的均值", f"σ=0.1 正确率 {fpct(pair['clean'])} → {fpct(pair['aug'])}\n全量干净图差值 {fspp(matched['full_clean_test']['gain']['mean'])} pp\n两层干净固定探针均有改善", PERSIMMON),
+        ("4 · 三次配对训练的均值", f"σ=0.1 正确率 {fpct(pair['clean'])} → {fpct(pair['aug'])}\n全量干净图差值 {fspp(matched['full_clean_test']['gain']['mean'])} pp\n两层固定与重拟合探针的差距均缩小", PERSIMMON),
     ]
     for i, (t_, body_, col_) in enumerate(t_cards):
         xx = 0.55 + (i % 2) * 6.22

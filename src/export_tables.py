@@ -389,6 +389,24 @@ def build_all_tables(act_dir):
             [[s, pct(r["clean"]), pct(r["aug"]), pp(r["gain"]["mean"], sign=True), pp(r["gain"]["sd"]),
               f'{pp(r["gain"]["min"], sign=True)} 至 {pp(r["gain"]["max"], sign=True)}']
              for s, r in matched["by_sigma"].items()])
+        probes, reductions = [], []
+        for method, label in [("cv", "三折重拟合"), ("same_images", "相同训练底图")]:
+            for layer in ("layer3", "pool"):
+                fixed = matched["fixed_probes"][layer]
+                row = matched["probe_comparison"][layer][method]
+                probes.append([label, layer, pct(fixed["clean"]), pct(row["clean"]),
+                               pp(row["clean_gap"]["mean"], sign=True), pct(fixed["aug"]), pct(row["aug"]),
+                               pp(row["aug_gap"]["mean"], sign=True)])
+                delta = row["absolute_reduction"]
+                reductions.append([label, layer, *[pp(v, sign=True) for v in row["by_seed"]],
+                                   pp(delta["mean"], sign=True), pp(delta["sd"]),
+                                   fnum(row["sign_test"]["p_two_sided"])])
+        T["matched_probes"] = md_table(
+            ["带噪拟合方式", "层", "干净组固定", "干净组重拟合", "差值", "增强组固定", "增强组重拟合", "差值"],
+            probes)
+        T["matched_probe_reductions"] = md_table(
+            ["带噪拟合方式", "层", *map(str, matched["seeds"]), "平均缩小量", "样本标准差", "双侧 p 值"],
+            reductions)
 
     rb = load_json(act_dir, "robustness_results.json")
     if rb:

@@ -8,6 +8,10 @@ import unittest
 import numpy as np
 import torch
 from torch import nn
+from sklearn.linear_model import LogisticRegression
+from sklearn.model_selection import GroupKFold
+from sklearn.pipeline import make_pipeline
+from sklearn.preprocessing import StandardScaler
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
@@ -35,6 +39,53 @@ class TinyNetwork(nn.Module):
 
 
 class MatchedTrainingTests(unittest.TestCase):
+    def test_batch_order_can_be_shared_without_reusing_noise(self):
+        net = TinyNetwork().eval()
+        args = dict(model=net, unit_idx={}, dataset_images=torch.full((7, 3, 32, 32), 0.5),
+                    dataset_labels=list(range(7)), img_indices=list(range(7)), trials=1,
+                    device="cpu", batch_size=3, record_keys=("logits",))
+        clean = run_image_pass(**args, noise_seed=11)
+        noisy = run_image_pass(**args, sigma=0.1, noise_seed=12, order_seed=11)
+        other = run_image_pass(**args, sigma=0.1, noise_seed=12)
+        np.testing.assert_array_equal(noisy["image_idx"], clean["image_idx"])
+        np.testing.assert_allclose(to_aligned(noisy, "logits")[0], to_aligned(other, "logits")[0], atol=1e-6)
+        self.assertFalse(np.allclose(clean["logits"], noisy["logits"]))
+
+    def test_refit_uses_only_training_images_and_all_held_out_trials(self):
+        n, t = 18, 7
+        rng = np.random.default_rng(56)
+        y = np.repeat(np.arange(3), n // 3)
+        data = {k: rng.normal(size=(n, t, u)) for k, u in (("pool", 4), ("layer3", 8))}
+        scores = experiment.refit_cv(data, y)
+        for layer, x in data.items():
+            hits = np.zeros((n, t), dtype=bool)
+            ids = np.repeat(np.arange(n), t)
+            for train, test in GroupKFold(3).split(ids, groups=ids):
+                tr, te = np.unique(ids[train]), np.unique(ids[test])
+                model = make_pipeline(StandardScaler(), LogisticRegression(C=0.1, max_iter=300, tol=1e-3))
+                model.fit(x[tr, :4].reshape(-1, x.shape[-1]), np.repeat(y[tr], 4))
+                pred = model.predict(x[te].reshape(-1, x.shape[-1])).reshape(-1, t)
+                hits[te] = pred == y[te, None]
+            np.testing.assert_array_equal(scores[layer], hits.mean(axis=1))
+
+    def test_gap_magnitude_is_taken_after_pairing_within_seed(self):
+        # Refit improves the clean arm by 0.25, but worsens the augmented arm by 0.125.
+        fixed = np.array([[1, 0, 0, 0], [1, 1, 1, 0]])
+        clean = {"pool": fixed, "cv": {"pool": np.array([1.0, 0.5])}}
+        aug = {"pool": fixed, "cv": {"pool": np.array([0.25, 0.5])}}
+        row = experiment.compare_probes(clean, aug, "pool", "cv")
+        np.testing.assert_allclose(row["signed_reduction_ci95"], paired_t_ci([0.75, 0.0]))
+        self.assertAlmostEqual(row["absolute_reduction"], 0.125)
+        aug["cv"]["pool"] = np.array([0.75])
+        with self.assertRaisesRegex(ValueError, "per image"):
+            experiment.compare_probes(clean, aug, "pool", "cv")
+
+    def test_probe_sign_test_counts_pairs_not_trials(self):
+        self.assertEqual(matched_summary.paired_sign_test([1, 1, 1])["p_two_sided"], 0.25)
+        self.assertEqual(matched_summary.paired_sign_test([1, 1, 0])["p_two_sided"], 0.5)
+        self.assertEqual(matched_summary.paired_sign_test([1, -1, 0])["p_two_sided"], 1)
+        self.assertIsNone(matched_summary.paired_sign_test([0, 0, 0])["p_two_sided"])
+
     def test_zero_noise_matches_inputs_and_updates(self):
         torch.manual_seed(4)
         x = torch.rand(5, 3, 32, 32)
@@ -113,6 +164,11 @@ class MatchedTrainingTests(unittest.TestCase):
             gain = key["gain"]
             np.testing.assert_allclose([gain["mean"], gain["sd"], gain["min"], gain["max"]],
                                        [delta.mean(), delta.std(ddof=1), delta.min(), delta.max()], atol=1e-12)
+        for methods in summary["probe_comparison"].values():
+            for row in methods.values():
+                gaps = row["mean_absolute_gap"]
+                self.assertAlmostEqual(gaps["clean"] - gaps["aug"], row["absolute_reduction"]["mean"])
+                self.assertAlmostEqual(np.std(row["by_seed"], ddof=1), row["absolute_reduction"]["sd"])
 
     def test_incomparable_repetitions_are_rejected(self):
         runs = [json.loads((ROOT / f"activations/matched_noise{matched_suffix(s)}_results.json").read_text("utf8"))
@@ -131,6 +187,10 @@ class MatchedTrainingTests(unittest.TestCase):
         bad = copy.deepcopy(runs)
         bad[2]["by_sigma"]["0.1"]["trials"] = 1
         with self.assertRaisesRegex(ValueError, "trial counts"):
+            matched_summary.summarize_runs(bad)
+        bad = copy.deepcopy(runs)
+        bad[0]["probe_comparison"]["pool"]["cv"]["absolute_reduction"] += 0.01
+        with self.assertRaisesRegex(ValueError, "change in probe gap"):
             matched_summary.summarize_runs(bad)
         row = runs[0]["by_sigma"]["0.1"]
         row["clean"], row["aug"] = row["aug"], row["clean"]

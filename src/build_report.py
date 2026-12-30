@@ -144,6 +144,13 @@ def validate_provenance(ctx):
             or pair["fixed_probe_C"] != cfg.LR_C_CLEAN
             or any(pair["split_hashes"][k] != ctx["meta"]["split_hashes"][k] for k in ("noisy", "clean_train"))):
         raise ValueError("Matched evaluation differs from the main test or probe protocol")
+    probe, ref = pair["probe_protocol"], ctx["dec"]["lr_params"]
+    if (pair["probe_train_images"] != len(ctx["meta"]["splits"]["clean_train"])
+            or pair["probe_batch_size"] != ctx["meta"]["batch_size"]
+            or probe["cv_folds"] != ref["cv_folds"] or probe["cv_C"] != ref["noise_C"]
+            or probe["cv_train_trials"] != ref["train_trials_per_image_logreg"]
+            or probe["same_images_C"] != pair["fixed_probe_C"] or probe["same_images_trials"] != 1):
+        raise ValueError("Probe comparison differs from the reported refit or same-image protocol")
     for layer, result in ctx["cs"]["layers"].items():
         if result.get("cv_folds") != cfg.CORR_CV_FOLDS:
             raise ValueError("corr_sweep_results.json CV folds mismatch for " + layer)

@@ -10,7 +10,7 @@
 | **汇报幻灯片（原生可编辑）** | `slides/L4_Project_汇报_原生可编辑.pptx` | 用 `python-pptx` 直接写入的原生形状/文本框/原生图表（双击图表即可“编辑数据”）/原生填色表格，无嵌套组合；每页讲稿与时间安排写在备注（Speaker Notes）中 |
 | **幻灯片 PDF（矢量文本）** | `slides/L4_Project_汇报.pdf` | 由 PowerPoint 从上述 PPTX 直接导出的矢量 PDF |
 | **按钮级改图与导出说明** | `slides/改图与导出说明.txt` | 中文逐步说明：在 PowerPoint 里如何改标题/配色/图表数据/文字框、如何导出 PDF 与图片，以及手动修改前为什么要先另存副本 |
-| **结果图库** | `figures/` | 22 张正式结果图（`fig01_*`–`fig20_*`，含两张 `fig19_*`，另有 `figA1_*`），每张同时提供 `.png`（位图预览）、`.pdf`（嵌入 TrueType 字体的矢量图）、`.svg`（保留可编辑文字对象的 SVG）。早期基线图归档在 `figures/baseline_archive/` |
+| **结果图库** | `figures/` | 23 张正式结果图（`fig01_*`–`fig20_*`，含三张 `fig19_*`，另有 `figA1_*`），每张同时提供 `.png`（位图预览）、`.pdf`（嵌入 TrueType 字体的矢量图）、`.svg`（保留可编辑文字对象的 SVG）。早期基线图归档在 `figures/baseline_archive/` |
 | **结果数据与运行记录** | `activations/*_results.json`、`activations/meta.json`、`audit/` | 结果与元数据用于生成表格和正文。服务器耗时与训练日志取自 `audit/` 存档。 |
 | 内部方法学核查与基线快照 | `体检报告与修改方案.md`、`audit/` | 早期版本体检记录（基线 `f101d9b` 复核）及基线源码/参照 JSON 快照；基线审计复核见下文“基线复核”一节 |
 
@@ -78,10 +78,10 @@ python src/train_matched.py --seed 20261226 --resume --num-workers 2
 python src/train_matched.py --seed 20261227 --resume --num-workers 2
 python src/analyze_matched.py
 
-# 如只需用仓库中的三份评估 JSON 重新生成汇总和配对图，可单独执行下一行
+# 如只需用仓库中的三份评估 JSON 重新生成汇总、配对训练图与探针对照图，可单独执行下一行
 python src/analyze_matched.py --summarize-only
 
-# 从 JSON 重建全部 26 张表、报告.md 和 README.md
+# 从 JSON 重建全部 28 张表、报告.md 和 README.md
 python src/build_report.py
 
 # 只读核对报告、内嵌表格和 README。另可核对 PPTX 内容和改图说明
@@ -97,7 +97,9 @@ python src/build_slides.py --export-pdf
 
 每个种子同时训练一对 ResNet-20，数据划分固定。`checkpoints/` 下的 `matched_noise.pt`、`matched_noise_20261226.pt` 和 `matched_noise_20261227.pt` 依次对应上述三个种子。`--resume` 从对应文件中两组共同完成的轮次继续，达到 160 轮后直接复用。若要重新初始化，可在备份权重后去掉 `--resume`。三次配对训练合计 {{get:matched.training_seconds|num:1}} 秒（含验证，按轮计时），设备为 `{{get:matched.devices|raw}}`。
 
-`analyze_matched.py` 默认评估全部三对模型，写入 `activations/matched_noise*_results.json` 和 `audit/matched_train*_log.jsonl`，再生成 `activations/matched_seed_summary.json` 和配对图。若加 `--seed` 仅更新一对模型的评估，之后需要运行 `--summarize-only`。汇总先计算每对模型的正确率差（增强减干净），再计算三个差值的均值、样本标准差与范围。`build_report.py` 会从三份逐种子结果重算并核对汇总。
+`analyze_matched.py` 默认评估全部三对模型，写入 `activations/matched_noise*_results.json` 和 `audit/matched_train*_log.jsonl`，再生成 `activations/matched_seed_summary.json` 、配对训练图和探针对照图。若加 `--seed` 仅更新一对模型的评估，之后需要运行 `--summarize-only`。汇总先计算每对模型的正确率差（增强减干净），再计算三个差值的均值、样本标准差与范围。`build_report.py` 会从三份逐种子结果重算并核对汇总。
+
+第 10.1 节的探针实验可直接复用这三份权重，执行 `python src/analyze_matched.py` 即可。`layer3` 和 `pool` 均在 $\sigma=0.1$ 下比较干净固定、带噪三折重拟合及使用相同训练底图的带噪重拟合。提取时使用 `meta.json` 的批大小（本次为 {{get:matched.probe_batch_size|int}}），训练底图前向顺序共用种子 `{{get:matched.probe_protocol.order_seed|int}}`。`probe_comparison` 记录每组的重拟合正确率、重拟合减固定的差值和逐种子绝对差距缩小量。各组在每张测试底图上先平均所有试次，跨种子检验的样本量为 3。
 
 本地运行的各阶段耗时见 `logs/run_all_summary.json`。下列服务器历史记录来自 `audit/`，未包含新增的配对训练与评估。报告生成和校验都使用同一份存档，本机 `logs/` 中的试跑或续训记录不会改变这些历史数字。
 
@@ -120,7 +122,7 @@ python src/build_slides.py --export-pdf
 | 第 8.2–8.3 节（E1） | 逐元素/通道共享内部掩码；等迹激活噪声协方差注入探针（Preble 对照） | `analyze_internal_noise.py` | `internal_noise_results.json` | `fig16`–`fig17` | `internal_cv_nc`、`internal_shuffle_table`、`preble_probe_table` |
 | 第 9 节（E2） | 旋转角连续调谐、奇偶试次分半、高斯 MLE vs 圆 COM、Fisher 与 CRB 归因 | `analyze_continuous_stimulus.py` | `rotation_results.json` | `fig18` | `rotation_gate_table`、`rotation_table`、`rotation_diag_table` |
 | 第 10.1 节（E3） | 噪声增强训练 ResNet-20 对照、干净固定/重拟合表征探针 | `train_noise_aug.py` + `analyze_noise_aug.py` | `noise_aug_results.json` + `audit/m10d_train_log.jsonl` | `fig19_noise_augmentation_robustness` | `m10d_robustness`、`m10d_probes` |
-| 第 10.1 节（E3） | 三次配对训练、相同试次测试、干净固定探针 | `train_matched.py` + `analyze_matched.py` + `matched_summary.py` | `matched_noise*_results.json`、`matched_seed_summary.json`、`audit/matched_train*_log.jsonl` | `fig19_matched_training` | `matched_by_seed`、`matched_training` |
+| 第 10.1 节（E3） | 三次配对训练、相同试次测试、固定与重拟合探针对照 | `train_matched.py` + `analyze_matched.py` + `matched_summary.py` | `matched_noise*_results.json`、`matched_seed_summary.json`、`audit/matched_train*_log.jsonl` | `fig19_matched_training`、`fig19_matched_probes` | `matched_by_seed`、`matched_training`、`matched_probes`、`matched_probe_reductions` |
 | 第 10.2 节（E3） | 独立新底图池（`rob`）与均匀分布像素噪声稳健性 | `analyze_robustness.py` | `robustness_results.json` | `fig20` | `robustness_table` |
 
 公共模块说明：
@@ -129,7 +131,7 @@ python src/build_slides.py --export-pdf
 - `src/spawn_cv.py`：基于 `spawn` 的交叉验证执行器（支持 `logreg` 与 `gauss`，可复用原始训练折的标准化参数与分类器评估打乱测试集）；
 - `src/info_word_draws.json` 保存原实验抽取的单元索引。改变置换次数时，群体互信息仍比较相同的 {{get:info.small_word.n_draws|int}} 组单元。
 - `src/stats_utils.py` 实现未截断的 MM 互信息、零值比例达到 20% 时的单独分箱、置换检验、配对区间、阈值训练、统一 `save_fig`（同步输出 PNG/PDF/SVG）和严格 JSON 序列化（非有限值显式转 `None`）。
-- `src/export_tables.py` + `src/build_report.py`：从 JSON 生成 26 张 Markdown 表，再填充 `report_src/报告_template.md` 和 `report_src/README_template.md` 生成 `报告.md` 与 `README.md`（`report_src/` 下的模板才是编辑入口）；
+- `src/export_tables.py` + `src/build_report.py`：从 JSON 生成 28 张 Markdown 表，再填充 `report_src/报告_template.md` 和 `report_src/README_template.md` 生成 `报告.md` 与 `README.md`（`report_src/` 下的模板才是编辑入口）；
 - `src/build_slides.py`：从同一份 JSON 和 `figures/` 生成原生可编辑幻灯片（所有数值直接从 JSON 读取，不手敲）。
 
 ---

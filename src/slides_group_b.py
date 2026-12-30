@@ -121,34 +121,42 @@ def build_b(ctx):
              "每对共享初始权重、批次、裁剪与翻转\n只改变训练时是否加噪，均训练 160 轮",
              size=12, color=DARK)
 
-    # ---- Slide 16: matched fixed readouts ----
-    features = matched["fixed_probes"]
-    readouts = [features["layer3"], features["pool"], primary]
-    names = ["layer3 探针", "pool 探针", "网络输出"]
+    # ---- Slide 16: paired comparison of fixed and refitted probes ----
+    fixed = matched["fixed_probes"]
+    probes = matched["probe_comparison"]
+    layers = ("layer3", "pool")
+    groups = [(k, arm) for k in layers for arm in ("clean", "aug")]
+    pool = probes["pool"]["cv"]
+    p_sign = pool["sign_test"]["p_two_sided"]
     s = ctx.add_slide(
-        "增强组的中间特征在带噪条件下也更易解码",
-        "扩展 E3 训练分布  ·  FIXED READOUTS",
-        "数据来自 matched_seed_summary.json  |  六个模型各自用同一批 1,400 张干净图像训练探针  |  σ=0.1",
-        "【口头讲稿】上一页看的是网络本身的分类结果。这一页换成外部线性探针，看中间层是否也有差异。"
-        "每个模型各自用相同的干净图片拟合探针，随后冻结参数，到另一批带噪底图上评估。"
-        f"以三个种子的 pool 均值为例，干净组为 {fpct(features['pool']['clean'], 2)}，增强组为 {fpct(features['pool']['aug'], 2)}。"
-        "两个层的固定读出均有改善，说明差异在最终分类层之前已经可见。这里没有直接测量表征空间中噪声方向的变化。"
-        "报告还列出了服务器预训练模型和 M10-D 的观测结果，那组比较没有控制训练条件。",
+        "噪声增强后，固定探针与重拟合探针的正确率更接近",
+        "扩展 E3 训练分布  ·  LINEAR PROBES",
+        "数据来自 matched_seed_summary.json  |  σ=0.1  |  1,500 张测试底图，每图 30 次  |  图表为三个种子的均值",
+        "【口头讲稿】这里冻结六个网络，考察干净图像上学到的线性读出能否直接用于带噪图像。"
+        "图中每对柱子比较两种读出。固定探针在干净图像上训练，带噪重拟合探针按底图做三折交叉验证。"
+        f"以 pool 为例，重拟合减固定的平均差值在干净训练组为 {fspp(pool['clean_gap']['mean'])} 个百分点，"
+        f"在增强训练组为 {fspp(pool['aug_gap']['mean'])} 个百分点。"
+        "右表先在每次配对中计算两种探针的绝对差距，再用干净组减增强组。"
+        "让两种探针共用相同的训练底图、样本数和正则化强度后，仍能看到差距缩小。"
+        f"三个训练种子的方向都一致，双侧符号检验 p={p_sign:.2f}。目前不能断言读出等效或跨种子差异显著。",
         speaker="成员 3", duration_sec=60, kind="必讲",
     )
-    add_text(s, 0.6, 1.22, 7.5, 0.34, "干净固定探针与网络的平均十分类正确率（σ=0.1）", size=13, bold=True, color=DARK)
-    add_bar_chart(s, 0.55, 1.62, 7.4, 5.15, names,
-                  [("干净训练组", [r["clean"] for r in readouts], SLATE),
-                   ("噪声增强组", [r["aug"] for r in readouts], TEAL)],
+    add_text(s, 0.6, 1.22, 7.5, 0.34, "带噪测试图像上的十分类正确率（按网络训练方式分组）",
+             size=13, bold=True, color=DARK)
+    add_bar_chart(s, 0.55, 1.62, 7.4, 5.15, ["layer3 干净组", "layer3 增强组", "pool 干净组", "pool 增强组"],
+                  [("干净固定探针", [fixed[k][a] for k, a in groups], SLATE),
+                   ("带噪重拟合探针（三折）", [probes[k]["cv"][a] for k, a in groups], TEAL)],
                   y_min=0, y_max=1.0, y_num_fmt="0%", label_fmt="0.0%", label_size=11, legend_size=11.5)
-    add_card(s, 8.25, 1.28, 4.53, 2.7, title="增强减干净（百分点）", accent=TEAL, fill=BG_LIGHT)
-    add_table(s, 8.42, 1.85, 4.2, 1.95, ["读出", "平均差值", "种子间标准差"],
-              [[name, fspp(r["gain"]["mean"]), fnum(100*r["gain"]["sd"], 2)] for name, r in zip(names, readouts)],
-              col_widths=[1.3, 1.1, 1.6], font_size=10.5, header_size=10.5, row_height=0.48)
-    add_card(s, 8.25, 4.2, 4.53, 2.6, title="结果的适用范围", accent=TEAL, fill=TEAL_BG)
+    add_card(s, 8.25, 1.28, 4.53, 2.7, title="绝对差距缩小量（百分点）", accent=TEAL, fill=BG_LIGHT)
+    add_table(s, 8.42, 1.85, 4.2, 1.48, ["层", "三折重拟合", "相同训练底图"],
+              [[k, fspp(probes[k]["cv"]["absolute_reduction"]["mean"]),
+                fspp(probes[k]["same_images"]["absolute_reduction"]["mean"])] for k in layers],
+              col_widths=[1, 1.4, 1.6], font_size=11, header_size=10.5, row_height=0.48)
+    add_text(s, 8.42, 3.42, 4.15, 0.4, "每次配对取干净组绝对差距减增强组绝对差距", size=10, color=DARK)
+    add_card(s, 8.25, 4.2, 4.53, 2.6, title="如何解释差距缩小", accent=TEAL, fill=TEAL_BG)
     add_bullets(s, 8.42, 4.75, 4.2, 1.95, [
-        "两个中间层的固定线性探针均有改善。",
-        "标准差根据三次训练的配对差值计算。更换数据划分后的表现仍待验证。",
+        "两种探针共用训练底图、样本数和正则化强度后，差距仍缩小。",
+        f"三个种子方向一致，双侧符号检验 p={p_sign:.2f}。尚不能确认两种探针等效。",
     ], size=12.3, space_after_pt=7)
 
     # ---- Slide 17: External robustness M10-A/B and limitations (member 3 end) ----

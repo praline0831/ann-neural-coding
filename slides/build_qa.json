@@ -1,11 +1,11 @@
 {
   "pptx_filename": "L4_Project_汇报_原生可编辑.pptx",
-  "pptx_sha256": "c3089ad64035272a6cfd912957e65fda524dc8b9f01f1295055740e267a96a31",
-  "pptx_bytes": 262208,
+  "pptx_sha256": "b84cf752b29d1d03030e72d1733fe781a55566e555006e56f2a2cf924dd75565",
+  "pptx_bytes": 262425,
   "native_inventory": {
     "slide_count": 28,
-    "total_shapes": 626,
-    "text_shapes_nonempty": 323,
+    "total_shapes": 627,
+    "text_shapes_nonempty": 324,
     "native_charts": 16,
     "native_tables": 10,
     "nested_groups": 0,
@@ -136,11 +136,11 @@
     },
     {
       "page": 16,
-      "title": "增强组的中间特征在带噪条件下也更易解码",
+      "title": "噪声增强后，固定探针与重拟合探针的正确率更接近",
       "speaker": "成员 3",
       "kind": "必讲",
       "duration_sec": 60,
-      "notes_chars": 254
+      "notes_chars": 294
     },
     {
       "page": 17,
@@ -204,7 +204,7 @@
       "speaker": "成员 4（收尾）",
       "kind": "总结必讲",
       "duration_sec": 50,
-      "notes_chars": 225
+      "notes_chars": 243
     },
     {
       "page": 25,
@@ -242,7 +242,7 @@
   "com_export": {
     "pdf_path": "slides/L4_Project_汇报.pdf",
     "pdf_pages": 28,
-    "pdf_text_chars_extracted": 12886,
+    "pdf_text_chars_extracted": 12956,
     "pdf_raster_image_objects": 0,
     "pdf_first_page_fonts_sample": [
       {
@@ -266,11 +266,11 @@
         "basefont": "BCDHEE+MicrosoftYaHei"
       }
     ],
-    "qa_png_dir": "data/integrated-sdt-check/qa8",
+    "qa_png_dir": "data/integrated-sdt-check/qa9",
     "qa_png_count": 28,
     "overflow_count": 0,
     "overflows": []
   },
-  "pdf_sha256": "6671c15dd00f75a2f1e12f9bcefb18ae14be94a1d7b7b888e74746c316a777aa",
-  "pdf_bytes": 773339
+  "pdf_sha256": "1e5d85a12c9d508dabfaa54c153165db88fe584170eb9a794a38ef9d527c63c1",
+  "pdf_bytes": 772937
 }
