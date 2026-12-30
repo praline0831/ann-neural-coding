@@ -18,7 +18,8 @@ def build_c(ctx):
     sdt = D["sdt"]
     dec = D["dec"]
     cs = D["cs"]
-    na = D["na"]
+    matched = D["matched"]
+    pair = matched["by_sigma"]["0.1"]
 
     # ---- Slide 23: Limitations and follow-ups ----
     s = ctx.add_slide(
@@ -47,7 +48,7 @@ def build_c(ctx):
         "总结  ·  TAKEAWAYS",
         "全文数字与表格由 src/build_report.py 自动生成并通过 --verify 字节级校验  |  汇报完毕，欢迎提问",
         "【总结讲稿】本项目用同一架构比较单个单元、线性读出和整体网络在噪声下的表现。"
-        "网络阈值的点估计高于代表单元。重拟合提高了高噪声下的正确率，但仍低于低噪声下的表现。pool 用全部通道时，打乱试次使固定读出的正确率下降，重训后才超过原始组。增强模型的干净固定探针在噪声下仍有较高正确率。训练条件未完全匹配，不能把增益全部归因于噪声增强。",
+        "网络阈值的点估计高于代表单元。重拟合提高了高噪声下的正确率，但仍低于低噪声下的表现。pool 用全部通道时，打乱试次使固定读出的正确率下降，重训后才超过原始组。增强模型的干净固定探针在噪声下仍有较高正确率。配对训练控制了初始权重和数据顺序，仍需检验能否在多个种子上复现。",
         speaker="成员 4（收尾）", duration_sec=50, kind="总结必讲",
     )
     add_card(s, 0.55, 1.22, 12.23, 0.92, accent=TEAL, fill=TEAL_BG)
@@ -61,7 +62,7 @@ def build_c(ctx):
         ("1 · 单神经元 vs 群体行为", f"网络 margin σ* = {fnum(sdt['thresholds']['net_margin_learnA_pc']['sigma_star'], 4)}\n代表单元 #{sdt['best_unit_selected_on_halfA']['unit_index']} σ* = {fnum(sdt['thresholds']['unit_rep_learnA_pc']['sigma_star'], 4)}\n同一半 B 上比较阈值点估计", TEAL),
         ("2 · 固定读出与重拟合", f"σ=0.1 pool 网络 {fpct(pool_acc['net_logits'])}\n干净固定探针 {fpct(pool_acc['lr_clean_fixed'])}\n重拟合探针 {fpct(pool_acc['lr_noise_refit_cv'])}", SLATE),
         ("3 · 试次打乱与解码器重训", f"pool 全部 64 个通道，相对原始组\n固定读出 {fspp(pool_shuffle['delta_fixed_minus_orig'][4])} pp\n重训读出 {fspp(pool_shuffle['delta_shuf_minus_orig'][4])} pp", TEAL_MID),
-        ("4 · 增强模型与基线", f"σ=0.1 正确率：{fpct(na['per_sigma']['0.1']['acc10_base'])} → {fpct(na['per_sigma']['0.1']['acc10_aug'])}\n干净精度代价仅 {fnum(100*(na['clean_accuracy']['full_cifar10_test_baseline'] - na['clean_accuracy']['full_cifar10_test_noise_aug']), 2)} pp\n增强模型“干净固定 ≈ 重拟合”", PERSIMMON),
+        ("4 · 同初始化的配对训练", f"σ=0.1 正确率 {fpct(pair['clean'])} → {fpct(pair['aug'])}\n全量干净图差值 {fspp(matched['full_clean_test']['delta_ci95'][0])} pp\n两层干净固定探针均有改善", PERSIMMON),
     ]
     for i, (t_, body_, col_) in enumerate(t_cards):
         xx = 0.55 + (i % 2) * 6.22
@@ -178,7 +179,7 @@ def build_c(ctx):
     add_card(s, 8.2, 1.28, 4.58, 3.25, title="一键复现与自动校验", accent=TEAL, fill=BG_LIGHT)
     add_rect(s, 8.36, 1.86, 4.26, 2.5, fill=WHITE, line=None)
     add_text(s, 8.48, 1.95, 4.05, 2.35,
-             "python src/run_all.py --skip-extract --skip-train\n\npython src/build_report.py --verify\n\npython src/build_slides.py --export-pdf",
+             "python src/run_all.py\n\npython src/build_report.py --verify\n\npython src/build_slides.py --export-pdf",
              size=12, bold=True, color=TEAL, line_spacing=1.3)
 
     add_card(s, 8.2, 4.75, 4.58, 2.05, title="交付物说明", accent=SLATE, fill=BG_LIGHT)

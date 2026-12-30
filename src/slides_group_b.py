@@ -13,7 +13,7 @@ def build_b(ctx):
     D = ctx.D
     dec = D["dec"]
     info = D["info"]
-    na = D["na"]
+    matched = D["matched"]
     rob = D["rob"]
     nz = D["noise"]
 
@@ -86,67 +86,68 @@ def build_b(ctx):
         f"每次都对同样的 {info['small_word']['n_draws']} 组单元取平均，再与实测均值比较。",
     ], size=12.3, space_after_pt=6)
 
-    # ---- Slide 15: ACE noise augmentation curve (member 3 E3 begins) ----
+    # ---- Slide 15: paired training, same images and noise in both arms ----
+    by_sigma = matched["by_sigma"]
+    primary = by_sigma["0.1"]
+    primary_ci = primary["delta_ci95"]
+    full = matched["full_clean_test"]
     s = ctx.add_slide(
-        "关键转折：同架构经噪声训练后实现强抗噪",
-        "扩展 E3 训练分布  ·  NOISE AUGMENTATION",
-        "数据：noise_aug_results.json  |  同底图同噪声配对；非匹配训练对照；增强模型用预指定第 160 轮权重",
-        "【口头讲稿】前面看到基线模型在 σ=0.1 只剩 20%，一个自然疑问是：ResNet-20 就这么小，是不是架构本身不行？"
-        "我们做了一个存在性对照：同架构 ResNet-20 从零开始训练，训练时给每个样本随机加一档噪声（从不加噪到 0.2 五个档均匀抽，含 20% 干净图），只用训练集 45,000 张拟合，测试集从不参与训练也不参与挑权重——统一用第 160 轮最终权重。它不是与预训练基线只差噪声开关的匹配消融，所以要分开回答‘架构能否做到’和‘增益是否全由噪声造成’。"
-        "全测试集干净准确率从 92.1% 降到 90.55%，代价 1.57 个百分点；但 σ=0.05 从 59% 升到 89%，σ=0.1 从 20.3% 升到 86.4%，提升 66.1 个百分点，置信区间在 64 到 68 个点。这足以说明同架构具备强抗噪能力；由于训练配方和权重来源不同，不能把全部提升都单独归因于噪声增强。",
+        f"同初始化训练  ｜  σ=0.1 时增强组高出 {fnum(primary_ci[0]*100, 2)} 个百分点",
+        "扩展 E3 训练分布  ·  MATCHED TRAINING",
+        "数据来自 matched_noise_results.json  |  每档使用相同的 1,500 张底图，带噪时每图重复 30 次  |  pp 表示百分点",
+        "【口头讲稿】比较预训练基线和另一套训练流程时，初始化、数据顺序等因素也会影响结果。这里直接复制一套初始权重，"
+        "两组共同使用每一批裁剪和翻转后的图像。增强组在标准化前按样本抽取噪声强度，干净组不加噪。两组都在第 160 轮结束。"
+        f"测试时每张图每次的噪声都相同。σ=0.1 时，干净组正确率为 {fpct(primary['clean'], 2)}，增强组为 {fpct(primary['aug'], 2)}。"
+        f"按底图配对，差值为 {fspp(primary_ci[0])} 个百分点，95% 区间为 {fci(primary_ci[1:])}。"
+        f"图中零噪声点用相同的 1,500 张图。另看全部一万张干净图，差值为 {fspp(full['delta_ci95'][0])} 个百分点。"
+        "两组只使用一个训练种子，区间只反映底图之间的变异。",
         speaker="成员 3", duration_sec=65, kind="必讲",
     )
-    sig_keys_na = [f"{x:g}" for x in na["layer_probes_clean_fixed"]["sigmas"]]
-    add_text(s, 0.6, 1.22, 7.5, 0.34, "10 类准确率对比：基线干净训练 vs 从零噪声增强训练", size=13, bold=True, color=DARK)
-    add_line_chart(s, 0.55, 1.6, 7.55, 5.2, sig_keys_na,
-                   [("基线（干净训练）", [na["per_sigma"][k]["acc10_base"] for k in sig_keys_na], PERSIMMON, False),
-                    ("噪声增强模型", [na["per_sigma"][k]["acc10_aug"] for k in sig_keys_na], TEAL, False)],
-                   y_min=0, y_max=1.02, y_num_fmt="0%", legend_size=11.5)
+    add_text(s, 0.6, 1.22, 7.6, 0.34, "十分类正确率随测试噪声强度 σ 的变化（按档位排列）", size=13, bold=True, color=DARK)
+    add_line_chart(s, 0.55, 1.6, 7.55, 5.2, list(by_sigma),
+                   [("干净训练组", [d["clean"] for d in by_sigma.values()], SLATE, False),
+                    ("噪声增强组", [d["aug"] for d in by_sigma.values()], TEAL, False)],
+                   y_min=0, y_max=1.0, y_num_fmt="0%", legend_size=11.5)
+    add_metric_box(s, 8.35, 1.28, 4.43, 1.85,
+                   f"{fpct(primary['clean'], 2)} → {fpct(primary['aug'], 2)}",
+                   "σ=0.1 时的正确率（干净组 → 增强组）",
+                   accent=TEAL, bg=TEAL_BG, sub_text=f"差值的 95% CI {fci(primary_ci[1:])} pp")
+    add_metric_box(s, 8.35, 3.3, 4.43, 1.6,
+                   f"{fpct(full['clean'], 2)} → {fpct(full['aug'], 2)}",
+                   f"全量干净测试集（差值 {fspp(full['delta_ci95'][0])} pp）", accent=SLATE, bg=BG_LIGHT)
+    add_card(s, 8.35, 5.08, 4.43, 1.72, title="配对训练设计", accent=TEAL, fill=BG_LIGHT)
+    add_text(s, 8.52, 5.56, 4.1, 1.1,
+             "共享初始权重、批次、裁剪与翻转\n只改变训练时是否加噪，两组均训练 160 轮",
+             size=12, color=DARK)
 
-    add_metric_box(s, 8.35, 1.28, 4.43, 1.62,
-                   f"{fnum(na['clean_accuracy']['full_cifar10_test_baseline']*100, 2)}% → {fnum(na['clean_accuracy']['full_cifar10_test_noise_aug']*100, 2)}%",
-                   "干净测试准确率（仅损失 1.57 pp）",
-                   accent=SLATE, bg=BG_LIGHT)
-    add_metric_box(s, 8.35, 3.08, 4.43, 1.85,
-                   fspp(na["per_sigma"]["0.1"]["diff_aug_minus_base_ci95"][0]) + " pp",
-                   "σ=0.1 时增强 − 基线（百分点）",
-                   accent=TEAL, bg=TEAL_BG,
-                   sub_text="95% CI " + fci([na["per_sigma"]["0.1"]["diff_aug_minus_base_ci95"][1], na["per_sigma"]["0.1"]["diff_aug_minus_base_ci95"][2]], 2) + " pp")
-    add_card(s, 8.35, 5.12, 4.43, 1.68, title="训练纪律", accent=TEAL, fill=BG_LIGHT)
-    add_text(s, 8.52, 5.6, 4.1, 1.1, "训练噪声档位 {0, 0.02, 0.05, 0.1, 0.2} 逐样本均匀抽取\n只用训练集拟合；不挑 best epoch，固定第 160 轮", size=12, color=DARK)
-
-    # ---- Slide 16: Representation geometry stabilization ----
-    cf, rf = na["layer_probes_clean_fixed"], na["layer_probes_noise_refit"]
+    # ---- Slide 16: matched fixed readouts ----
+    features = matched["fixed_probes"]
+    readouts = [features["layer3"], features["pool"], primary]
+    names = ["layer3 探针", "pool 探针", "网络输出"]
     s = ctx.add_slide(
-        "增强模型的干净固定探针在带噪图像上仍有较高正确率",
-        "扩展 E3 训练分布  ·  REPRESENTATION GEOMETRY",
-        "数据：noise_aug_results.json  |  两模型干净固定探针均在同一批 1,400 张 clean_train 底图上拟合后冻结",
-        "【口头讲稿】准确率上去之后，我们还追问了一步：是不是增强模型只是把最后一层 fc 权重学会了适应噪声，而内部特征还是一团乱？"
-        "检验方法很干净：在两个模型各自的干净前向激活上，用完全同一批 1400 张干净图拟合线性探针，然后冻结权重去测带噪试次。看左边前两根柱子，基线模型的干净固定探针在 σ=0.1 只有 18.5%，必须重拟合才能到 46%。再看右边两根深青柱：增强模型的干净固定探针只用干净特征拟合后就达到 84.5%，而且跟它自己的重拟合探针 85.6% 几乎一样！layer3 也是 82.3% 对 81.9%。"
-        "使用外部探针也能看到差异，说明两种模型的中间特征在噪声下的可读性有别。目前没有直接测量噪声主轴，也没有做匹配训练消融。",
+        "增强组的中间特征在带噪条件下也更易解码",
+        "扩展 E3 训练分布  ·  FIXED READOUTS",
+        "数据来自 matched_noise_results.json  |  两组的探针都只用同一批 1,400 张干净图像训练  |  σ=0.1",
+        "【口头讲稿】上一页看的是网络本身的分类结果。这一页换成外部线性探针，看中间层是否也有差异。"
+        "两个模型各自用相同的干净图片拟合探针，随后冻结参数，到另一批带噪底图上评估。"
+        f"以 pool 为例，干净组为 {fpct(features['pool']['clean'], 2)}，增强组为 {fpct(features['pool']['aug'], 2)}。"
+        "两个层的固定读出均有改善，说明差异在最终分类层之前已经可见。这里没有直接测量表征空间中噪声方向的变化。"
+        "报告还列出了服务器预训练模型和 M10-D 的观测结果，那组比较没有控制训练条件。",
         speaker="成员 3", duration_sec=60, kind="必讲",
     )
-    cats_g = ["干净固定探针", "重拟合探针 (CV)"]
-    base_bars = [cf["base"]["pool"][4], rf["base"]["pool"][4]]
-    aug_bars = [cf["aug"]["pool"][4], rf["aug"]["pool"][4]]
-    add_text(s, 0.6, 1.22, 7.5, 0.34, "σ=0.1 时 pool 特征线性探针准确率：干净固定 vs 重拟合", size=13, bold=True, color=DARK)
-    add_bar_chart(s, 0.55, 1.62, 7.4, 5.15, cats_g,
-                  [("基线模型", base_bars, SLATE),
-                   ("噪声增强模型", aug_bars, TEAL)],
-                  y_min=0, y_max=1.05, y_num_fmt="0%", label_fmt="0.0%", label_size=12, legend_size=11.5)
-
-    add_card(s, 8.25, 1.28, 4.53, 2.7, title="对比 layer3 与 pool（σ=0.1）", accent=TEAL, fill=BG_LIGHT)
-    add_table(s, 8.42, 1.85, 4.2, 1.95,
-              ["探针", "干净固定", "重拟合"],
-              [["基线 pool", fpct(cf["base"]["pool"][4], 1), fpct(rf["base"]["pool"][4], 1)],
-               ["增强 pool", fpct(cf["aug"]["pool"][4], 1), fpct(rf["aug"]["pool"][4], 1)],
-               ["增强 layer3", fpct(cf["aug"]["layer3"][4], 1), fpct(rf["aug"]["layer3"][4], 1)]],
-              col_widths=[1.3, 1.2, 1.1], font_size=11, header_size=10.5, row_height=0.48)
-
-    add_card(s, 8.25, 4.2, 4.53, 2.6, title="如何解读", accent=TEAL, fill=TEAL_BG)
+    add_text(s, 0.6, 1.22, 7.5, 0.34, "干净固定探针与网络的十分类正确率（σ=0.1）", size=13, bold=True, color=DARK)
+    add_bar_chart(s, 0.55, 1.62, 7.4, 5.15, names,
+                  [("干净训练组", [r["clean"] for r in readouts], SLATE),
+                   ("噪声增强组", [r["aug"] for r in readouts], TEAL)],
+                  y_min=0, y_max=1.0, y_num_fmt="0%", label_fmt="0.0%", label_size=11, legend_size=11.5)
+    add_card(s, 8.25, 1.28, 4.53, 2.7, title="增强减干净（百分点）", accent=TEAL, fill=BG_LIGHT)
+    add_table(s, 8.42, 1.85, 4.2, 1.95, ["读出", "差值", "配对 95% CI"],
+              [[name, fspp(r["delta_ci95"][0]), fci(r["delta_ci95"][1:])] for name, r in zip(names, readouts)],
+              col_widths=[1.3, 0.9, 1.8], font_size=10.5, header_size=10.5, row_height=0.48)
+    add_card(s, 8.25, 4.2, 4.53, 2.6, title="结果的适用范围", accent=TEAL, fill=TEAL_BG)
     add_bullets(s, 8.42, 4.75, 4.2, 1.95, [
-        f"增强模型 pool 干净固定与重拟合仅差 {abs(100 * (cf['aug']['pool'][4] - rf['aug']['pool'][4])):.2f} pp",
-        "两种探针的点估计接近，尚未检验等效性",
+        "两个中间层的固定线性探针均有改善。",
+        "区间反映底图间的变异。跨训练种子的稳定性仍需重复实验。",
     ], size=12.3, space_after_pt=7)
 
     # ---- Slide 17: External robustness M10-A/B and limitations (member 3 end) ----
@@ -180,7 +181,7 @@ def build_b(ctx):
     add_bullets(s, 8.68, 1.86, 3.95, 4.85, [
         "结果描述本次线性解码表现，其他解码器可能读取更多类别信息",
         "独立像素噪声破坏自然图像空间相关性，不等同于生态视觉噪声",
-        "噪声增强缺少同流程、同初始化的干净对照；只测一种超参与第 160 轮终点",
+        "配对训练只测了一个随机种子和一种噪声分布，尚未验证跨种子稳定性",
         "基线模型无原生 Dropout，内部掩码均为测试时单层注入",
     ], size=12.5, space_after_pt=9)
 

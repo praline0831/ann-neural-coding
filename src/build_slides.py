@@ -52,6 +52,7 @@ def load_data():
         "dec": "decoding_results.json", "info": "info_results.json", "noise": "noise_results.json",
         "cs": "corr_sweep_results.json", "ino": "internal_noise_results.json",
         "rot": "rotation_results.json", "na": "noise_aug_results.json", "rob": "robustness_results.json",
+        "matched": "matched_noise_results.json",
     }
     return {k: json.loads((act / fn).read_text(encoding="utf-8")) for k, fn in mapping.items()}
 

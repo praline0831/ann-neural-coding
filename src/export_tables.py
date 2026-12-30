@@ -377,6 +377,13 @@ def build_all_tables(act_dir):
         T["m10d_probes"] = md_table(
             ["层", "噪声档", "基线干净固定 probe", "增强模型干净固定 probe", "基线重拟合 probe", "增强模型重拟合 probe"], prows)
 
+    matched = load_json(act_dir, "matched_noise_results.json")
+    if matched:
+        T["matched_training"] = md_table(
+            ["测试噪声 σ", "干净训练", "增强训练", "增强减干净（百分点 [95% CI]）"],
+            [[s, pct(r["clean"]), pct(r["aug"]), diff_ci(r["delta_ci95"])]
+             for s, r in matched["by_sigma"].items()])
+
     rb = load_json(act_dir, "robustness_results.json")
     if rb:
         rrows = []

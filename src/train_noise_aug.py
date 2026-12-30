@@ -74,6 +74,24 @@ def eval_tensors(model, imgs_np, labels_np, sigma=0.0, seed=12345, device="cuda"
     return correct / max(total, 1)
 
 
+def train_step(model, opt, scaler, inputs, labels):
+    """One supervised update, shared by the original and matched experiments."""
+    opt.zero_grad(set_to_none=True)
+    if scaler is not None:
+        with torch.amp.autocast("cuda"):
+            out = model(inputs)
+            loss = F.cross_entropy(out, labels)
+        scaler.scale(loss).backward()
+        scaler.step(opt)
+        scaler.update()
+    else:
+        out = model(inputs)
+        loss = F.cross_entropy(out, labels)
+        loss.backward()
+        opt.step()
+    return out.detach(), loss.detach()
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--epochs", type=int, default=160)
@@ -141,19 +159,7 @@ def main():
             z = torch.randn_like(xb)
             xn = (xb + sig_b * z).clamp(0.0, 1.0)
             xn = (xn - mean_t) / std_t
-            opt.zero_grad(set_to_none=True)
-            if scaler is not None:
-                with torch.amp.autocast("cuda"):
-                    out = model(xn)
-                    loss = F.cross_entropy(out, yb)
-                scaler.scale(loss).backward()
-                scaler.step(opt)
-                scaler.update()
-            else:
-                out = model(xn)
-                loss = F.cross_entropy(out, yb)
-                loss.backward()
-                opt.step()
+            out, loss = train_step(model, opt, scaler, xn, yb)
             loss_sum += float(loss.item()) * len(yb)
             correct += int((out.argmax(1) == yb).sum().item())
             n_seen += len(yb)

@@ -34,6 +34,7 @@ JSON_SOURCES = {
     "ino": "internal_noise_results.json",
     "rot": "rotation_results.json",
     "na": "noise_aug_results.json",
+    "matched": "matched_noise_results.json",
     "rob": "robustness_results.json",
 }
 
@@ -134,6 +135,16 @@ def validate_provenance(ctx):
     if (ctx["na"]["aug_model"].get("final_ckpt_epoch_index") != 160
             or ctx["traindone"].get("epochs") != 160 or ctx["train_last"].get("epoch") != 160):
         raise ValueError("M10-D results and archived training records must match the reported epoch 160")
+    pair = ctx["matched"]
+    training = pair["training"]
+    if (training["epochs"] != 160 or training["model_revision"] != cfg.MODEL_REVISION
+            or training["initial_sha256"]["clean"] != training["initial_sha256"]["aug"]
+            or training["final_sha256"]["clean"] == training["final_sha256"]["aug"]):
+        raise ValueError("Expected a matched pair trained from the same initialization for 160 epochs")
+    if (pair["primary_sigma"] != 0.1 or pair["noise_seed"] != cfg.NOISE_SEED_BASE + 1000
+            or pair["fixed_probe_C"] != cfg.LR_C_CLEAN
+            or any(pair["split_hashes"][k] != ctx["meta"]["split_hashes"][k] for k in ("noisy", "clean_train"))):
+        raise ValueError("Matched evaluation differs from the main test or probe protocol")
     for layer, result in ctx["cs"]["layers"].items():
         if result.get("cv_folds") != cfg.CORR_CV_FOLDS:
             raise ValueError("corr_sweep_results.json CV folds mismatch for " + layer)

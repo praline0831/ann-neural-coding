@@ -149,12 +149,14 @@ class Recorder:
 
 def run_image_pass(model, unit_idx, dataset_images, dataset_labels, img_indices,
                   sigma=0.0, trials=1, noise_type="pixel_gauss", noise_seed=50000,
-                  batch_size=256, device="cuda", mask_layer=None, mask_kind="elem", mask_p=0.0):
+                  batch_size=256, device="cuda", mask_layer=None, mask_kind="elem", mask_p=0.0,
+                  record_keys=None):
     """Run forward passes with deterministic per-(trial, canonical-image-position) noise.
 
     Noise tensor for trial t is generated once in sorted-image order from a CPU generator seeded
     solely by (noise_seed, t), then indexed by batch position. Hence noise is independent of
     batch_size and permutation order, and identical across sigma values for the same noise_seed.
+    Pass record_keys to limit the returned arrays during paired evaluation.
     """
     img_indices = np.asarray(img_indices, dtype=np.int64)
     order_idx = np.argsort(img_indices, kind="stable")
@@ -171,9 +173,12 @@ def run_image_pass(model, unit_idx, dataset_images, dataset_labels, img_indices,
     model.eval()
     if mask_p > 0 and mask_layer is None:
         mask_layer = "layer3"
-    rec = Recorder(model, unit_idx, mask_layer=mask_layer, mask_kind=mask_kind, mask_p=mask_p)
+    keys = LAYER_KEYS if record_keys is None else list(record_keys)
+    rec = None
+    if keys != ["logits"] or mask_p > 0:
+        rec = Recorder(model, unit_idx, mask_layer=mask_layer, mask_kind=mask_kind, mask_p=mask_p)
 
-    stored = {k: [] for k in LAYER_KEYS}
+    stored = {k: [] for k in keys}
     row_img, row_tr = [], []
     rng_perm = np.random.default_rng(noise_seed + 99991)
 
@@ -200,14 +205,15 @@ def run_image_pass(model, unit_idx, dataset_images, dataset_labels, img_indices,
                 raise ValueError("Unknown noise_type " + noise_type)
             x = (raw - mean_t) / std_t
             with torch.no_grad():
-                model(x)
-            f = rec.pop()
-            for k in LAYER_KEYS:
+                logits = model(x)
+            f = rec.pop() if rec is not None else {"logits": logits.cpu().numpy()}
+            for k in keys:
                 stored[k].append(f[k])
             row_img.append(canon_ids[bpos])
             row_tr.append(np.full(len(bpos), t, dtype=np.int32))
 
-    rec.remove()
+    if rec is not None:
+        rec.remove()
     out = {k: np.concatenate(v, axis=0) for k, v in stored.items()}
     out["image_idx"] = np.concatenate(row_img).astype(np.int32)
     out["trial_idx"] = np.concatenate(row_tr).astype(np.int32)

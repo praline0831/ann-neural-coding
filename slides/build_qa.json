@@ -1,7 +1,7 @@
 {
   "pptx_filename": "L4_Project_汇报_原生可编辑.pptx",
-  "pptx_sha256": "8601e5c5cdb6e6f33f51339af7aaa98038bf4c2363d61fd7bdbd35471ce33b01",
-  "pptx_bytes": 262464,
+  "pptx_sha256": "97529e47d26255a4551ae7dc34bfb82100724ec12988ebd0ffc0f0007b712410",
+  "pptx_bytes": 262133,
   "native_inventory": {
     "slide_count": 28,
     "total_shapes": 626,
@@ -128,19 +128,19 @@
     },
     {
       "page": 15,
-      "title": "关键转折：同架构经噪声训练后实现强抗噪",
+      "title": "同初始化训练  ｜  σ=0.1 时增强组高出 57.90 个百分点",
       "speaker": "成员 3",
       "kind": "必讲",
       "duration_sec": 65,
-      "notes_chars": 440
+      "notes_chars": 316
     },
     {
       "page": 16,
-      "title": "增强模型的干净固定探针在带噪图像上仍有较高正确率",
+      "title": "增强组的中间特征在带噪条件下也更易解码",
       "speaker": "成员 3",
       "kind": "必讲",
       "duration_sec": 60,
-      "notes_chars": 357
+      "notes_chars": 247
     },
     {
       "page": 17,
@@ -204,7 +204,7 @@
       "speaker": "成员 4（收尾）",
       "kind": "总结必讲",
       "duration_sec": 50,
-      "notes_chars": 210
+      "notes_chars": 217
     },
     {
       "page": 25,
@@ -242,7 +242,7 @@
   "com_export": {
     "pdf_path": "slides/L4_Project_汇报.pdf",
     "pdf_pages": 28,
-    "pdf_text_chars_extracted": 12879,
+    "pdf_text_chars_extracted": 12900,
     "pdf_raster_image_objects": 0,
     "pdf_first_page_fonts_sample": [
       {
@@ -266,11 +266,11 @@
         "basefont": "BCDHEE+MicrosoftYaHei"
       }
     ],
-    "qa_png_dir": "data/integrated-sdt-check/qa5",
+    "qa_png_dir": "data/integrated-sdt-check/qa7",
     "qa_png_count": 28,
     "overflow_count": 0,
     "overflows": []
   },
-  "pdf_sha256": "fac2973aaedc8c9d60efe956c04eb9b52177fcb3db0e581b88312902d1bb8b6c",
-  "pdf_bytes": 768150
+  "pdf_sha256": "cf14651e33458b7ed989ae2e0f62f6e8ed1aee449e0a04751778eb81ce3303b3",
+  "pdf_bytes": 773374
 }

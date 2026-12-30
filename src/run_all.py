@@ -4,7 +4,7 @@
 Usage from repo root:
   python src/run_all.py                      # full pipeline (extraction -> training -> analyses -> report)
   python src/run_all.py --skip-extract       # reuse existing activation bundle directories in activations/
-  python src/run_all.py --skip-train         # reuse existing checkpoints/m10d_final.pt
+  python src/run_all.py --skip-train         # reuse m10d_final.pt and matched_noise.pt
 
 Notes on cache/disk hygiene:
   * Large activation bundles (.npy dirs under activations/<name>/) and model checkpoints are
@@ -68,6 +68,10 @@ def main():
     args = ap.parse_args()
 
     device = args.device or ("cuda" if __import__("torch").cuda.is_available() else "cpu")
+    if args.skip_train:
+        for name in ("m10d_final.pt", "matched_noise.pt"):
+            if not (ROOT / "checkpoints" / name).is_file():
+                raise FileNotFoundError("--skip-train requires checkpoints/" + name)
     summary = {"device_for_forward": device, "steps": {}}
     t_start = time.time()
 
@@ -91,6 +95,8 @@ def main():
             "train_noise_aug.py",
             ["--epochs", "160", "--batch-size", "128", "--num-workers", "8", "--tag", "m10d", "--resume"],
             "train_noise_aug.log")
+        summary["steps"]["train_matched"] = run_step(
+            "train_matched.py", ["--device", device, "--resume"], "train_matched.log")
 
     # Analyses ordered by data dependencies (decoding_results.json before robustness report cross-ref; build_report last)
     analysis_scripts = [
@@ -103,10 +109,12 @@ def main():
         "analyze_internal_noise.py",
         "analyze_continuous_stimulus.py",
         "analyze_noise_aug.py",
+        "analyze_matched.py",
         "analyze_robustness.py",
     ]
     for s in analysis_scripts:
-        summary["steps"][s] = run_step(s, log_name=s.replace(".py", ".log"))
+        extra = ["--device", device] if s == "analyze_matched.py" else []
+        summary["steps"][s] = run_step(s, extra, log_name=s.replace(".py", ".log"))
 
     summary["steps"]["export_tables"] = run_step("export_tables.py")
     if (ROOT / "src" / "build_report.py").exists():
