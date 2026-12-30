@@ -1,7 +1,7 @@
 {
   "pptx_filename": "L4_Project_汇报_原生可编辑.pptx",
-  "pptx_sha256": "9e7aeb2e916f4b5dec052be4e25c59569ea247d6acd7c6efca7140c0ffbe2070",
-  "pptx_bytes": 260493,
+  "pptx_sha256": "875d8d657a4fe129628239f5057f18bd5640ace91fcacc0d731f1f5cb93dd500",
+  "pptx_bytes": 260019,
   "native_inventory": {
     "slide_count": 28,
     "total_shapes": 627,
@@ -56,11 +56,11 @@
     },
     {
       "page": 6,
-      "title": "RQ1：单点深层涨落剧烈，空间平均是内置降噪池",
+      "title": "空间平均后的 pool 特征相对变异较小",
       "speaker": "成员 1",
       "kind": "必讲",
       "duration_sec": 50,
-      "notes_chars": 298
+      "notes_chars": 264
     },
     {
       "page": 7,
@@ -152,11 +152,11 @@
     },
     {
       "page": 18,
-      "title": "RQ4 噪声相关：调谐越相似，试次涨落越同向，且不只是因为距离近",
+      "title": "同一空间距离组内，调谐相似的单元也更倾向于同步波动",
       "speaker": "成员 4",
       "kind": "必讲",
       "duration_sec": 55,
-      "notes_chars": 351
+      "notes_chars": 227
     },
     {
       "page": 19,
@@ -184,11 +184,11 @@
     },
     {
       "page": 22,
-      "title": "变异性来源决定相关结构：掩码失活 ≠ 外部共享像素噪声",
+      "title": "像素噪声与内部掩码下的噪声相关和解码表现",
       "speaker": "成员 4",
       "kind": "必讲",
       "duration_sec": 55,
-      "notes_chars": 475
+      "notes_chars": 266
     },
     {
       "page": 23,
@@ -242,7 +242,7 @@
   "com_export": {
     "pdf_path": "slides/L4_Project_汇报.pdf",
     "pdf_pages": 28,
-    "pdf_text_chars_extracted": 12726,
+    "pdf_text_chars_extracted": 12644,
     "pdf_raster_image_objects": 0,
     "pdf_first_page_fonts_sample": [
       {
@@ -266,11 +266,11 @@
         "basefont": "BCDHEE+MicrosoftYaHei"
       }
     ],
-    "qa_png_dir": "data/integrated-sdt-check/rev5",
+    "qa_png_dir": "data/integrated-sdt-check/rev6",
     "qa_png_count": 28,
     "overflow_count": 0,
     "overflows": []
   },
-  "pdf_sha256": "04d1e500a01310efb4d3b52c78b260078dbfc51d5e04b6814acaef369f126899",
-  "pdf_bytes": 761323
+  "pdf_sha256": "248bf66c30894508a895eccc553c9988a3956617070ce4e5882ecdf8a849c80f",
+  "pdf_bytes": 756367
 }

@@ -191,12 +191,12 @@ def build_a1(ctx):
 
     # ---- Slide 6: RQ1 CV2 spatial pooling ----
     s = ctx.add_slide(
-        "RQ1：单点深层涨落剧烈，空间平均是内置降噪池",
+        "空间平均后的 pool 特征相对变异较小",
         "RQ1 编码基础  ·  TRIAL VARIABILITY",
         "数据：basics_results.json  |  CV² = 平均试次内方差 / (平均激活)²，跨 σ 固定同一活跃单元集",
         "【口头讲稿】为什么不用 Fano factor 跨层直接比？因为 CNN 激活是连续值，乘以常数 a 方差放大 a²，Fano 也跟着变 a 倍；CV² 是方差除以均值平方，尺度不变，跨层比较公平。"
         "右图画了 CV² 中位数随噪声的变化。在 σ=0.1 时，layer2 和 layer3 的单空间位置单元 CV² 中位数超过 1.1，意味着试次标准差已经超过平均激活本身。"
-        "但同样 layer3 的信号经过空间平均变成 pool 后，CV² 降到 0.25，不到单点的四分之一——空间汇聚天然压掉了跨位置不完全同步的噪声。",
+        "空间平均后，pool 的相对变异更小。这组统计本身无法说明分类准确率会提高多少。",
         speaker="成员 1", duration_sec=50, kind="必讲",
     )
     sigs = b["cv2_by_sigma"]["sigmas"]

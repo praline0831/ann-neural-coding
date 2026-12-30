@@ -197,11 +197,11 @@ def build_b(ctx):
     # ---- Slide 18: RQ4 SC/NC and spatial structure (member 4 begins) ----
     scn = nz["sc_nc"]
     s = ctx.add_slide(
-        "RQ4 噪声相关：调谐越相似，试次涨落越同向，且不只是因为距离近",
+        "同一空间距离组内，调谐相似的单元也更倾向于同步波动",
         "RQ4 噪声相关  ·  SC & NC",
         "数据：noise_results.json  |  σ=0.1；NC 仅在同底图两单元试次 SD>1e-8 的有效底图上相关再平均",
         "【口头讲稿】下面进入噪声相关，由我来接力。先定义清楚：信号相关 SC 是 10 个类均值向量的相关，反映调谐像不像；噪声相关 NC 必须先减掉同一底图的试次均值，再算试次涨落之间的相关，不能直接把刺激共变混进去。"
-        "结果：平均绝对 NC 和 SC–NC 相关都沿深度增强，到 pool 层 SC 与 NC 的相关达到 0.80。左下小表看空间结构：layer3 同一空间位置的单元平均绝对 NC 最高 0.184，距离越远衰减越快。但关键是，用线性回归把切比雪夫空间距离控制掉之后，layer3 的 SC–NC 偏相关还有 0.513，基本没掉。说明调谐相似单元共享噪声不纯粹是物理位置近，还跟它们共享通道权重和下游汇聚结构有关。",
+        "在 layer3 中，距离较近的单元对有更高的平均绝对噪声相关。在各个距离组内，信号相关与噪声相关仍呈正相关。共享输入与权重是可能的解释，实验没有直接检验它们的作用。",
         speaker="成员 4", duration_sec=55, kind="必讲",
     )
     add_text(s, 0.6, 1.22, 5.3, 0.34, "SC 与带符号 NC 的相关 corr(SC, NC)", size=13, bold=True, color=DARK)
@@ -221,8 +221,8 @@ def build_b(ctx):
     add_metric_box(s, 9.65, 1.65, 3.13, 1.7, fnum(scn["layer3"]["partial_corr_sc_nc_given_dhw"], 3),
                    "layer3 控制空间距离后\ncorr(SC, NC) 偏相关", accent=TEAL, bg=TEAL_BG,
                    sub_text=f"未控制时为 {fnum(scn['layer3']['corr_sc_nc_all_valid'], 3)}")
-    add_card(s, 6.15, 5.05, 6.63, 1.75, title="空间局部耦合 vs 功能调谐耦合", accent=SLATE, fill=BG_LIGHT)
-    add_text(s, 6.32, 5.55, 6.3, 1.2, "空间距离越近 NC 越强；但固定距离组内 corr(SC, NC) 仍全部为正，说明功能调谐与共享权重共同塑造噪声结构。",
+    add_card(s, 6.15, 5.05, 6.63, 1.75, title="按空间距离分组后的结果", accent=SLATE, fill=BG_LIGHT)
+    add_text(s, 6.32, 5.55, 6.3, 1.2, "各距离组内，SC 和 NC 仍呈正相关。现有数据尚不能区分共享输入和卷积权重的作用。",
              size=12.5, color=DARK)
 
     # ---- Slide 19: same shuffled test trials, frozen vs refitted readout ----
@@ -348,11 +348,11 @@ def build_b(ctx):
     # ---- Slide 22: Internal masks vs pixel noise ----
     ino = D["ino"]
     s = ctx.add_slide(
-        "变异性来源决定相关结构：掩码失活 ≠ 外部共享像素噪声",
+        "像素噪声与内部掩码下的噪声相关和解码表现",
         "扩展 E1 变异性来源  ·  INTERNAL MASKS",
         f"layer3 掩码 p=0.3  |  按底图三折交叉验证  |  C={ino['shuffle_cv_compare']['C']:.1f}，抽样 {ino['shuffle_cv_compare']['n_draws']} 次  |  原始组和打乱组分别训练",
-        "【口头讲稿】那像素噪声产生的强跨通道相关，换个内部随机失活也能得到吗？我们在 layer3 输出端注入两种 dropout 式掩码：逐元素独立随机置零，或者整个通道共享一个掩码，都保持期望激活不变，并且确保掩码真的传到了 pool 和 logits。"
-        "结果非常清晰：逐元素独立掩码几乎不产生跨单元 NC（0.005），因为它让每个单元各乘各的独立随机数，属于私有噪声，去相关收益也接近 0。通道共享掩码让同一通道的位置共享同一个随机数，所以在 layer3 内部 NC 达到 0.047，去相关收益也是显著正的（N=64 时 +1.25 个百分点）；但一旦经过 GAP 空间平均，跨不同通道的掩码又互相独立，到了 pool 层 NC 掉到 0.004，去相关收益也归零。"
+        "在 layer3 的输出端，我们分别对单个位置和整个通道随机置零。通道掩码组在 layer3 的平均绝对噪声相关较高，空间平均后较低。"
+        "在 pool 上，通道掩码组打乱前后的正确率差值区间包含零。三组相对变异仍有差异，不能把组间差异全部归因于相关结构。"
         f"在 pool 的全部 64 个通道上，像素噪声组重训后的差值为 {fspp(ino['shuffle_cv_compare']['layers']['pool']['pixel']['delta_acc'][3])} 个百分点。"
         "第 19 页比较读出方式，这里比较噪声来源。两次分析使用不同的正则化参数、抽样次数和打乱种子，结果应在各自的实验内比较。",
         speaker="成员 4", duration_sec=55, kind="必讲",
@@ -375,17 +375,17 @@ def build_b(ctx):
     add_bullets(s, 0.72, 4.6, 3.6, 2.1, [
         "跨单元掩码独立 → 几乎无跨通道 NC",
         "主要是单元私有噪声",
-        f"shuffle Δ ≈ 0（layer3 {fspp(shc['layer3']['elem']['delta_acc'][3])} pp）",
+        f"layer3 差值 {fspp(shc['layer3']['elem']['delta_acc'][3])} pp，区间含零",
     ], size=12.2, space_after_pt=7)
     add_card(s, 4.71, 4.08, 3.92, 2.72, title="② 通道共享掩码", accent=PERSIMMON, fill=PERSIMMON_BG)
     add_bullets(s, 4.88, 4.6, 3.6, 2.1, [
-        "同通道共享掩码 → layer3 内强 NC",
-        "GAP 后跨通道独立 → pool NC 消失",
-        f"Δ 在 layer3 显著（{fspp(shc['layer3']['channel']['delta_acc'][3])} pp），pool ≈0",
+        "同一通道的空间位置共享掩码",
+        "layer3 的差值区间高于零",
+        "pool 的差值区间包含零",
     ], size=12.2, space_after_pt=7)
     add_card(s, 8.87, 4.08, 3.92, 2.72, title="③ 外部像素噪声", accent=TEAL, fill=TEAL_BG)
     add_bullets(s, 9.04, 4.6, 3.6, 2.1, [
-        "共享感受野像素跨通道耦合噪声",
-        "相关结构穿过非线性与 GAP 保留到 pool",
+        "pool 的平均绝对 NC 在三组中最高",
+        "共享输入是一种可能解释",
         f"pool 去相关收益最大（{fspp(shc['pool']['pixel']['delta_acc'][3])} pp）",
     ], size=12.2, space_after_pt=7)
