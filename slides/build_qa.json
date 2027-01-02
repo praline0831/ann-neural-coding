@@ -1,11 +1,11 @@
 {
   "pptx_filename": "L4_Project_汇报_原生可编辑.pptx",
-  "pptx_sha256": "d2e57c1f0daafdff889df4eedd0055dada27a247b9b3419edcf0ced3b2d77bbb",
-  "pptx_bytes": 257244,
+  "pptx_sha256": "fdce005d2e443de540c1ac8c7352879cbd0e29f09b0c5b1ad2e4cacd849e706c",
+  "pptx_bytes": 257283,
   "native_inventory": {
     "slide_count": 28,
-    "total_shapes": 627,
-    "text_shapes_nonempty": 325,
+    "total_shapes": 628,
+    "text_shapes_nonempty": 326,
     "native_charts": 16,
     "native_tables": 10,
     "nested_groups": 0,
@@ -242,7 +242,7 @@
   "com_export": {
     "pdf_path": "D:\\desktop\\神经科学导论\\project\\ann-neural-coding\\slides\\L4_Project_汇报.pdf",
     "pdf_pages": 28,
-    "pdf_text_chars_extracted": 11658,
+    "pdf_text_chars_extracted": 11666,
     "pdf_raster_image_objects": 0,
     "pdf_first_page_fonts_sample": [
       {
@@ -266,11 +266,11 @@
         "basefont": "BCDHEE+TimesNewRomanPSMT"
       }
     ],
-    "qa_png_dir": "C:\\Users\\lzx26\\AppData\\Local\\Temp\\neuro_qa_pngs",
+    "qa_png_dir": "C:\\Users\\lzx26\\AppData\\Local\\Temp\\neuro_qa_pngs2",
     "qa_png_count": 28,
     "overflow_count": 0,
     "overflows": []
   },
-  "pdf_sha256": "8323c3f056fa3662ca5abd82e81ea1f94e8f91a49d657da2a609bcdbbc7eeb89",
-  "pdf_bytes": 739454
+  "pdf_sha256": "2e45ef70e4828f10841b7f19f79956f48eff0b114e74ff5f771869bd7af18c97",
+  "pdf_bytes": 741841
 }

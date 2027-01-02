@@ -51,8 +51,8 @@ MAIN_SLIDE_COUNT = len(MAIN_ORIG_PAGES)
 # orig_page -> (duration_sec, kind, single-speaker notes script)
 MAIN_TALK_SPEC = {
     1: (30, "封面",
-        "各位老师、同学好。我们小组汇报的题目是《像素噪声下的视觉编码与群体解码》。"
-        "这项工作由李政轩、续博森、陈怡琼、许浩博、林大任共同完成，下面由我代表小组做汇报。"
+        "各位老师、同学好，我是林大任。今天由我代表小组汇报，题目是《像素噪声下的视觉编码与群体解码》，"
+        "这项工作由李政轩、续博森、陈怡琼、许浩博和我五位同学共同完成。"
         "我们关心的问题是：同一张图加噪声后网络答错了，它内部神经元里还剩多少分类信息？"),
     2: (50, "必讲",
         "我们的问题参照 Britten 的经典实验：猕猴运动皮层单神经元阈值接近行为阈值。"
@@ -290,6 +290,7 @@ def build_instructions_text(ctx, inv):
     assert supp_pages == list(range(MAIN_SLIDE_COUNT + 1, min(qa_pages))) and qa_pages == list(range(min(qa_pages), TOTAL_SLIDES + 1))
 
     lines = [f"  封面署名（不分先后）：{'、'.join(GROUP_MEMBERS)}"]
+    lines.append("  汇报形式：线上汇报（15:48–16:00，共 12 分钟），汇报人：林大任。")
     lines.append(f"  正讲清单（共 {len(main_records)} 页，第 1–{MAIN_SLIDE_COUNT} 页，建议用时合计 {fmt_min(t_total)}）：")
     for r in main_records:
         tag = "（可整页跳过）" if r["kind"] == "可伸缩页" else ""

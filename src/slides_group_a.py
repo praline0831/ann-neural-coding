@@ -40,7 +40,8 @@ def build_a1(ctx):
                  align=PP_ALIGN.CENTER)
     add_text(s, 0.85, 5.35, 11.6, 0.4, "CIFAR-10 图像分类  ·  ResNet-20", size=16, color=DARK)
     add_text(s, 0.85, 5.88, 11.6, 0.36, "固定模型的响应分析与三组配对训练实验", size=13, color=GRAY)
-    add_text(s, 0.85, 6.4, 11.6, 0.42, "小组成员：李政轩、续博森、陈怡琼、许浩博、林大任", size=15.5, bold=True, color=DARK)
+    add_text(s, 0.85, 6.26, 11.6, 0.34, "汇报人：林大任", size=15.5, bold=True, color=TEAL)
+    add_text(s, 0.85, 6.62, 11.6, 0.32, "小组成员：李政轩、续博森、陈怡琼、许浩博、林大任", size=13, color=DARK)
     add_text(s, 11.6, 7.08, 1.18, 0.28, "1 / %d" % ctx.total_pages, size=10, color=GRAY, align=PP_ALIGN.RIGHT)
 
     # ---- Slide 2: Question map and headline answers ----
