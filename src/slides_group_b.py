@@ -184,7 +184,7 @@ def build_b(ctx):
     ms_rb = [mp["refit_minus_net"][0], rp["refit_minus_net_ci95"][0], up["refit_minus_net_ci95"][0]]
     add_text(s, 0.75, 5.0, 7.3, 1.65,
              f"在三种条件下，重拟合探针比网络高 {100*min(ms_rb):.2f} 至 {100*max(ms_rb):.2f} 个百分点。区间对应各条件内的比较，尚未检验条件之间是否等效。",
-             size=13.5, color=DARK)
+             size=13.5, color=DARK, valign=MSO_ANCHOR.MIDDLE)
 
     add_card(s, 8.5, 1.28, 4.28, 5.52, title="本部分结论的边界", accent=PERSIMMON, fill=PERSIMMON_BG)
     add_bullets(s, 8.68, 1.86, 3.95, 4.85, [
@@ -192,7 +192,7 @@ def build_b(ctx):
         "独立像素噪声破坏自然图像空间相关性，不等同于生态视觉噪声",
         "配对训练只用了三个随机种子、一种训练噪声分布和同一套数据划分",
         "基线模型无原生 Dropout，内部掩码均为测试时单层注入",
-    ], size=12.5, space_after_pt=9)
+    ], size=12.5, space_after_pt=9, valign=MSO_ANCHOR.MIDDLE)
 
     # ---- Slide 18: RQ4 SC/NC and spatial structure (member 4 begins) ----
     scn = nz["sc_nc"]
@@ -266,7 +266,7 @@ def build_b(ctx):
         "图示参照：课件 L4 p66 “Bad noise” 与 p67 “Good noise” 原图核对重绘（全部为 PowerPoint 原生可编辑椭圆与连线）",
         "这里固定二分类权重，假设两类的噪声为高斯分布。打乱前后分数方差的期望变化由非对角协方差在该权重方向上的投影决定。"
         "右图中，椭圆沿判别边界的法向拉长，去相关后该方向方差变小。左图中，长轴与判别边界平行，去相关后法向方差变大。"
-        "这里展示的是固定判别方向上的方差变化。上一页即使固定解码器，十分类正确率还取决于多条边界，不能据其变化推断投影符号。",
+        "这里展示的是固定判别方向上的方差变化。试次打乱结果页中，即使固定解码器，十分类正确率还取决于多条边界，不能据其变化推断投影符号。",
         speaker="成员 4", duration_sec=65, kind="必讲",
     )
 
@@ -343,7 +343,7 @@ def build_b(ctx):
         [("真实 vs ρ=1：", {"bold": True}), (f"{fpct(cp['real_anchor']['mean'][4], 1)} vs {fpct(cp['rho_cv_acc']['1']['mean'][4], 1)}，差 {100*abs(cp['rho_cv_acc']['1']['mean'][4]-cp['real_anchor']['mean'][4]):.2f} pp", {})],
         [("去相关锚点最高：", {"bold": True}), (f"真实打乱锚点 {fpct(cp['shuf_anchor']['mean'][4], 1)} 高于真实锚点", {})],
         [("ρ=0 模拟 / 打乱锚点：", {"bold": True}), (f"{fpct(cp['rho_cv_acc']['0']['mean'][4], 1)} / {fpct(cp['shuf_anchor']['mean'][4], 1)}", {})],
-    ], size=12.5, space_after_pt=11)
+    ], size=12.5, space_after_pt=11, valign=MSO_ANCHOR.MIDDLE)
 
     # ---- Slide 22: Internal masks vs pixel noise ----
     ino = D["ino"]
@@ -354,7 +354,7 @@ def build_b(ctx):
         "在 layer3 的输出端，我们分别对单个位置和整个通道随机置零。通道掩码组在 layer3 的平均绝对噪声相关较高，空间平均后较低。"
         "在 pool 上，通道掩码组打乱前后的正确率差值区间包含零。三组相对变异仍有差异，不能把组间差异全部归因于相关结构。"
         f"在 pool 的全部 64 个通道上，像素噪声组重训后的差值为 {fspp(ino['shuffle_cv_compare']['layers']['pool']['pixel']['delta_acc'][3])} 个百分点。"
-        "第 19 页比较读出方式，这里比较噪声来源。两次分析使用不同的正则化参数、抽样次数和打乱种子，结果应在各自的实验内比较。",
+        "正讲的试次打乱实验比较读出方式，这一页比较噪声来源。两次分析使用不同的正则化参数、抽样次数和打乱种子，结果应在各自的实验内比较。",
         speaker="成员 4", duration_sec=55, kind="必讲",
     )
     ncc = ino["nc_compare"]

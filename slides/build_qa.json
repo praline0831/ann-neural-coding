@@ -1,11 +1,11 @@
 {
   "pptx_filename": "L4_Project_汇报_原生可编辑.pptx",
-  "pptx_sha256": "b78eecc45907115d5d2bc7f759c24f69de018e8f9c1f1c2347101f7993daff30",
-  "pptx_bytes": 255799,
+  "pptx_sha256": "d2e57c1f0daafdff889df4eedd0055dada27a247b9b3419edcf0ced3b2d77bbb",
+  "pptx_bytes": 257244,
   "native_inventory": {
     "slide_count": 28,
-    "total_shapes": 626,
-    "text_shapes_nonempty": 324,
+    "total_shapes": 627,
+    "text_shapes_nonempty": 325,
     "native_charts": 16,
     "native_tables": 10,
     "nested_groups": 0,
@@ -17,232 +17,232 @@
     {
       "page": 1,
       "title": "封面",
-      "speaker": "成员 1",
+      "speaker": "单人汇报",
       "kind": "封面",
       "duration_sec": 30,
-      "notes_chars": 125
+      "notes_chars": 154
     },
     {
       "page": 2,
       "title": "单个单元与网络整体，谁的抗噪阈值更高？",
-      "speaker": "成员 1",
+      "speaker": "单人汇报",
       "kind": "必讲",
-      "duration_sec": 55,
-      "notes_chars": 126
+      "duration_sec": 50,
+      "notes_chars": 218
     },
     {
       "page": 3,
       "title": "实验对象与神经元定义：追踪固定空间位置的激活",
-      "speaker": "成员 1",
+      "speaker": "单人汇报",
       "kind": "必讲",
-      "duration_sec": 45,
-      "notes_chars": 137
+      "duration_sec": 50,
+      "notes_chars": 264
     },
     {
       "page": 4,
-      "title": "底图分组  ｜  用半 A 选单元和学习判据，用半 B 评估",
-      "speaker": "成员 1",
+      "title": "深层的类别偏好更集中，零激活比例没有同步上升",
+      "speaker": "单人汇报",
       "kind": "必讲",
-      "duration_sec": 55,
-      "notes_chars": 113
+      "duration_sec": 50,
+      "notes_chars": 226
     },
     {
       "page": 5,
-      "title": "深层的类别偏好更集中，零激活比例没有同步上升",
-      "speaker": "成员 1",
+      "title": "猫狗任务的 75% 阈值 σ* ｜ 网络的点估计高于代表单元",
+      "speaker": "单人汇报",
       "kind": "必讲",
-      "duration_sec": 50,
-      "notes_chars": 129
+      "duration_sec": 65,
+      "notes_chars": 267
     },
     {
       "page": 6,
-      "title": "空间平均后的 pool 特征相对变异较小",
-      "speaker": "成员 1",
+      "title": "十分类解码  ｜  带噪重拟合提高了高噪声下的正确率",
+      "speaker": "单人汇报",
       "kind": "必讲",
-      "duration_sec": 50,
-      "notes_chars": 146
+      "duration_sec": 60,
+      "notes_chars": 241
     },
     {
       "page": 7,
-      "title": "猫狗二选一  ｜  默认判据下，判猫比例随噪声增强先升后降",
-      "speaker": "成员 2",
-      "kind": "必讲",
-      "duration_sec": 60,
-      "notes_chars": 148
+      "title": "互信息  ｜  四个单元的响应中也能检测到类别信息",
+      "speaker": "单人汇报",
+      "kind": "可伸缩页",
+      "duration_sec": 45,
+      "notes_chars": 216
     },
     {
       "page": 8,
-      "title": "猫狗任务的 75% 阈值 σ* ｜ 网络的点估计高于代表单元",
-      "speaker": "成员 2",
+      "title": "三次配对训练  ｜  σ=0.1 时增强组平均高出 60.70 个百分点",
+      "speaker": "单人汇报",
       "kind": "必讲",
       "duration_sec": 65,
-      "notes_chars": 270
+      "notes_chars": 284
     },
     {
       "page": 9,
-      "title": "在相同类别对上，多数可测单元的抗噪阈值低于网络",
-      "speaker": "成员 2",
+      "title": "试次打乱  ｜  固定读出与重训读出的结果有何不同？",
+      "speaker": "单人汇报",
       "kind": "必讲",
-      "duration_sec": 55,
-      "notes_chars": 145
+      "duration_sec": 60,
+      "notes_chars": 253
     },
     {
       "page": 10,
-      "title": "从离散判别走向连续估计：旋转角调谐与 Fisher 信息框架",
-      "speaker": "成员 2",
-      "kind": "必讲",
-      "duration_sec": 55,
-      "notes_chars": 159
+      "title": "研究局限与后续实验",
+      "speaker": "单人汇报",
+      "kind": "可伸缩页",
+      "duration_sec": 30,
+      "notes_chars": 153
     },
     {
       "page": 11,
-      "title": "角度解码误差随试次打乱而减小，仍高于独立高斯模型的下界",
-      "speaker": "成员 2",
-      "kind": "必讲",
-      "duration_sec": 65,
-      "notes_chars": 180
+      "title": "总结  ｜  读出方式、群体规模和训练条件均影响解码表现",
+      "speaker": "单人汇报",
+      "kind": "总结必讲",
+      "duration_sec": 50,
+      "notes_chars": 312
     },
     {
       "page": 12,
-      "title": "十分类解码  ｜  带噪重拟合提高了高噪声下的正确率",
-      "speaker": "成员 3",
-      "kind": "必讲",
-      "duration_sec": 60,
-      "notes_chars": 222
+      "title": "底图分组  ｜  用半 A 选单元和学习判据，用半 B 评估",
+      "speaker": "备查",
+      "kind": "补充备查",
+      "duration_sec": 0,
+      "notes_chars": 110
     },
     {
       "page": 13,
-      "title": "模板解码  ｜  低噪声时接近网络，高噪声时正确率下降",
-      "speaker": "成员 3",
-      "kind": "可伸缩页",
-      "duration_sec": 45,
-      "notes_chars": 123
+      "title": "空间平均后的 pool 特征相对变异较小",
+      "speaker": "备查",
+      "kind": "补充备查",
+      "duration_sec": 0,
+      "notes_chars": 143
     },
     {
       "page": 14,
-      "title": "互信息  ｜  四个单元的响应中也能检测到类别信息",
-      "speaker": "成员 3",
-      "kind": "必讲",
-      "duration_sec": 55,
-      "notes_chars": 289
+      "title": "猫狗二选一  ｜  默认判据下，判猫比例随噪声增强先升后降",
+      "speaker": "备查",
+      "kind": "补充备查",
+      "duration_sec": 0,
+      "notes_chars": 145
     },
     {
       "page": 15,
-      "title": "三次配对训练  ｜  σ=0.1 时增强组平均高出 60.70 个百分点",
-      "speaker": "成员 3",
-      "kind": "必讲",
-      "duration_sec": 65,
-      "notes_chars": 327
+      "title": "在相同类别对上，多数可测单元的抗噪阈值低于网络",
+      "speaker": "备查",
+      "kind": "补充备查",
+      "duration_sec": 0,
+      "notes_chars": 142
     },
     {
       "page": 16,
-      "title": "噪声增强后，固定探针与重拟合探针的正确率更接近",
-      "speaker": "成员 3",
-      "kind": "必讲",
-      "duration_sec": 60,
-      "notes_chars": 288
+      "title": "从离散判别走向连续估计：旋转角调谐与 Fisher 信息框架",
+      "speaker": "备查",
+      "kind": "补充备查",
+      "duration_sec": 0,
+      "notes_chars": 156
     },
     {
       "page": 17,
-      "title": "稳健性  ｜  更换底图或噪声分布后，重拟合优势仍在",
-      "speaker": "成员 3",
-      "kind": "可伸缩页",
-      "duration_sec": 45,
-      "notes_chars": 171
+      "title": "角度解码误差随试次打乱而减小，仍高于独立高斯模型的下界",
+      "speaker": "备查",
+      "kind": "补充备查",
+      "duration_sec": 0,
+      "notes_chars": 177
     },
     {
       "page": 18,
-      "title": "同一空间距离组内，调谐相似的单元也更倾向于同步波动",
-      "speaker": "成员 4",
-      "kind": "必讲",
-      "duration_sec": 55,
-      "notes_chars": 178
+      "title": "模板解码  ｜  低噪声时接近网络，高噪声时正确率下降",
+      "speaker": "备查",
+      "kind": "补充备查",
+      "duration_sec": 0,
+      "notes_chars": 118
     },
     {
       "page": 19,
-      "title": "试次打乱  ｜  固定读出与重训读出的结果有何不同？",
-      "speaker": "成员 4",
-      "kind": "必讲",
-      "duration_sec": 65,
-      "notes_chars": 282
+      "title": "噪声增强后，固定探针与重拟合探针的正确率更接近",
+      "speaker": "备查",
+      "kind": "补充备查",
+      "duration_sec": 0,
+      "notes_chars": 285
     },
     {
       "page": 20,
-      "title": "几何假设  ｜  固定读出时，噪声方向如何影响分数方差",
-      "speaker": "成员 4",
-      "kind": "必讲",
-      "duration_sec": 65,
-      "notes_chars": 206
+      "title": "稳健性  ｜  更换底图或噪声分布后，重拟合优势仍在",
+      "speaker": "备查",
+      "kind": "补充备查",
+      "duration_sec": 0,
+      "notes_chars": 166
     },
     {
       "page": 21,
-      "title": "受控插值  ｜  协方差模拟与真实解码表现的比较",
-      "speaker": "成员 4",
-      "kind": "可伸缩页",
-      "duration_sec": 45,
-      "notes_chars": 204
+      "title": "同一空间距离组内，调谐相似的单元也更倾向于同步波动",
+      "speaker": "备查",
+      "kind": "补充备查",
+      "duration_sec": 0,
+      "notes_chars": 175
     },
     {
       "page": 22,
-      "title": "像素噪声与内部掩码下的噪声相关和解码表现",
-      "speaker": "成员 4",
-      "kind": "必讲",
-      "duration_sec": 55,
-      "notes_chars": 266
+      "title": "几何假设  ｜  固定读出时，噪声方向如何影响分数方差",
+      "speaker": "备查",
+      "kind": "补充备查",
+      "duration_sec": 0,
+      "notes_chars": 209
     },
     {
       "page": 23,
-      "title": "研究局限与后续实验",
-      "speaker": "成员 4",
-      "kind": "必讲",
-      "duration_sec": 40,
-      "notes_chars": 114
+      "title": "受控插值  ｜  协方差模拟与真实解码表现的比较",
+      "speaker": "备查",
+      "kind": "补充备查",
+      "duration_sec": 0,
+      "notes_chars": 199
     },
     {
       "page": 24,
-      "title": "总结  ｜  读出方式、群体规模和训练条件均影响解码表现",
-      "speaker": "成员 4（收尾）",
-      "kind": "总结必讲",
-      "duration_sec": 50,
-      "notes_chars": 237
+      "title": "像素噪声与内部掩码下的噪声相关和解码表现",
+      "speaker": "备查",
+      "kind": "补充备查",
+      "duration_sec": 0,
+      "notes_chars": 267
     },
     {
       "page": 25,
       "title": "AUC 与等方差高斯 d′：感受性指标细节",
-      "speaker": "成员 2（答疑）",
+      "speaker": "备查",
       "kind": "Q&A 备查",
       "duration_sec": 0,
-      "notes_chars": 115
+      "notes_chars": 107
     },
     {
       "page": 26,
       "title": "模板解码全表与泊松 −f 项数值",
-      "speaker": "成员 3（答疑）",
+      "speaker": "备查",
       "kind": "Q&A 备查",
       "duration_sec": 0,
-      "notes_chars": 113
+      "notes_chars": 105
     },
     {
       "page": 27,
       "title": "等总方差下，噪声结构如何影响分类？",
-      "speaker": "成员 4（答疑）",
+      "speaker": "备查",
       "kind": "Q&A 备查",
       "duration_sec": 0,
-      "notes_chars": 170
+      "notes_chars": 162
     },
     {
       "page": 28,
       "title": "为什么高斯模型的上界会超过十个类别的熵？",
-      "speaker": "成员 4（答疑）/ 全员",
+      "speaker": "备查",
       "kind": "Q&A 备查",
       "duration_sec": 0,
-      "notes_chars": 147
+      "notes_chars": 138
     }
   ],
   "com_export": {
-    "pdf_path": "slides/L4_Project_汇报.pdf",
+    "pdf_path": "D:\\desktop\\神经科学导论\\project\\ann-neural-coding\\slides\\L4_Project_汇报.pdf",
     "pdf_pages": 28,
-    "pdf_text_chars_extracted": 11642,
+    "pdf_text_chars_extracted": 11658,
     "pdf_raster_image_objects": 0,
     "pdf_first_page_fonts_sample": [
       {
@@ -266,11 +266,11 @@
         "basefont": "BCDHEE+TimesNewRomanPSMT"
       }
     ],
-    "qa_png_dir": "data/integrated-sdt-check/rev8",
+    "qa_png_dir": "C:\\Users\\lzx26\\AppData\\Local\\Temp\\neuro_qa_pngs",
     "qa_png_count": 28,
     "overflow_count": 0,
     "overflows": []
   },
-  "pdf_sha256": "23658f261208fb9803f1a1c871668fc7cca361d386650b2816088c10447c5eae",
-  "pdf_bytes": 737294
+  "pdf_sha256": "8323c3f056fa3662ca5abd82e81ea1f94e8f91a49d657da2a609bcdbbc7eeb89",
+  "pdf_bytes": 739454
 }

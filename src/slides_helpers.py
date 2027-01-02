@@ -79,6 +79,12 @@ def new_presentation():
     prs = Presentation()
     prs.slide_width = Inches(13.333)
     prs.slide_height = Inches(7.5)
+    cp = prs.core_properties
+    authors = "李政轩、续博森、陈怡琼、许浩博、林大任"
+    cp.author = authors
+    cp.last_modified_by = authors
+    cp.title = "像素噪声下的视觉编码与群体解码"
+    cp.comments = ""
     return prs
 
 
@@ -162,11 +168,12 @@ def add_text(slide, x, y, w, h, text_or_segs, size=16, bold=False, color=DARK, a
 
 
 def add_bullets(slide, x, y, w, h, items, size=14.5, color=DARK, line_spacing=1.15,
-                space_after_pt=8, bullet_char="•", accent=TEAL):
+                space_after_pt=8, bullet_char="•", accent=TEAL, valign=MSO_ANCHOR.TOP):
     """items: list of strings or list of segment lists [(text, opts), ...]."""
     tb = slide.shapes.add_textbox(Inches(x), Inches(y), Inches(w), Inches(h))
     strip_theme_style(tb)
     tf = tb.text_frame
+    tf.vertical_anchor = valign
     tf.word_wrap = True
     tf.auto_size = MSO_AUTO_SIZE.NONE
     tf.margin_left = Inches(0.04)

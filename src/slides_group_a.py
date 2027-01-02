@@ -40,6 +40,7 @@ def build_a1(ctx):
                  align=PP_ALIGN.CENTER)
     add_text(s, 0.85, 5.35, 11.6, 0.4, "CIFAR-10 图像分类  ·  ResNet-20", size=16, color=DARK)
     add_text(s, 0.85, 5.88, 11.6, 0.36, "固定模型的响应分析与三组配对训练实验", size=13, color=GRAY)
+    add_text(s, 0.85, 6.4, 11.6, 0.42, "小组成员：李政轩、续博森、陈怡琼、许浩博、林大任", size=15.5, bold=True, color=DARK)
     add_text(s, 11.6, 7.08, 1.18, 0.28, "1 / %d" % ctx.total_pages, size=10, color=GRAY, align=PP_ALIGN.RIGHT)
 
     # ---- Slide 2: Question map and headline answers ----
@@ -156,7 +157,7 @@ def build_a1(ctx):
         "比较固定判据和半 A 学习的判据",
         "十分类线性探针每张训练图取 4 个试次，每张测试图取 30 个试次",
         "按底图计算配对区间，同一底图的试次放在一起",
-    ], size=12.8, space_after_pt=10)
+    ], size=12.8, space_after_pt=10, valign=MSO_ANCHOR.MIDDLE)
 
     # ---- Slide 5: RQ1 sparseness vs silence ----
     s = ctx.add_slide(
@@ -181,7 +182,7 @@ def build_a1(ctx):
     add_bullets(s, 8.52, 4.2, 4.12, 2.5, [
         [("类均值集中化：", {"bold": True}), (f"layer3 S 中位 {fnum(b['clean_sparseness']['layer3']['s_class_median'], 3)}", {})],
         [("零激活比例 ", {"bold": True}), (f"layer3 零激活 {fpct(b['clean_sparseness']['layer3']['zero_fraction_clean_mean'])}，pool 为 {fpct(b['clean_sparseness']['pool']['zero_fraction_clean_mean'], 0)}", {})],
-    ], size=12.8, space_after_pt=8)
+    ], size=12.8, space_after_pt=8, valign=MSO_ANCHOR.MIDDLE)
 
     # ---- Slide 6: RQ1 CV2 spatial pooling ----
     s = ctx.add_slide(
@@ -326,7 +327,7 @@ def build_a1(ctx):
         f"单元/网络比值中位：{fnum(ha['median_unit_over_net_ratio'], 3)}（半 A）/ {fnum(cf_['median_unit_over_net_ratio'], 3)}（干净固定）",
         f"半 A 学判据时，{ha['n_measurable_both']} 个单元对应 {ha['n_distinct_ordered_pairs']} 个有序类别对。",
         "同一类别对可重复出现。先逐单元计算比值，再取中位数。",
-    ], size=12.8, space_after_pt=9)
+    ], size=12.8, space_after_pt=9, valign=MSO_ANCHOR.MIDDLE)
 
     # ---- Slide 10: E2 rotation method and tuning gate (member 2 continues) ----
     rt = D["rot"]
@@ -352,7 +353,7 @@ def build_a1(ctx):
         [("旋转前预模糊 ", {"bold": True}), ("减小不同角度间的插值模糊差异", {})],
         [("奇偶试次分半：", {"bold": True}), ("偶数 15 试次拟合傅里叶曲线，奇数 15 试次独立测试", {})],
         [("按底图分别拟合 ", {"bold": True}), ("仅检验相同底图和角度上的新试次", {})],
-    ], size=13, space_after_pt=9)
+    ], size=13, space_after_pt=9, valign=MSO_ANCHOR.MIDDLE)
 
     add_card(s, 6.75, 3.12, 6.03, 3.7, title="高斯 MLE、圆重心 COM 与 Fisher 信息", accent=TEAL, fill=BG_LIGHT)
     add_text(s, 6.95, 3.72, 5.65, 0.5, "I_F(θ) = (π/180)² Σᵤ [μ′ᵤ(θ)]² / vᵤ ,   CRB(θ) = 1 / I_F(θ)", size=15.5, bold=True, color=DARK)
@@ -360,7 +361,7 @@ def build_a1(ctx):
         "MLE：完整对角高斯对数似然（保留模板能量 −½Σ μ²/v 项）",
         "COM：基线扣减后的圆环向量重心（偏好角方向平均）",
         "CRB 前提：局部、无偏、精确调谐模型、独立高斯噪声",
-    ], size=12.8, space_after_pt=8)
+    ], size=12.8, space_after_pt=8, valign=MSO_ANCHOR.MIDDLE)
 
     # ---- Slide 11: E2 rotation decoding and CRB attribution ----
     p05 = rt["results_by_sigma"]["0.05"]["pool"]
@@ -394,7 +395,7 @@ def build_a1(ctx):
         f"打乱试次后，layer3 的 RMSE 从 {fnum(l05['median_rmse_mle_deg'], 2)}° 降至 {fnum(l05['median_rmse_mle_shuffled_deg'], 2)}°。",
         f"pool 的留出残差是高斯模拟参照值的 {fnum(p05['residual_ratio'], 2)} 倍。",
         f"pool 的绝对角误差中位数为 {fnum(p05['median_abs_ang_err_mle_deg'], 1)}°，误差超过 60° 的试次占比中位数为 {fpct(p05['median_frac_err_gt_60deg_mle'], 1)}。",
-    ], size=12.5, space_after_pt=8)
+    ], size=12.5, space_after_pt=8, valign=MSO_ANCHOR.MIDDLE)
 
     # ---- Slide 12: RQ3 linear probes fork (member 3 begins) ----
     dec = D["dec"]

@@ -15,6 +15,7 @@ import argparse
 import hashlib
 import io
 import json
+import re
 import sys
 import tempfile
 import zipfile
@@ -26,7 +27,7 @@ sys.path.insert(0, str(ROOT / "src"))
 from pptx import Presentation  # noqa: E402
 from pptx.enum.shapes import MSO_SHAPE_TYPE  # noqa: E402
 
-from slides_helpers import SlideCtx, new_presentation  # noqa: E402
+from slides_helpers import SlideCtx, new_presentation, set_notes  # noqa: E402
 import slides_group_a  # noqa: E402
 import slides_group_b  # noqa: E402
 import slides_group_c  # noqa: E402
@@ -39,6 +40,78 @@ TXT_FILENAME = "改图与导出说明.txt"
 QA_JSON_FILENAME = "build_qa.json"
 
 TOTAL_SLIDES = 28
+GROUP_MEMBERS = ["李政轩", "续博森", "陈怡琼", "许浩博", "林大任"]
+
+# 15:48-16:00 online slot (12 min), mainly one speaker:
+# main talk = cover + 10 body slides at pages 1..11; remaining 13 main slides -> pages 12..24
+# (supplementary); original 4 Q&A backup slides stay at pages 25..28.
+MAIN_ORIG_PAGES = [1, 2, 3, 5, 8, 12, 14, 15, 19, 23, 24]
+MAIN_SLIDE_COUNT = len(MAIN_ORIG_PAGES)
+
+# orig_page -> (duration_sec, kind, single-speaker notes script)
+MAIN_TALK_SPEC = {
+    1: (30, "封面",
+        "各位老师、同学好。我们小组汇报的题目是《像素噪声下的视觉编码与群体解码》。"
+        "这项工作由李政轩、续博森、陈怡琼、许浩博、林大任共同完成，下面由我代表小组做汇报。"
+        "我们关心的问题是：同一张图加噪声后网络答错了，它内部神经元里还剩多少分类信息？"),
+    2: (50, "必讲",
+        "我们的问题参照 Britten 的经典实验：猕猴运动皮层单神经元阈值接近行为阈值。"
+        "那么在人工网络里，单个单元和网络整体谁更抗噪？右边是四个主要结论的预览："
+        "第一，深层单元类别偏好更集中，但单点涨落大；第二，信号检测阈值上网络的点估计高于代表单元；"
+        "第三，带噪重拟合线性探针能找回不少正确率；第四，打乱群体试次后，固定读出和重训读出的表现走向相反。"
+        "下面按这个顺序展开。"),
+    3: (50, "必讲",
+        "实验对象是在 CIFAR-10 上预训练的 ResNet-20，权重固定。"
+        "我们把卷积层一个通道在一个空间位置上的激活当作一个神经元的放电率，在各层固定抽取 512 个单元；"
+        "另一路把最后一层卷积做全局空间平均，得到 64 个 pool 特征。每张底图在不同噪声下重复呈现作为试次。"
+        "为避免数据泄漏，测试底图切成互不重叠的池：二选一用半 A 选单元、学判据，半 B 独立评估；"
+        "十分类重拟合用按底图分组的交叉验证。具体分组图放在后面的补充备查页，答疑时可以翻看。"),
+    5: (50, "必讲",
+        "先看编码端。深青柱是类均值稀疏度，柿色柱是单图零激活比例。"
+        "随深度增加，类别偏好明显变集中：layer3 稀疏度中位数升到 0.471，pool 到 0.5；"
+        "但单图零激活比例在 layer3 是 36.9%，没有同步上升。补充一个相对变异指标："
+        "看试次间变异系数平方 CV²，layer3 单点中位约 1.13，空间平均后的 pool 降到约 0.25，"
+        "说明空间汇聚压低了相对涨落。"),
+    8: (65, "必讲",
+        "再看信号检测论下的抗噪阈值。这里把猫狗二选一正确率降到 75% 时的噪声强度记为 σ*，越大越耐噪；"
+        "判据在半 A 学习、在半 B 测试，区间来自按底图的 jackknife。"
+        "网络 margin 的 σ* 是 0.0627，半 A 选出的高 AUC 代表单元 #165 是 0.0470，网络点估计更高。"
+        "要注意默认判据会移动：不校准判据时，网络判猫比例随噪声先升后降，会混入预测偏向；"
+        "而在同一类别对上比较，多数可测单元的阈值其实低于网络，这部分配对图在补充页里。"),
+    12: (60, "必讲",
+         "第三个问题是群体里能读出多少信息。我们看 pool 特征的十分类准确率："
+         "深青实线是原始网络 logits，灰色虚线是冻结网络、只用干净图拟合的固定探针，柿色实线是带噪重拟合探针。"
+         "在 σ=0.1 时，原始网络正确率约 20.3%，干净固定探针也基本失效，"
+         "但带噪重拟合探针回到 46.2%，比网络高 25.86 个百分点。"
+         "这说明高噪声下信息没有完全消失，很大程度是读出失配；但 46.2% 仍明显低于低噪声水平。"),
+    14: (45, "可伸缩页",
+         "互信息提供了独立证据。左图显示加噪后单元互信息明显下降，pool 中位数从 0.527 降到 0.102 bit；"
+         "但右表把 4 个单元的响应编码成二值组合，pool 四单元组合的类别互信息均值约 0.27 bit，"
+         "而按整张底图交换标签的置换均值只有约 0.01 bit，999 次置换并做多重校正后仍然显著。"
+         "这一页是可伸缩内容，时间紧可以只讲这一句结论。"),
+    15: (65, "必讲",
+         "前面都是固定权重下做分析，这个扩展直接改训练分布，看网络本身能不能学会抗噪。"
+         "每个随机种子训练一对 ResNet-20，共享初始化和数据划分，一组干净训练、一组训练时加像素噪声，各训 160 轮，共三个种子。"
+         "结果很关键：在 σ=0.1 时，干净训练组正确率是 26.23%，噪声增强组达到 86.93%，平均高出 60.70 个百分点，"
+         "而干净测试集上只差 1.65 个百分点，几乎没有牺牲干净精度。"
+         "探针分析还显示增强后固定探针与重拟合探针的差距明显缩小，说明表征本身变得更稳健，相关曲线在补充页。"),
+    19: (60, "必讲",
+         "第四组分析看噪声相关。我们把 pool 各通道的试次独立打乱、破坏通道间的同步涨落，比较三种读出：原始组、"
+         "固定解码器在打乱测试集上的表现、以及打乱后重新训练的解码器。"
+         "N=64 时，固定读出比原始组低了 17.84 个百分点；但打乱后重训的解码器反而比原始组高 4.79 个百分点。"
+         "这说明固定权重原本依赖了部分同步噪声结构，而重训线性分类器在去除同步涨落后更容易分。"
+         "所以固定读出的下降不能直接当成几何方向上的证据，几何示意放在补充页。"),
+    23: (30, "可伸缩页",
+         "研究边界如实说明四点：卷积层各抽了 512 个单元；旋转实验用了 20 张底图；"
+         "掩码组和像素噪声组的变异程度还没完全对齐；训练重复只有三个种子，且共用同一套数据划分。"
+         "因此结论主要在本实验设定内成立。这一页时间紧也可以一句带过。"),
+    24: (50, "总结必讲",
+         "最后总结三点。第一，抗噪阈值取决于比较口径和判据校准，不能简单说单神经元一定接近网络行为。"
+         "第二，高噪声下群体仍保留可线性读出的类别信息，试次打乱的效果取决于解码器是否重训。"
+         "第三，训练分布非常关键：同样的网络结构，加入像素噪声增强训练就能把 σ=0.1 的正确率从约 26% 提到约 87%，"
+         "说明网络对像素噪声的脆弱主要来自训练分布没覆盖，而不是架构学不会。"
+         "我的汇报到此结束，感谢各位老师同学，欢迎提问。"),
+}
 
 
 def sha256_hex(b):
@@ -57,6 +130,15 @@ def load_data():
     return {k: json.loads((act / fn).read_text(encoding="utf-8")) for k, fn in mapping.items()}
 
 
+def _set_text_keep_style(shape, new_text):
+    para = shape.text_frame.paragraphs[0]
+    runs = para.runs
+    assert runs, "Text shape has no runs"
+    runs[0].text = new_text
+    for extra in runs[1:]:
+        extra.text = ""
+
+
 def build_prs_and_ctx(data):
     prs = new_presentation()
     ctx = SlideCtx(prs, data, TOTAL_SLIDES)
@@ -66,11 +148,66 @@ def build_prs_and_ctx(data):
     assert len(prs.slides) == TOTAL_SLIDES, "Slide count mismatch: %d" % len(prs.slides)
     assert len(ctx.records) == TOTAL_SLIDES
 
-    # Verify continuous per-member main-talk page ranges match README & instructions
-    expected_ranges = {"成员 1": (1, 6), "成员 2": (7, 11), "成员 3": (12, 17), "成员 4": (18, 24)}
-    for mname, (lo, hi) in expected_ranges.items():
-        pages = [r["page"] for r in ctx.records if r["speaker"].startswith(mname) and r["kind"] != "Q&A 备查"]
-        assert pages == list(range(lo, hi + 1)), "Main page range mismatch for %s: %s" % (mname, pages)
+    orig_bodies = []
+    for sl in prs.slides:
+        txt = sl.notes_slide.notes_text_frame.text
+        orig_bodies.append(txt.split("\n\n", 1)[1] if "\n\n" in txt else txt)
+
+    skipped_main = [p for p in range(1, 25) if p not in MAIN_ORIG_PAGES]
+    order_orig_pages = list(MAIN_ORIG_PAGES) + skipped_main + [25, 26, 27, 28]
+    assert sorted(order_orig_pages) == list(range(1, TOTAL_SLIDES + 1))
+
+    sldIdLst = prs.slides._sldIdLst
+    sldIds = list(sldIdLst)
+    for sid in sldIds:
+        sldIdLst.remove(sid)
+    for orig_p in order_orig_pages:
+        sldIdLst.append(sldIds[orig_p - 1])
+
+    ctx.records = [ctx.records[orig_p - 1] for orig_p in order_orig_pages]
+
+    for new_page, (sl, rec, orig_p) in enumerate(zip(prs.slides, ctx.records, order_orig_pages), 1):
+        assert rec["page"] == orig_p
+        for sh in sl.shapes:
+            if getattr(sh, "has_text_frame", False) and re.fullmatch(r"\d+\s*/\s*\d+", sh.text_frame.text.strip()):
+                _set_text_keep_style(sh, f"{new_page} / {TOTAL_SLIDES}")
+                break
+
+        if new_page <= MAIN_SLIDE_COUNT:
+            assert orig_p == MAIN_ORIG_PAGES[new_page - 1]
+            duration_sec, kind, script = MAIN_TALK_SPEC[orig_p]
+            notes = f"【页面性质】{kind} ｜ 【建议用时】约 {duration_sec} 秒（正讲第 {new_page}/{MAIN_SLIDE_COUNT} 页）\n\n{script}"
+            if new_page == MAIN_SLIDE_COUNT:
+                notes += (
+                    f"\n\n【翻页提示】正讲到第 {MAIN_SLIDE_COUNT} 页结束，讲完后停在当前页（或结束放映）；"
+                    f"第 {MAIN_SLIDE_COUNT + 1}–{TOTAL_SLIDES} 页为补充与备查材料，答疑时按需跳转，正讲中不要翻过去。"
+                )
+            speaker = "单人汇报"
+        else:
+            duration_sec = 0
+            kind = "Q&A 备查" if orig_p >= 25 else "补充备查"
+            notes = f"【页面性质】{kind}（正讲跳过，答疑或课后查阅用，不计入汇报用时）\n\n{orig_bodies[orig_p - 1]}"
+            speaker = "备查"
+
+        set_notes(sl, notes)
+        rec.update({
+            "page": new_page,
+            "speaker": speaker,
+            "kind": kind,
+            "duration_sec": duration_sec,
+            "notes_chars": len(notes),
+        })
+
+    t_main = sum(r["duration_sec"] for r in ctx.records if r["page"] <= MAIN_SLIDE_COUNT)
+    assert t_main == 555, "Main talk duration changed; sync README/instructions text: %d sec" % t_main
+    for r in ctx.records:
+        if r["page"] <= MAIN_SLIDE_COUNT:
+            script = MAIN_TALK_SPEC[MAIN_ORIG_PAGES[r["page"] - 1]][2]
+            units = (len(re.findall(r"[\u4e00-\u9fff]", script))
+                     + 2.5 * len(re.findall(r"[A-Za-z0-9]+(?:[.\-][A-Za-z0-9]+)*", script))
+                     + 0.5 * len(re.findall(r"[σ%#−≈→]", script)))
+            rate = units / max(r["duration_sec"], 1)
+            assert rate <= 4.0, "Script too long for %ds on main page %d (%.2f syllables/s)" % (r["duration_sec"], r["page"], rate)
     return prs, ctx
 
 
@@ -136,40 +273,73 @@ def inspect_pptx_package(pptx_bytes):
 
 
 def build_instructions_text(ctx, inv):
-    main_records = [r for r in ctx.records if r["kind"] != "Q&A 备查"]
+    main_records = [r for r in ctx.records if r["page"] <= MAIN_SLIDE_COUNT]
     essential_records = [r for r in main_records if r["kind"] != "可伸缩页"]
+    backup_records = [r for r in ctx.records if r["page"] > MAIN_SLIDE_COUNT]
     t_total = sum(r["duration_sec"] for r in main_records)
     t_comp = sum(r["duration_sec"] for r in essential_records)
 
     def fmt_min(sec):
-        m = int(round(sec / 60.0))
+        m = int(sec) // 60
         sec_rem = int(sec) % 60
-        return f"{m} 分 {sec_rem:02d} 秒（约 {sec/60.0:.1f} 分钟）"
+        return f"{m} 分 {sec_rem:02d} 秒"
 
-    member_topics = {
-        "成员 1": "背景问题地图、网络层级与抽样、底图互斥划分与防泄漏纪律、RQ1 编码基础",
-        "成员 2": "RQ2 信号检测论（固定判据下的预测偏向、σ* 阈值、全层配对比较）与扩展 E2 连续旋转/Fisher CRB",
-        "成员 3": "RQ3 线性探针、损失分解、模板 MLE、互信息与扩展 E3 噪声增强训练/表征稳定化/稳健性",
-        "成员 4": "RQ4 噪声相关与几何、扩展 E1 相关强度与内部掩码、局限与总结收尾",
-    }
-    lines = []
-    for mname in ["成员 1", "成员 2", "成员 3", "成员 4"]:
-        recs = [r for r in main_records if r["speaker"].startswith(mname)]
-        p_lo, p_hi = recs[0]["page"], recs[-1]["page"]
-        t_m = sum(r["duration_sec"] for r in recs)
-        lines.append(f"  - {mname}（姓名待填）：正讲第 {p_lo}–{p_hi} 页（共 {len(recs)} 页，建议用时约 {fmt_min(t_m)}）→ {member_topics[mname]}")
-    lines.append("  交接点提示：成员 1 讲完第 6 页交成员 2（第 7 页起）；成员 2 讲完第 11 页交成员 3（第 12 页起）；成员 3 讲完第 17 页交成员 4（第 18 页起）。")
+    flex_pages = [r["page"] for r in main_records if r["kind"] == "可伸缩页"]
+    supp_pages = [r["page"] for r in backup_records if r["kind"] == "补充备查"]
+    qa_pages = [r["page"] for r in backup_records if r["kind"] == "Q&A 备查"]
+    assert supp_pages == list(range(MAIN_SLIDE_COUNT + 1, min(qa_pages))) and qa_pages == list(range(min(qa_pages), TOTAL_SLIDES + 1))
+
+    lines = [f"  封面署名（不分先后）：{'、'.join(GROUP_MEMBERS)}"]
+    lines.append(f"  正讲清单（共 {len(main_records)} 页，第 1–{MAIN_SLIDE_COUNT} 页，建议用时合计 {fmt_min(t_total)}）：")
+    for r in main_records:
+        tag = "（可整页跳过）" if r["kind"] == "可伸缩页" else ""
+        lines.append(f"    第 {r['page']:2d} 页  {r['title']}  [{r['kind']}{tag}，约 {r['duration_sec']} 秒]")
+    lines.append(f"  补充结果页：第 {min(supp_pages)}–{max(supp_pages)} 页（原正讲的其余 13 页，正讲不翻，答疑按主题跳转）。")
+    lines.append(f"  Q&A 备查页：第 {min(qa_pages)}–{max(qa_pages)} 页（AUC/d′、模板解码全表、噪声协方差探针、信息上界）。")
+
+    jump_targets = [
+        ("底图分组与半 A/半 B 划分", "底图分组"),
+        ("pool CV² 与空间汇聚", "空间平均后的 pool"),
+        ("判猫比例先升后降（默认判据）", "猫狗二选一"),
+        ("单元 vs 网络阈值同类别对比较", "在相同类别对上"),
+        ("连续旋转调谐与 Fisher/CRB 框架", "从离散判别走向连续估计"),
+        ("角度解码误差与 CRB 下界", "角度解码误差"),
+        ("模板解码与泊松 −f 项", "模板解码  ｜"),
+        ("固定与重拟合探针差距缩小", "噪声增强后"),
+        ("稳健性（新底图池/均匀噪声）", "稳健性"),
+        ("SC/NC 与空间距离关系", "同一空间距离组内"),
+        ("噪声方向几何示意（椭圆图）", "几何假设"),
+        ("协方差强度插值扫描", "受控插值"),
+        ("内部掩码 vs 像素噪声", "像素噪声与内部掩码下"),
+        ("AUC 与 d′ 数值细节", "AUC 与等方差高斯"),
+        ("等总方差下噪声结构探针", "等总方差下"),
+        ("高斯上界为何超类别熵", "为什么高斯模型的上界"),
+    ]
+    jump_lines = []
+    for label, key in jump_targets:
+        match = [r["page"] for r in backup_records if r["title"].startswith(key)]
+        assert len(match) == 1, "Jump target title mismatch: %s -> %s" % (label, match)
+        jump_lines.append(f"{label} 第 {match[0]} 页")
+    lines.append("  答疑跳转速查（按主题查页码）：")
+    for i in range(0, len(jump_lines), 2):
+        pair = jump_lines[i:i + 2]
+        lines.append("    " + "   ｜   ".join(pair))
 
     tpl_path = ROOT / "report_src" / "改图与导出说明_template.txt"
     tpl = tpl_path.read_text(encoding="utf-8")
+    ellipse_page = next(r["page"] for r in ctx.records if r["title"].startswith("几何假设"))
     replacements = {
         "{{total_slides}}": str(TOTAL_SLIDES),
         "{{main_slides}}": str(len(main_records)),
+        "{{main_last_page}}": str(MAIN_SLIDE_COUNT),
+        "{{main_first_backup_page}}": str(MAIN_SLIDE_COUNT + 1),
         "{{backup_slides}}": str(TOTAL_SLIDES - len(main_records)),
         "{{essential_main_slides}}": str(len(essential_records)),
+        "{{flex_pages_str}}": "、".join(str(p) for p in flex_pages),
         "{{total_time_str}}": fmt_min(t_total),
         "{{compressed_time_str}}": fmt_min(t_comp),
-        "{{member_plan_lines}}": "\n".join(lines),
+        "{{talk_plan_lines}}": "\n".join(lines),
+        "{{ellipse_page}}": str(ellipse_page),
         "{{native_charts}}": str(inv["native_charts"]),
         "{{native_tables}}": str(inv["native_tables"]),
     }
@@ -177,7 +347,6 @@ def build_instructions_text(ctx, inv):
     for k, v in replacements.items():
         out = out.replace(k, v)
     assert "{{" not in out, "Unreplaced token in instructions txt"
-    # Strip surrounding template braces or backticks none; write LF lines cleanly
     return out.replace("\r\n", "\n").strip() + "\n"
 
 
